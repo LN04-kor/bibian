@@ -1,0 +1,168 @@
+name: publish
+
+# 출시 절차 (docs/BRANCHES.md "출시"):
+#   1. dev에서 CMakeLists.txt 버전을 올린다.
+#   2. prepare-release 워크플로(수동 실행)가 release 브랜치를 README.md, install.sh, install.ps1, LATEST로 바꾼다.
+#      그 커밋 메시지의 'Source-Commit: <sha>'가 빌드할 dev 커밋이다.
+#   3. 소유자가 GitHub에서 release 브랜치를 대상으로, 태그 <전체 버전>(v 없이, 예: 0.0.1-alpha.4)으로 Release를 게시한다.
+#   4. 게시하면 이 워크플로가 자동으로 돈다: 그 소스를 OS마다 테스트·빌드해 Release에 파일과 SHA256SUMS를 붙인다.
+#      다시 돌리려면 Actions → publish → Run workflow에 태그를 넣는다(파일은 덮어쓴다).
+# 이 파일은 dev가 원본이고 release 브랜치에 복사된다 (release 이벤트와 수동 실행은 release에 있는 사본을 읽는다).
+# 자동화는 태그를 만들지 않는다.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag (e.g. 0.0.1-alpha.4)'
+        required: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publish-${{ github.event.release.tag_name || inputs.tag }}
+  cancel-in-progress: false
+
+jobs:
+  source:
+    runs-on: ubuntu-latest
+    outputs:
+      sha: ${{ steps.s.outputs.sha }}
+      version: ${{ steps.s.outputs.version }}
+      prerelease: ${{ steps.s.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: s
+        name: 빌드할 소스 찾기, 태그와 버전 비교
+        env:
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+        run: |
+          git fetch -q --tags origin
+          tagged=$(git rev-list -n 1 "refs/tags/$TAG") || { echo "::error::tag '$TAG' not found"; exit 1; }
+          # release 브랜치 커밋이면 그 커밋이 가리키는 dev 소스를, 아니면 태그 커밋 자체를 빌드한다
+          src=$(git log -1 --format=%B "$tagged" | sed -n 's/^Source-Commit: *\([0-9a-f]\{7,40\}\).*/\1/p' | tail -1)
+          [ -n "$src" ] || src=$tagged
+          git cat-file -e "$src^{commit}" || { echo "::error::source commit $src not found"; exit 1; }
+          git show "$src:CMakeLists.txt" >/tmp/cml || { echo "::error::$src has no CMakeLists.txt"; exit 1; }
+          base=$(sed -n 's/^project(bibian VERSION \([0-9.]*\).*/\1/p' /tmp/cml)
+          pre=$(sed -n 's/^ *set(BIBIAN_PRERELEASE "\([^"]*\)").*/\1/p' /tmp/cml | head -1)
+          full=$base
+          [ -n "$pre" ] && full="$base-$pre"
+          if [ "$TAG" != "$full" ]; then
+            echo "::error::tag '$TAG' does not match the version '$full' in CMakeLists.txt of $src"
+            exit 1
+          fi
+          echo "building $full from $src"
+          {
+            echo "sha=$(git rev-parse "$src")"
+            echo "version=$full"
+            case "$full" in *-*) echo "prerelease=true" ;; *) echo "prerelease=false" ;; esac
+          } >>"$GITHUB_OUTPUT"
+
+  linux:
+    needs: source
+    strategy:
+      matrix:
+        include:
+          - runner: ubuntu-latest
+            asset: bbnc-linux-x64
+          - runner: ubuntu-24.04-arm
+            asset: bbnc-linux-arm64
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.source.outputs.sha }}
+      - name: Alpine에서 정적 빌드와 테스트
+        run: docker run --rm -v "$PWD":/w -w /w alpine:3.20 sh -c 'apk add -q build-base cmake ninja curl && sh tools/dist.sh out'
+      - name: 다른 배포판에서 실행
+        env:
+          ASSET: ${{ matrix.asset }}
+        run: |
+          file "out/$ASSET" | grep -q 'statically linked'
+          docker run --rm -v "$PWD/out":/o ubuntu:20.04 "/o/$ASSET" version
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.asset }}
+          path: out/${{ matrix.asset }}
+          if-no-files-found: error
+
+  macos:
+    needs: source
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.source.outputs.sha }}
+      - name: 도구 설치
+        run: sh tools/dev.sh setup --yes --no-verify
+      - name: universal 빌드와 테스트
+        run: sh tools/dist.sh out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bbnc-macos-universal
+          path: out/bbnc-macos-universal
+          if-no-files-found: error
+
+  windows:
+    needs: source
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.source.outputs.sha }}
+      - name: 도구 설치 (MSYS2 UCRT64)
+        shell: powershell
+        run: powershell -ExecutionPolicy Bypass -File tools\dev.ps1 setup -Yes -NoVerify
+      - name: 정적 빌드와 테스트
+        shell: powershell
+        env:
+          MSYSTEM: UCRT64
+          CHERE_INVOKING: '1'
+        run: |
+          C:\msys64\usr\bin\bash.exe -lc "sh tools/dist.sh out"
+          if ($LASTEXITCODE) { throw "dist.sh failed: $LASTEXITCODE" }
+      - name: 설치기 (Inno Setup)
+        shell: powershell
+        env:
+          VERSION: ${{ needs.source.outputs.version }}
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress | Out-Null }
+          & $iscc /Q "/DAppVersion=$env:VERSION" "/DBbncExe=$PWD\out\bbnc-windows-x64.exe" packaging\windows\bibian.iss
+          if ($LASTEXITCODE) { throw "iscc failed: $LASTEXITCODE" }
+          Copy-Item "packaging\windows\Output\bibian-setup-$env:VERSION.exe" out\
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: |
+            out/bbnc-windows-x64.exe
+            out/bibian-setup-*.exe
+          if-no-files-found: error
+
+  upload:
+    needs: [source, linux, macos, windows]
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ needs.source.outputs.version }}
+      PRERELEASE: ${{ needs.source.outputs.prerelease }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: assets
+          merge-multiple: true
+      - name: SHA256SUMS
+        working-directory: assets
+        run: |
+          sha256sum -- * >SHA256SUMS
+          cat SHA256SUMS
+      - name: Release에 파일 붙이기
+        run: |
+          gh release upload "$VERSION" assets/* --clobber --repo "$GITHUB_REPOSITORY"
+          if [ "$PRERELEASE" = true ]; then gh release edit "$VERSION" --prerelease --repo "$GITHUB_REPOSITORY"; fi
+          echo "uploaded to https://github.com/$GITHUB_REPOSITORY/releases/tag/$VERSION"

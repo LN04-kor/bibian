@@ -144,7 +144,7 @@ release는 보류지만 설치기는 받을 파일이 있어야 동작한다. �
 - 태그 push로 워크플로가 돈다: 세 OS 빌드와 테스트 → 산출물 `bbnc-linux-x64`, `bbnc-linux-arm64`, `bbnc-macos-universal`, `bbnc-windows-x64.exe`, `bibian-setup-<버전>.exe`를 GitHub Release(사전 출시)에 올린다.
 - `release` 브랜치는 사용자 첫 화면이다: README(설치 3단계, 실제로 되는 것만, R1), `install.sh`, `install.ps1`. 개발 흔적 없음(이전 규칙 유지).
 - 설치 스크립트는 GitHub API로 가장 최근 Release(사전 출시 포함)를 찾는다. `releases/latest`는 사전 출시를 건너뛰기 때문이다 [Claude 판단].
-- Windows SAC 실기 확인(R9)이 첫 배포 전 관문이다. MSYS2 gcc로 만든 exe가 SAC에 막히면 Windows만 컴파일러 동봉(llvm-mingw 등)을 다시 결정한다.
+- Smart App Control(SAC)이 켜진 Windows는 지원하지 않는다고 README에 명시한다. 서명 없는 setup.exe와 bbnc.exe가 막히기 때문이다. 코드 서명 여부는 정식 공개 전에 다시 정한다 [결정 2026-12-06 21:03 KST]. 공개 전 관문으로 남긴다.
 
 ## 9. 개발자 setup 분리 (R2)
 

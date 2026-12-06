@@ -72,3 +72,11 @@ add_test(NAME lex/crlf_same_as_lf
   COMMAND ${CMAKE_COMMAND} -E compare_files
     ${CMAKE_SOURCE_DIR}/tests/lex/newline.tokens ${CMAKE_SOURCE_DIR}/tests/lex/crlf.tokens)
 set_tests_properties(lex/crlf_same_as_lf PROPERTIES LABELS lex)
+
+# doctor --fix: 컴파일러 없음 + 터미널 없음 (POSIX)
+if(NOT WIN32)
+  add_test(NAME doctor/fix_no_tty
+    COMMAND ${CMAKE_COMMAND} -DBBNC=$<TARGET_FILE:bbnc> -DWORK=${CMAKE_BINARY_DIR}/doctor-test
+            -P ${CMAKE_SOURCE_DIR}/tests/doctor.cmake)
+  set_tests_properties(doctor/fix_no_tty PROPERTIES LABELS doctor)
+endif()

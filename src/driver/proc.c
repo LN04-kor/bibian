@@ -188,21 +188,37 @@ const char *proc_default_cc(void) {
 #define P_OPEN_W(path) open((path), O_WRONLY | O_CREAT | O_TRUNC, 0644)
 #endif
 
-int proc_run_capture(char *const argv[], const char *stderr_path, int *os_error) {
-    if (os_error) *os_error = 0;
-    if (!stderr_path) return spawn_wait(argv, os_error);
-    fflush(stderr);
-    int fd = P_OPEN_W(stderr_path);
-    if (fd < 0) return spawn_wait(argv, os_error);
-    int saved = P_DUP(2);
-    P_DUP2(fd, 2);
+/* fd를 path 파일로 돌리고 원래 fd 복사본을 돌려준다. 실패하면 -1 (돌리지 않음) */
+static int redirect_fd(int target, const char *path) {
+    if (!path) return -1;
+    int fd = P_OPEN_W(path);
+    if (fd < 0) return -1;
+    int saved = P_DUP(target);
+    P_DUP2(fd, target);
     P_CLOSE(fd);
+    return saved;
+}
+
+static void restore_fd(int target, int saved) {
+    if (saved < 0) return;
+    P_DUP2(saved, target);
+    P_CLOSE(saved);
+}
+
+int proc_run_redirect(char *const argv[], const char *stdout_path, const char *stderr_path, int *os_error) {
+    if (os_error) *os_error = 0;
+    fflush(stdout);
+    fflush(stderr);
+    int so = redirect_fd(1, stdout_path);
+    int se = redirect_fd(2, stderr_path);
     int rc = spawn_wait(argv, os_error);
-    if (saved >= 0) {
-        P_DUP2(saved, 2);
-        P_CLOSE(saved);
-    }
+    restore_fd(2, se);
+    restore_fd(1, so);
     return rc;
+}
+
+int proc_run_capture(char *const argv[], const char *stderr_path, int *os_error) {
+    return proc_run_redirect(argv, NULL, stderr_path, os_error);
 }
 
 int proc_run(char *const argv[]) { return proc_run_capture(argv, NULL, NULL); }

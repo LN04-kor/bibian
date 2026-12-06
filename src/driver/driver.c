@@ -13,6 +13,7 @@
 #include "lower/lower.h"
 #include "emit_c/emit_c.h"
 #include "driver/cc.h"
+#include "driver/doctor.h"
 #include "driver/proc.h"
 #include "driver/sys.h"
 
@@ -27,6 +28,7 @@ typedef enum {
     ACT_DUMP_TYPES,
     ACT_DUMP_IR,
     ACT_REPORT_COPIES,
+    ACT_DOCTOR,
 } Action;
 
 typedef struct {
@@ -36,6 +38,8 @@ typedef struct {
     char *default_output; /* build: -o가 없을 때 파일 이름에서 만든 것 */
     int prog_argc;      /* run 파일 인자... */
     char **prog_argv;
+    bool yes; /* -y */
+    bool fix; /* doctor --fix */
 } Options;
 
 /* ---------- 도움말 ---------- */
@@ -50,6 +54,7 @@ static const char HELP_MAIN[] =
     "  build <file.bbn> [-o <out>]  make an executable (default name: the file name)\n"
     "  check <file.bbn>             check for errors only, make nothing\n"
     "  copies <file.bbn>            list every deep copy and move in the file\n"
+    "  doctor [--fix]               check that bbnc and the C compiler work (--fix: install what is missing)\n"
     "  help [command]               show help for a command ('help dev' for compiler developers)\n"
     "  version                      print the version\n"
     "\n"
@@ -96,6 +101,11 @@ static const Command COMMANDS[] = {
      "Lists every deep copy ('=' on str, arrays, structs that own them) and move ('<-', returning a local):\n"
      "  hello.bbn:5:17: copy 'a' (Student)\n"
      "  hello.bbn:8:12: move 'a'\n"},
+    {"doctor", ACT_DOCTOR, "bbnc doctor [--fix] [-y]",
+     "Shows where bbnc is, whether it is on PATH, which C compiler it uses, and compiles and runs a small\n"
+     "test program. Exit code 0 if everything works, 1 if something is missing.\n"
+     "  --fix   install a missing C compiler (shows the commands and asks once)\n"
+     "  -y      do not ask\n"},
     {"emit-c", ACT_EMIT_C, "bbnc emit-c <file.bbn>", "Prints the generated C to standard output.\n"},
 };
 
@@ -194,6 +204,21 @@ static int parse_options(int argc, char **argv, Options *o) {
             return 2;
         }
         o->action = c->action;
+    }
+    if (o->action == ACT_DOCTOR) {
+        for (; i < argc; i++) {
+            const char *a = argv[i];
+            if (strcmp(a, "--fix") == 0) o->fix = true;
+            else if (strcmp(a, "-y") == 0 || strcmp(a, "--yes") == 0) o->yes = true;
+            else if (a[0] == '-') {
+                fprintf(stderr, "error: unknown option '%s'; run 'bbnc help doctor'\n", a);
+                return 2;
+            } else {
+                fprintf(stderr, "error: 'doctor' takes no file; remove '%s'\n", a);
+                return 2;
+            }
+        }
+        return 0;
     }
     for (; i < argc; i++) {
         const char *a = argv[i];
@@ -394,6 +419,7 @@ static int compile(const Options *op, SourceMap *sm, uint32_t file) {
         break;
     case ACT_RUN:
     case ACT_BUILD:
+    case ACT_DOCTOR:
         break;
     }
 
@@ -417,6 +443,7 @@ int driver_run(int argc, char **argv) {
     Options o;
     int rc = parse_options(argc, argv, &o);
     if (rc != 0) return rc < 0 ? 0 : rc;
+    if (o.action == ACT_DOCTOR) return doctor_run(o.fix, o.yes);
 
     SourceMap sm;
     sourcemap_init(&sm);

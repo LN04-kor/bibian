@@ -3,7 +3,7 @@
 #   -DNAME=<이름> -DEXT=<기대 출력 확장자> -DACTUAL_DIR=<실제 출력 저장 폴더> [-DUPDATE=1]
 #
 # 입력: DIR/NAME.bbn. DIR/NAME.cmdline이 있으면 그 줄들을 bbnc 인자로 그대로 쓴다(.bbn 없이도 됨).
-#       DIR/NAME.env는 환경 변수(KEY=VALUE 줄).
+#       DIR/NAME.env는 환경 변수(KEY=VALUE 줄), DIR/NAME.filter는 출력 가리기("정규식=>대체" 줄).
 #       run 모드에서 DIR/NAME.in은 표준 입력, DIR/NAME.args는 프로그램 인자(한 줄에 하나).
 # 실행: DIR에서 파일 이름만으로 실행해 진단의 경로가 환경마다 같게 한다.
 # 출력: 표준 출력, 이어서 표준 오류, 마지막 줄 "exit: <종료 코드>". 줄바꿈은 \n으로 맞춘다.
@@ -46,6 +46,31 @@ execute_process(COMMAND ${env_prefix} ${BBNC} ${cmd_args}
 
 set(actual "${out}${err}exit: ${rc}\n")
 string(REPLACE "\r\n" "\n" actual "${actual}")
+
+# DIR/NAME.filter: 한 줄에 하나씩 "정규식=>대체". 환경마다 다른 줄(경로, 버전)을 줄 단위로 가린다.
+if(EXISTS "${DIR}/${NAME}.filter")
+  file(STRINGS "${DIR}/${NAME}.filter" filters ENCODING UTF-8)
+  string(REPLACE ";" "\;" f_text "${actual}")
+  string(REPLACE "\n" ";" f_lines "${f_text}")
+  set(filtered "")
+  set(first TRUE)
+  foreach(fl IN LISTS f_lines)
+    foreach(rule IN LISTS filters)
+      string(FIND "${rule}" "=>" at)
+      string(SUBSTRING "${rule}" 0 ${at} rx)
+      math(EXPR rs "${at} + 2")
+      string(SUBSTRING "${rule}" ${rs} -1 rp)
+      string(REGEX REPLACE "${rx}" "${rp}" fl "${fl}")
+    endforeach()
+    if(first)
+      set(filtered "${fl}")
+      set(first FALSE)
+    else()
+      string(APPEND filtered "\n${fl}")
+    endif()
+  endforeach()
+  set(actual "${filtered}")
+endif()
 
 set(expected_file "${DIR}/${NAME}.${EXT}")
 

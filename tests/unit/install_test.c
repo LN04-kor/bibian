@@ -1,5 +1,6 @@
 /* install_text 단위 테스트: 셸 설정 블록, PATH 목록, 설치 기록. 실패하면 위치를 출력하고 1로 끝난다. */
 #include "driver/install_text.h"
+#include "driver/cc_fix.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -159,6 +160,87 @@ static void test_record(void) {
     CHECK(!record_read("garbage line\n", &back));
 }
 
+/* 계획 단계 하나를 "a b c" 문자열로 */
+static void step_str(const CcPlan *p, int i, char *buf, size_t cap) {
+    buf[0] = '\0';
+    for (int k = 0; k < CC_MAX_ARGS && p->steps[i][k]; k++) {
+        if (k) strncat(buf, " ", cap - strlen(buf) - 1);
+        strncat(buf, p->steps[i][k], cap - strlen(buf) - 1);
+    }
+}
+
+#define CHECK_STEP(plan, i, want)                    \
+    do {                                             \
+        char b_[512];                                \
+        step_str(&(plan), (i), b_, sizeof b_);       \
+        CHECK_STR(b_, want);                         \
+    } while (0)
+
+static void test_cc_plan(void) {
+    CcProbe pr = {0};
+    pr.os = CC_OS_LINUX;
+    pr.apt = true;
+    pr.root = true;
+    CcPlan p = cc_plan(&pr);
+    CHECK(p.nsteps == 2);
+    CHECK_STEP(p, 0, "apt-get update");
+    CHECK_STEP(p, 1, "apt-get install -y --no-install-recommends gcc libc6-dev");
+
+    pr.root = false;
+    pr.sudo = true;
+    p = cc_plan(&pr);
+    CHECK(p.nsteps == 2);
+    CHECK_STEP(p, 0, "sudo apt-get update");
+    CHECK_STEP(p, 1, "sudo apt-get install -y --no-install-recommends gcc libc6-dev");
+
+    pr.sudo = false;
+    p = cc_plan(&pr);
+    CHECK(p.nsteps == 0 && p.manual && strstr(p.manual, "apt-get install -y --no-install-recommends gcc libc6-dev"));
+
+    CcProbe apk = {0};
+    apk.os = CC_OS_LINUX;
+    apk.apk = true;
+    apk.root = true;
+    p = cc_plan(&apk);
+    CHECK(p.nsteps == 1);
+    CHECK_STEP(p, 0, "apk add gcc musl-dev");
+
+    CcProbe dnf = {.os = CC_OS_LINUX, .dnf = true, .sudo = true};
+    p = cc_plan(&dnf);
+    CHECK_STEP(p, 0, "sudo dnf install -y gcc glibc-devel");
+    CcProbe pac = {.os = CC_OS_LINUX, .pacman = true, .root = true};
+    p = cc_plan(&pac);
+    CHECK_STEP(p, 0, "pacman -S --needed --noconfirm gcc");
+    CcProbe zyp = {.os = CC_OS_LINUX, .zypper = true, .root = true};
+    p = cc_plan(&zyp);
+    CHECK_STEP(p, 0, "zypper install -y gcc");
+
+    CcProbe none = {.os = CC_OS_LINUX, .root = true};
+    p = cc_plan(&none);
+    CHECK(p.nsteps == 0 && p.manual && strstr(p.manual, "install gcc and the C library headers"));
+
+    CcProbe mac = {.os = CC_OS_MACOS};
+    p = cc_plan(&mac);
+    CHECK(p.nsteps == 1 && p.rerun_after);
+    CHECK_STEP(p, 0, "xcode-select --install");
+
+    CcProbe win = {.os = CC_OS_WINDOWS, .winget = true, .msys_bash = "C:\\msys64\\usr\\bin\\bash.exe"};
+    p = cc_plan(&win);
+    CHECK(p.nsteps == 2 && p.msys_env);
+    CHECK_STEP(p, 0, "winget install --id MSYS2.MSYS2 -e --accept-source-agreements --accept-package-agreements");
+    CHECK_STEP(p, 1, "C:\\msys64\\usr\\bin\\bash.exe -lc pacman -S --needed --noconfirm mingw-w64-ucrt-x86_64-gcc");
+
+    win.msys_installed = true;
+    win.winget = false;
+    p = cc_plan(&win);
+    CHECK(p.nsteps == 1);
+    CHECK_STEP(p, 0, "C:\\msys64\\usr\\bin\\bash.exe -lc pacman -S --needed --noconfirm mingw-w64-ucrt-x86_64-gcc");
+
+    win.msys_installed = false;
+    p = cc_plan(&win);
+    CHECK(p.nsteps == 0 && p.manual && strstr(p.manual, "msys2.org"));
+}
+
 static void test_record_installer(void) {
     InstallRecord back;
     CHECK(record_read("bibian-install 1\npath=1\ninstaller=inno\n", &back));
@@ -181,6 +263,7 @@ int main(void) {
     test_path_list();
     test_record();
     test_record_installer();
+    test_cc_plan();
     if (failures) {
         fprintf(stderr, "%d check(s) failed\n", failures);
         return 1;

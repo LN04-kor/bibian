@@ -1,0 +1,7 @@
+bbnc VERSION
+location: PATH
+on PATH: ANY
+C compiler: not found (BBN_CC=bbn-no-such-cc)
+test program: failed: C compiler 'bbn-no-such-cc' was not found
+run 'bbnc doctor --fix' to install what is missing.
+exit: 1

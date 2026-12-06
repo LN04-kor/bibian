@@ -1,0 +1,2 @@
+error: unknown option '--bogus'; run 'bbnc help setup'
+exit: 2

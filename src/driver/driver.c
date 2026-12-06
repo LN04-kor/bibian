@@ -14,6 +14,7 @@
 #include "emit_c/emit_c.h"
 #include "driver/cc.h"
 #include "driver/doctor.h"
+#include "driver/install.h"
 #include "driver/proc.h"
 #include "driver/sys.h"
 
@@ -29,6 +30,8 @@ typedef enum {
     ACT_DUMP_IR,
     ACT_REPORT_COPIES,
     ACT_DOCTOR,
+    ACT_SETUP,
+    ACT_UNINSTALL,
 } Action;
 
 typedef struct {
@@ -40,6 +43,10 @@ typedef struct {
     char **prog_argv;
     bool yes; /* -y */
     bool fix; /* doctor --fix */
+    /* setup, uninstall */
+    const char *prefix;
+    bool no_modify_path;
+    bool installer;
 } Options;
 
 /* ---------- 도움말 ---------- */
@@ -55,6 +62,8 @@ static const char HELP_MAIN[] =
     "  check <file.bbn>             check for errors only, make nothing\n"
     "  copies <file.bbn>            list every deep copy and move in the file\n"
     "  doctor [--fix]               check that bbnc and the C compiler work (--fix: install what is missing)\n"
+    "  setup                        install this bbnc for this user (PATH, C compiler check)\n"
+    "  uninstall                    remove bbnc and undo what setup changed\n"
     "  help [command]               show help for a command ('help dev' for compiler developers)\n"
     "  version                      print the version\n"
     "\n"
@@ -106,6 +115,17 @@ static const Command COMMANDS[] = {
      "test program. Exit code 0 if everything works, 1 if something is missing.\n"
      "  --fix   install a missing C compiler (shows the commands and asks once)\n"
      "  -y      do not ask\n"},
+    {"setup", ACT_SETUP, "bbnc setup [-y] [--prefix <dir>] [--no-modify-path]",
+     "Copies this bbnc to <dir>/bin, adds that folder to your PATH, offers to install a C compiler if\n"
+     "there is none, then runs 'bbnc doctor'. Running it again with a newer bbnc updates the install.\n"
+     "  -y                 do not ask (needed when not run from a terminal)\n"
+     "  --prefix <dir>     install under <dir>/bin (default: ~/.local on Linux and macOS,\n"
+     "                     %LOCALAPPDATA%\\Programs\\bibian on Windows)\n"
+     "  --no-modify-path   do not change PATH or shell files; print what to add instead\n"},
+    {"uninstall", ACT_UNINSTALL, "bbnc uninstall [-y] [--prefix <dir>]",
+     "Removes bbnc and undoes exactly the PATH changes that setup made. A C compiler is left in place.\n"
+     "  -y                 do not ask\n"
+     "  --prefix <dir>     the folder given to setup\n"},
     {"emit-c", ACT_EMIT_C, "bbnc emit-c <file.bbn>", "Prints the generated C to standard output.\n"},
 };
 
@@ -204,6 +224,31 @@ static int parse_options(int argc, char **argv, Options *o) {
             return 2;
         }
         o->action = c->action;
+    }
+    if (o->action == ACT_SETUP || o->action == ACT_UNINSTALL) {
+        for (; i < argc; i++) {
+            const char *a = argv[i];
+            if (strcmp(a, "-y") == 0 || strcmp(a, "--yes") == 0) {
+                o->yes = true;
+            } else if (strcmp(a, "--prefix") == 0) {
+                if (i + 1 >= argc) {
+                    fputs("error: '--prefix' needs a folder\n", stderr);
+                    return 2;
+                }
+                o->prefix = argv[++i];
+            } else if (strcmp(a, "--installer") == 0) {
+                o->installer = true;
+            } else if (o->action == ACT_SETUP && strcmp(a, "--no-modify-path") == 0) {
+                o->no_modify_path = true;
+            } else if (a[0] == '-') {
+                fprintf(stderr, "error: unknown option '%s'; run 'bbnc help %s'\n", a, cmd);
+                return 2;
+            } else {
+                fprintf(stderr, "error: '%s' takes no file; remove '%s'\n", cmd, a);
+                return 2;
+            }
+        }
+        return 0;
     }
     if (o->action == ACT_DOCTOR) {
         for (; i < argc; i++) {
@@ -420,6 +465,8 @@ static int compile(const Options *op, SourceMap *sm, uint32_t file) {
     case ACT_RUN:
     case ACT_BUILD:
     case ACT_DOCTOR:
+    case ACT_SETUP:
+    case ACT_UNINSTALL:
         break;
     }
 
@@ -444,6 +491,10 @@ int driver_run(int argc, char **argv) {
     int rc = parse_options(argc, argv, &o);
     if (rc != 0) return rc < 0 ? 0 : rc;
     if (o.action == ACT_DOCTOR) return doctor_run(o.fix, o.yes);
+    if (o.action == ACT_SETUP || o.action == ACT_UNINSTALL) {
+        InstallOptions io = {o.prefix, o.yes, !o.no_modify_path, o.installer};
+        return o.action == ACT_SETUP ? setup_run(&io) : uninstall_run(&io);
+    }
 
     SourceMap sm;
     sourcemap_init(&sm);

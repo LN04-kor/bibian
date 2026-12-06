@@ -1,0 +1,2 @@
+error: unknown option '--no-modify-path'; run 'bbnc help uninstall'
+exit: 2

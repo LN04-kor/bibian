@@ -73,6 +73,12 @@ add_test(NAME lex/crlf_same_as_lf
     ${CMAKE_SOURCE_DIR}/tests/lex/newline.tokens ${CMAKE_SOURCE_DIR}/tests/lex/crlf.tokens)
 set_tests_properties(lex/crlf_same_as_lf PROPERTIES LABELS lex)
 
+# setup / uninstall (임시 HOME에서)
+add_test(NAME install/setup
+  COMMAND ${CMAKE_COMMAND} -DBBNC=$<TARGET_FILE:bbnc> -DWORK=${CMAKE_BINARY_DIR}/install-test
+          -P ${CMAKE_SOURCE_DIR}/tests/install.cmake)
+set_tests_properties(install/setup PROPERTIES LABELS install)
+
 # doctor --fix: 컴파일러 없음 + 터미널 없음 (POSIX)
 if(NOT WIN32)
   add_test(NAME doctor/fix_no_tty

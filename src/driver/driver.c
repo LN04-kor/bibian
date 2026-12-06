@@ -47,6 +47,7 @@ typedef struct {
     const char *prefix;
     bool no_modify_path;
     bool installer;
+    bool pause; /* run --pause: 파일 연결용. 파일의 폴더에서 실행하고 끝나면 Enter를 기다린다 */
 } Options;
 
 /* ---------- 도움말 ---------- */
@@ -215,6 +216,13 @@ static int parse_options(int argc, char **argv, Options *o) {
         }
         i = 3;
     } else {
+        static const char *const reserved[] = {"new", "add", "remove", "update", "fetch", "test", "fmt"};
+        for (size_t k = 0; k < sizeof reserved / sizeof reserved[0]; k++) {
+            if (strcmp(cmd, reserved[k]) == 0) {
+                fprintf(stderr, "error: '%s' is not available yet\n", cmd);
+                return 2;
+            }
+        }
         const Command *c = find_command(cmd);
         if (!c) {
             if (ends_with(cmd, ".bbn"))
@@ -224,6 +232,10 @@ static int parse_options(int argc, char **argv, Options *o) {
             return 2;
         }
         o->action = c->action;
+        if (o->action == ACT_RUN && argc > 2 && strcmp(argv[2], "--pause") == 0) {
+            o->pause = true;
+            i = 3;
+        }
     }
     if (o->action == ACT_SETUP || o->action == ACT_UNINSTALL) {
         for (; i < argc; i++) {
@@ -485,6 +497,16 @@ static int compile(const Options *op, SourceMap *sm, uint32_t file) {
     return result;
 }
 
+/* run --pause: 창이 바로 닫히지 않게 */
+static void pause_for_enter(void) {
+    fputs("\nPress Enter to close.", stdout);
+    fflush(stdout);
+    char line[16];
+    if (!fgets(line, sizeof line, stdin)) { /* 입력이 닫혔으면 그냥 끝낸다 */
+    }
+    putchar('\n');
+}
+
 int driver_run(int argc, char **argv) {
     sys_console_init();
     Options o;
@@ -500,12 +522,39 @@ int driver_run(int argc, char **argv) {
     sourcemap_init(&sm);
     uint32_t file;
     if (source_load(&sm, o.input, &file) != 0) {
-        fprintf(stderr, "error: cannot read '%s'\n", o.input);
+        size_t n = strlen(o.input);
+        char *with_ext = bbn_malloc(n + 5);
+        memcpy(with_ext, o.input, n);
+        memcpy(with_ext + n, ".bbn", 5);
+        FILE *probe = ends_with(o.input, ".bbn") ? NULL : fopen(with_ext, "rb");
+        if (probe) {
+            fclose(probe);
+            fprintf(stderr, "error: cannot read '%s'; did you mean '%s'?\n", o.input, with_ext);
+        } else {
+            fprintf(stderr, "error: cannot read '%s'\n", o.input);
+        }
+        free(with_ext);
         sourcemap_free(&sm);
         free(o.default_output);
+        if (o.pause) pause_for_enter();
         return 2;
     }
+    if (o.pause) {
+        /* 파일 연결로 실행: 프로그램이 자기 폴더의 파일을 상대 경로로 열 수 있게 */
+        const char *slash = NULL;
+        for (const char *q = o.input; *q; q++)
+            if (*q == '/' || *q == '\\') slash = q;
+        if (slash) {
+            size_t dn = (size_t)(slash - o.input);
+            char *dir = bbn_malloc(dn + 2);
+            memcpy(dir, o.input, dn ? dn : 1);
+            dir[dn ? dn : 1] = '\0';
+            if (sys_chdir(dir) != 0) fprintf(stderr, "warning: cannot change to the folder '%s'\n", dir);
+            free(dir);
+        }
+    }
     int result = compile(&o, &sm, file);
+    if (o.pause) pause_for_enter();
     sourcemap_free(&sm);
     free(o.default_output);
     return result;

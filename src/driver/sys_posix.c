@@ -239,6 +239,7 @@ int sys_user_env_unset(const char *name) {
     return -1;
 }
 void sys_setenv(const char *name, const char *value) { setenv(name, value, 1); }
+int sys_chdir(const char *dir) { return chdir(dir) == 0 ? 0 : -1; }
 void sys_console_init(void) {}
 
 #else

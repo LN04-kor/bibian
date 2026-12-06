@@ -1,0 +1,8 @@
+
+Press Enter to close.
+../errors/borrow_escape.bbn:6:12: error[O0011]: returning 'b.label' would copy it without '='; copy it first, e.g. 'str c = b.label', and return 'c'
+../errors/borrow_escape.bbn:10:12: error[O0011]: 'b' is borrowed and cannot be returned; copy it first, e.g. 'Box c = b', and return 'c'
+../errors/borrow_escape.bbn:15:12: error[O0011]: returning 'x.label' would copy it without '='; copy it first, e.g. 'str c = x.label', and return 'c'
+../errors/borrow_escape.bbn:22:12: error[O0012]: 'b' is borrowed and cannot be moved; copy it first, e.g. 'Box c = b'
+../errors/borrow_escape.bbn:23:14: error[O0012]: 'b' is borrowed and cannot be moved; copy it first, e.g. 'Box c = b'
+exit: 1

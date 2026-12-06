@@ -56,6 +56,8 @@ int sys_user_env_unset(const char *name);
 /* 이 프로세스(와 자식 프로세스)의 환경 변수 설정 */
 void sys_setenv(const char *name, const char *value);
 
+/* 현재 폴더 바꾸기. 성공 0 */
+int sys_chdir(const char *dir);
 /* 콘솔 준비: Windows는 출력 코드 페이지를 UTF-8로 */
 void sys_console_init(void);
 

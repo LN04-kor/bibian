@@ -280,6 +280,8 @@ int sys_user_env_unset(const char *name) {
 
 void sys_setenv(const char *name, const char *value) { _putenv_s(name, value); }
 
+int sys_chdir(const char *dir) { return SetCurrentDirectoryA(dir) ? 0 : -1; }
+
 void sys_console_init(void) { SetConsoleOutputCP(CP_UTF8); }
 
 #else

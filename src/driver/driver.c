@@ -13,10 +13,7 @@
 #include "lower/lower.h"
 #include "emit_c/emit_c.h"
 #include "driver/proc.h"
-
-#if defined(_WIN32)
-#include <windows.h> /* SetConsoleOutputCP */
-#endif
+#include "driver/sys.h"
 
 typedef enum {
     ACT_CHECK,
@@ -394,9 +391,7 @@ static int compile(const Options *op, SourceMap *sm, uint32_t file) {
 }
 
 int driver_run(int argc, char **argv) {
-#if defined(_WIN32)
-    SetConsoleOutputCP(CP_UTF8);
-#endif
+    sys_console_init();
     Options o;
     int rc = parse_options(argc, argv, &o);
     if (rc != 0) return rc < 0 ? 0 : rc;

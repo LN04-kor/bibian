@@ -7,6 +7,10 @@ add_executable(base_test ${CMAKE_SOURCE_DIR}/tests/unit/base_test.c)
 target_link_libraries(base_test PRIVATE bbn)
 add_test(NAME unit/base COMMAND base_test)
 set_tests_properties(unit/base PROPERTIES LABELS unit)
+add_executable(install_test ${CMAKE_SOURCE_DIR}/tests/unit/install_test.c)
+target_link_libraries(install_test PRIVATE bbn)
+add_test(NAME unit/install COMMAND install_test)
+set_tests_properties(unit/install PROPERTIES LABELS unit)
 
 # tests/<dir>/*.bbn 과 *.cmdline 마다 골든 테스트 하나
 function(bbn_golden dir mode ext)

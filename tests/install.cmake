@@ -206,3 +206,24 @@ endif()
 if(EXISTS "${prefix}/bin/bbnc" OR EXISTS "${prefix}/bin/.bibian-install")
   fail("files left in ${prefix}/bin")
 endif()
+
+# 4) Windows 설치기에서 "C 컴파일러 설치"를 끈 경우: setup --installer --no-install-cc는
+#    아무것도 묻지 않는다 (PATH 변경은 설치기가 이미 동의받았다). 컴파일러가 없으니 doctor 결과로 종료 1
+set(prefix "${WORK}/p4")
+file(MAKE_DIRECTORY "${prefix}/bin" "${WORK}/nocc")
+file(COPY_FILE "${BBNC}" "${prefix}/bin/${exe_name}")
+execute_process(COMMAND ${CMAKE_COMMAND} -E env --unset=BBN_CC "PATH=${WORK}/nocc"
+    "${prefix}/bin/${exe_name}" setup --installer --no-install-cc --prefix "${prefix}"
+  INPUT_FILE "${empty}" RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE err)
+set(out "${out}${err}")
+if(NOT rc EQUAL 1)
+  fail("setup --installer --no-install-cc without a compiler: exit ${rc}, want 1\n${out}")
+endif()
+if(out MATCHES "run with -y" OR out MATCHES "run this now")
+  fail("setup --installer --no-install-cc must not ask:\n${out}")
+endif()
+file(READ "${home}/.bashrc" bashrc_p4)
+if(NOT bashrc_p4 MATCHES "${prefix}/bin")
+  fail("setup --installer should change PATH without asking:\n${out}")
+endif()
+execute_process(COMMAND "${prefix}/bin/${exe_name}" uninstall -y --installer --prefix "${prefix}" OUTPUT_QUIET ERROR_QUIET)

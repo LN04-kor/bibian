@@ -9,7 +9,8 @@
 int doctor_run(bool fix, bool yes);
 
 /* 작은 bibian 프로그램을 이 bbnc로 컴파일하고 실행해 본다. 성공 0.
- * 실패하면 *detail에 한 줄 이유(bbn_malloc, 호출자가 free) */
-int doctor_smoke(char **detail);
+ * 실패하면 *detail에 한 줄 이유(bbnc의 설명 줄 우선; bbn_malloc, 호출자가 free).
+ * headers_missing이 NULL이 아니면 C 라이브러리 헤더가 없어서 실패했는지 적는다 */
+int doctor_smoke(char **detail, bool *headers_missing);
 
 #endif

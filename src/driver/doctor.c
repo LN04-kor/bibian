@@ -35,8 +35,20 @@ static char *first_line(const char *text, const char *skip_prefix) {
     return r;
 }
 
-int doctor_smoke(char **detail) {
+/* 컴파일러 메시지 사이에서 bbnc 자신의 설명 줄("error: ...")을 고른다. 없으면 첫 줄 */
+static char *explain_line(const char *text) {
+    const char *p = text;
+    while (p && *p) {
+        if (strncmp(p, "error: ", 7) == 0) return first_line(p, "error: ");
+        p = strchr(p, '\n');
+        if (p) p++;
+    }
+    return first_line(text, "error: ");
+}
+
+int doctor_smoke(char **detail, bool *headers_missing) {
     *detail = NULL;
+    if (headers_missing) *headers_missing = false;
     char dir[1024];
     if (proc_temp_dir(dir, sizeof dir) != 0) {
         *detail = first_line("cannot create a temporary folder", NULL);
@@ -61,7 +73,12 @@ int doctor_smoke(char **detail) {
     } else if (r < 0) {
         *detail = first_line("cannot run bbnc itself", NULL);
     } else {
-        *detail = first_line(e && *e ? e : "the test program printed something unexpected", "error: ");
+        if (e && *e) {
+            *detail = explain_line(e);
+            if (headers_missing) *headers_missing = cc_classify(0, 0, e, false, 0) == CC_FAIL_HEADERS;
+        } else {
+            *detail = first_line("the test program printed something unexpected", NULL);
+        }
     }
     free(o);
     free(e);
@@ -99,7 +116,7 @@ static bool on_path(const char *self) {
 }
 
 /* 한 번 점검해서 출력한다. 모두 정상이면 true. *cc_ok에 컴파일러가 동작하는지 */
-static bool check(bool *cc_ok) {
+static bool check(bool *cc_ok, bool *headers_missing) {
     char *self = sys_self_path();
     printf("bbnc %s\n", BBN_VERSION);
     printf("location: %s\n", self ? self : "unknown");
@@ -111,13 +128,13 @@ static bool check(bool *cc_ok) {
     char *ver = cc ? cc_version(cc) : NULL;
     *cc_ok = ver != NULL;
     if (ver) printf("C compiler: %s (%s)\n", cc, ver);
-    else if (cc) printf("C compiler: not found (BBN_CC=%s)\n", cc);
+    else if (cc && getenv("BBN_CC") && *getenv("BBN_CC")) printf("C compiler: not found (BBN_CC=%s)\n", cc);
     else puts("C compiler: not found");
     free(ver);
     free(cc);
 
     char *detail = NULL;
-    int smoke = doctor_smoke(&detail);
+    int smoke = doctor_smoke(&detail, headers_missing);
     if (smoke == 0) puts("test program: ok");
     else printf("test program: failed: %s\n", detail ? detail : "unknown");
     free(detail);
@@ -125,8 +142,8 @@ static bool check(bool *cc_ok) {
 }
 
 int doctor_run(bool fix, bool yes) {
-    bool cc_ok;
-    bool ok = check(&cc_ok);
+    bool cc_ok, headers_missing;
+    bool ok = check(&cc_ok, &headers_missing);
     if (ok) {
         puts("everything works.");
         return 0;
@@ -136,18 +153,18 @@ int doctor_run(bool fix, bool yes) {
         return 1;
     }
     putchar('\n');
-    if (cc_ok) {
+    if (cc_ok && !headers_missing) {
         puts("the C compiler runs but the test program failed; see the reason above.");
         return 1;
     }
     const char *env = getenv("BBN_CC");
-    if (env && *env) {
+    if (env && *env && !cc_ok) {
         printf("BBN_CC is set to '%s', but it cannot be run; fix or unset BBN_CC\n", env);
         return 1;
     }
     if (cc_fix_run(yes) != 0) return 1;
     putchar('\n');
-    ok = check(&cc_ok);
+    ok = check(&cc_ok, &headers_missing);
     puts(ok ? "everything works." : "run 'bbnc doctor --fix' to install what is missing.");
     return ok ? 0 : 1;
 }

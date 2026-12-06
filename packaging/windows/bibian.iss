@@ -49,9 +49,10 @@ Root: HKCU; Subkey: "Software\Classes\bibian.file\shell\open\command"; ValueType
 Name: "{userprograms}\bibian terminal"; Filename: "powershell.exe"; Parameters: "-NoExit -ExecutionPolicy Bypass -File ""{app}\bibian-terminal.ps1"""; WorkingDir: "{userdocs}"; Comment: "PowerShell with bbnc ready"
 
 [Run]
-; 체크박스가 켜져 있으면 -y로 묻지 않고 C 컴파일러(MSYS2 UCRT64 gcc)까지 설치한다
-Filename: "{app}\bin\bbnc.exe"; Parameters: "setup --installer -y --prefix ""{app}"""; StatusMsg: "Setting up bibian (PATH, C compiler check)..."; Tasks: installcc; Flags: waituntilterminated
-Filename: "{app}\bin\bbnc.exe"; Parameters: "setup --installer --prefix ""{app}"""; StatusMsg: "Setting up bibian (PATH, C compiler check)..."; Tasks: not installcc; Flags: waituntilterminated
+; 체크박스가 켜져 있으면 -y로 묻지 않고 C 컴파일러(MSYS2 UCRT64 gcc)까지 설치한다 (진행이 보이도록 창을 띄운다).
+; 꺼져 있으면 컴파일러는 건드리지 않고 아무것도 묻지 않으므로 창을 숨긴다. PATH 변경은 --installer가 묻지 않고 한다.
+Filename: "{app}\bin\bbnc.exe"; Parameters: "setup --installer -y --prefix ""{app}"""; StatusMsg: "Setting up bibian (PATH, C compiler)..."; Tasks: installcc; Flags: waituntilterminated
+Filename: "{app}\bin\bbnc.exe"; Parameters: "setup --installer --no-install-cc --prefix ""{app}"""; StatusMsg: "Setting up bibian (PATH)..."; Tasks: not installcc; Flags: waituntilterminated runhidden
 
 [UninstallRun]
 Filename: "{app}\bin\bbnc.exe"; Parameters: "uninstall --installer -y --prefix ""{app}"""; RunOnceId: "bibian-unsetup"; Flags: waituntilterminated runhidden

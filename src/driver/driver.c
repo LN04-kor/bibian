@@ -47,6 +47,7 @@ typedef struct {
     const char *prefix;
     bool no_modify_path;
     bool installer;
+    bool no_install_cc;
     bool pause; /* run --pause: 파일 연결용. 파일의 폴더에서 실행하고 끝나면 Enter를 기다린다 */
 } Options;
 
@@ -116,13 +117,14 @@ static const Command COMMANDS[] = {
      "test program. Exit code 0 if everything works, 1 if something is missing.\n"
      "  --fix   install a missing C compiler (shows the commands and asks once)\n"
      "  -y      do not ask\n"},
-    {"setup", ACT_SETUP, "bbnc setup [-y] [--prefix <dir>] [--no-modify-path]",
+    {"setup", ACT_SETUP, "bbnc setup [-y] [--prefix <dir>] [--no-modify-path] [--no-install-cc]",
      "Copies this bbnc to <dir>/bin, adds that folder to your PATH, offers to install a C compiler if\n"
      "there is none, then runs 'bbnc doctor'. Running it again with a newer bbnc updates the install.\n"
      "  -y                 do not ask (needed when not run from a terminal)\n"
      "  --prefix <dir>     install under <dir>/bin (default: ~/.local on Linux and macOS,\n"
      "                     %LOCALAPPDATA%\\Programs\\bibian on Windows)\n"
-     "  --no-modify-path   do not change PATH or shell files; print what to add instead\n"},
+     "  --no-modify-path   do not change PATH or shell files; print what to add instead\n"
+     "  --no-install-cc    do not offer to install a C compiler\n"},
     {"uninstall", ACT_UNINSTALL, "bbnc uninstall [-y] [--prefix <dir>]",
      "Removes bbnc and undoes exactly the PATH changes that setup made. A C compiler is left in place.\n"
      "  -y                 do not ask\n"
@@ -250,6 +252,8 @@ static int parse_options(int argc, char **argv, Options *o) {
                 o->prefix = argv[++i];
             } else if (strcmp(a, "--installer") == 0) {
                 o->installer = true;
+            } else if (o->action == ACT_SETUP && strcmp(a, "--no-install-cc") == 0) {
+                o->no_install_cc = true;
             } else if (o->action == ACT_SETUP && strcmp(a, "--no-modify-path") == 0) {
                 o->no_modify_path = true;
             } else if (a[0] == '-') {
@@ -514,7 +518,7 @@ int driver_run(int argc, char **argv) {
     if (rc != 0) return rc < 0 ? 0 : rc;
     if (o.action == ACT_DOCTOR) return doctor_run(o.fix, o.yes);
     if (o.action == ACT_SETUP || o.action == ACT_UNINSTALL) {
-        InstallOptions io = {o.prefix, o.yes, !o.no_modify_path, o.installer};
+        InstallOptions io = {o.prefix, o.yes, !o.no_modify_path, o.installer, !o.no_install_cc};
         return o.action == ACT_SETUP ? setup_run(&io) : uninstall_run(&io);
     }
 

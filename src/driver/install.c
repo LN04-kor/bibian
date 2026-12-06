@@ -408,9 +408,9 @@ int setup_run(const InstallOptions *o) {
         printf("PATH: %s is already on your PATH\n", p.bin);
     } else {
 #if defined(_WIN32)
-        int prc = win_add_path(&p, o->yes, &rec);
+        int prc = win_add_path(&p, o->yes || o->installer, &rec);
 #else
-        int prc = posix_add_path(&p, o->yes, &rec);
+        int prc = posix_add_path(&p, o->yes || o->installer, &rec);
 #endif
         if (prc != 0) {
             print_manual_path(&p);
@@ -422,7 +422,7 @@ int setup_run(const InstallOptions *o) {
         goto out;
     }
 
-    ensure_compiler(o->yes);
+    if (o->install_cc) ensure_compiler(o->yes);
     /* 설치된 bbnc가 실제로 컴파일하고 실행하는지 (점검 화면) */
     putchar('\n');
     char *doctor_argv[] = {p.exe, "doctor", NULL};

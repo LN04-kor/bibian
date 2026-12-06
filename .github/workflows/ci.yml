@@ -72,7 +72,9 @@ jobs:
           & $iscc /Q /DAppVersion=0.0.0-test "/DBbncExe=$PWD\build\debug\bbnc.exe" packaging\windows\bibian.iss
           if ($LASTEXITCODE) { throw "iscc failed: $LASTEXITCODE" }
           $setup = Resolve-Path packaging\windows\Output\bibian-setup-0.0.0-test.exe
-          Start-Process $setup -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/TASKS=installcc' -Wait
+          # 체크 해제(컴파일러 설치 안 함) 경로: 아무것도 묻지 않고 끝나야 한다 (10분 제한)
+          $p = Start-Process $setup -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/MERGETASKS=!installcc' -PassThru
+          if (-not $p.WaitForExit(600000)) { throw 'installer did not finish (waiting for input?)' }
           $app = Join-Path $env:LOCALAPPDATA 'Programs\bibian'
           & "$app\bin\bbnc.exe" doctor
           if ($LASTEXITCODE) { throw "doctor after install: $LASTEXITCODE" }
@@ -98,8 +100,11 @@ jobs:
           Set-Content -NoNewline "$w\LATEST" '0.0.0-test'
           $h = (Get-FileHash -Algorithm SHA256 "$w\rel\0.0.0-test\bbnc-windows-x64.exe").Hash.ToLower()
           Set-Content "$w\rel\0.0.0-test\SHA256SUMS" "$h  bbnc-windows-x64.exe"
-          $env:BIBIAN_BASE_URL = ([Uri]"$w\rel").AbsoluteUri
-          $env:BIBIAN_LATEST_URL = ([Uri]"$w\LATEST").AbsoluteUri
+          # Windows PowerShell 5.1의 Invoke-WebRequest는 file://을 못 읽으므로 로컬 HTTP 서버로 낸다
+          $srv = Start-Process python -ArgumentList '-m', 'http.server', '8765', '--bind', '127.0.0.1', '--directory', $w -PassThru -WindowStyle Hidden
+          Start-Sleep -Seconds 3
+          $env:BIBIAN_BASE_URL = 'http://127.0.0.1:8765/rel'
+          $env:BIBIAN_LATEST_URL = 'http://127.0.0.1:8765/LATEST'
           powershell -ExecutionPolicy Bypass -File packaging\install.ps1 -Prefix "$w\prefix" -Yes
           if ($LASTEXITCODE) { throw "install.ps1: $LASTEXITCODE" }
           & "$w\prefix\bin\bbnc.exe" version
@@ -108,4 +113,5 @@ jobs:
           $out = powershell -ExecutionPolicy Bypass -File packaging\install.ps1 -Prefix "$w\p2" -Yes 2>&1 | Out-String
           if ($LASTEXITCODE -ne 1 -or $out -notmatch 'checksum') { throw "bad checksum not refused ($LASTEXITCODE): $out" }
           if (Test-Path "$w\p2\bin\bbnc.exe") { throw 'installed despite bad checksum' }
+          Stop-Process -Id $srv.Id
           Write-Host 'install.ps1 ok'

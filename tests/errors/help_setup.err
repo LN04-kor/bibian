@@ -1,4 +1,4 @@
-usage: bbnc setup [-y] [--prefix <dir>] [--no-modify-path]
+usage: bbnc setup [-y] [--prefix <dir>] [--no-modify-path] [--no-install-cc]
 
 Copies this bbnc to <dir>/bin, adds that folder to your PATH, offers to install a C compiler if
 there is none, then runs 'bbnc doctor'. Running it again with a newer bbnc updates the install.
@@ -6,4 +6,5 @@ there is none, then runs 'bbnc doctor'. Running it again with a newer bbnc updat
   --prefix <dir>     install under <dir>/bin (default: ~/.local on Linux and macOS,
                      %LOCALAPPDATA%\Programs\bibian on Windows)
   --no-modify-path   do not change PATH or shell files; print what to add instead
+  --no-install-cc    do not offer to install a C compiler
 exit: 0

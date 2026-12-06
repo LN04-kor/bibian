@@ -1,0 +1,28 @@
+use std.io
+
+int Twice(int n) {
+    int r = n + n
+    return r
+}
+
+void Main() {
+    int total = 0
+    loop range(int i = 0 until 3) {
+        int step = Twice(i)
+        total = total + step
+        loop range(int j = i until 3) {
+            total = total + j
+        }
+        loop (total > 100) {
+            break
+        }
+    }
+    if (total > 1) {
+        int step = 2
+        io.PrintLn(step)
+    } else {
+        int step = 3
+        io.PrintLn(step)
+    }
+    io.PrintLn(total)
+}

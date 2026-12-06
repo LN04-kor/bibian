@@ -1,0 +1,13 @@
+struct Box {
+    str name
+}
+
+void Consume(str s <-) {
+}
+
+void Main() {
+    Box b = Box{name: "x"}
+    str n <- b.name
+    str[] xs = ["a"]
+    Consume(<-xs[0])
+}

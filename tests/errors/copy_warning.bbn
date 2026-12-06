@@ -1,0 +1,19 @@
+use std.io
+
+struct P {
+    str name
+}
+
+void Main() {
+    P[] list = [P{name: "a"}]
+    P b = list[0]
+    io.PrintLn(b.name)
+    P c = list[0]
+    c.name = "z"
+    str s = "lit"
+    str t = s
+    io.PrintLn(t)
+    int n = 1
+    int m = n
+    io.PrintLn(m)
+}

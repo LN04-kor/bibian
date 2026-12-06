@@ -1,0 +1,8 @@
+/build/
+/editors/vscode/node_modules/
+/editors/vscode/out/
+*.vsix
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+dist/

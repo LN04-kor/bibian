@@ -1,0 +1,37 @@
+use std.io
+
+int Sum(int[] xs) {
+    int s = 0
+    loop range(int i = 0 until xs.Len()) {
+        s = s + xs[i]
+    }
+    return s
+}
+
+int[] Make(int n) {
+    int[] out = []
+    loop range(int i = 0 until n) {
+        out.Push(i * i)
+    }
+    return out
+}
+
+void Main() {
+    int[] a = [1, 2, 3]
+    a.Push(4)
+    a[0] = 10
+    int[] b = a
+    b.Push(5)
+    io.PrintLn(a.Len(), " ", b.Len(), " ", Sum(a), " ", Sum(b))
+    int[] sq <- Make(5)
+    io.PrintLn(Sum(sq), " ", sq[4])
+    str[] names = ["a", "bc"]
+    str d = "def"
+    names.Push(<-d)
+    io.PrintLn(names.Len(), " ", names[2], " ", names[1].ByteLen())
+    int[][] grid = []
+    int[] row = [1, 2]
+    grid.Push(<-row)
+    grid[0].Push(3)
+    io.PrintLn(grid[0].Len(), " ", grid[0][2])
+}

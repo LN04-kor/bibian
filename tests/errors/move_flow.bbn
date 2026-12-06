@@ -1,0 +1,42 @@
+use std.io
+
+str Take(str s <-) {
+    return s
+}
+
+void Both(str a <-, str b) {
+}
+
+int | Fail Parse(str s <-) {
+    return 1
+}
+
+void Main() {
+    str a = "a"
+    a <- Take(<-a)
+    Both(<-a, a)
+    str b = "b"
+    loop range(int i = 0 until 3) {
+        if (i == 1) {
+            continue
+        }
+        str x <- b
+        b = "again"
+    }
+    io.PrintLn(b)
+    str c = "c"
+    int n = try Parse(<-c) or 0
+    io.PrintLn(c)
+    str d = "d"
+    str e <- d
+    io.PrintLn(d)
+    str f = "f"
+    if (n > 0) {
+        str g <- f
+    } else if (n < 0) {
+        f = "x"
+    } else {
+        return
+    }
+    io.PrintLn(f)
+}

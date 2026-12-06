@@ -1,0 +1,23 @@
+use std.io
+
+i32 Add(i32 a, i32 b) {
+    return a + b
+}
+
+void Main() {
+    i8 a = -128
+    i8 b = 127
+    i16 c = -32768
+    u16 d = 65535
+    u32 e = 4294967295
+    u64 f = 18446744073709551615
+    i64 g = -9223372036854775808
+    int h = g
+    i32 k = Add(1, 2)
+    int m = ToInt(k) + h
+    u8 n = ToU8(d)
+    i32 p = ToI32(3.7)
+    io.PrintLn(a, b, c, d, e, f, m, n, p)
+    loop range(u32 i = 0 until e) {
+    }
+}

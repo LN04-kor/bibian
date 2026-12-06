@@ -1,0 +1,36 @@
+struct Box {
+    str label
+}
+
+str Label(Box b) {
+    return b.label
+}
+
+Box Same(Box b) {
+    return b
+}
+
+str Local() {
+    Box x = Box{label: "a"}
+    return x.label
+}
+
+void Take(Box b <-) {
+}
+
+void Pass(Box b) {
+    Take(<-b)
+    Box c <- b
+}
+
+Box Copy(Box b) {
+    Box c = b
+    return c
+}
+
+int Num(int n) {
+    return n
+}
+
+void Main() {
+}

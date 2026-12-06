@@ -1,0 +1,8 @@
+void Main() {
+    loop range(int i = 0 until i) {
+    }
+    loop range(int i = 0 until 3) {
+        loop range(int i = 0 until 2) {
+        }
+    }
+}

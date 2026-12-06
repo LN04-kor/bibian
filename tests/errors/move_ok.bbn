@@ -1,0 +1,35 @@
+use std.io
+
+struct Student {
+    str name
+    int[] scores
+
+    mut void AddScore(int v) {
+        scores.Push(v)
+    }
+}
+
+Student | Fail Rename(Student s <-, str next) {
+    if (next == "") {
+        return Fail("empty name")
+    }
+    s.name = next
+    return s
+}
+
+void Main() {
+    Student kim = Student{name: "Kim", scores: []}
+    kim.AddScore(90)
+    Student backup = kim
+    backup.AddScore(70)
+    kim <- try Rename(<-kim, "") or {
+        io.PrintLn("rename failed")
+    }
+    Student moved <- kim
+    io.PrintLn(moved.name, " ", backup.scores.Len())
+    str t = "a"
+    loop range(int i = 0 until 2) {
+        str u <- t
+        t = "b"
+    }
+}

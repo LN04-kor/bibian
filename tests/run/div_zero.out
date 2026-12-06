@@ -1,0 +1,2 @@
+div_zero.bbn:6:16: runtime error: division by zero
+exit: 101

@@ -1,0 +1,2 @@
+parse_or_name.bbn:12:23: error[P0022]: 'or' block takes no name; write 'or { ... }'
+exit: 1

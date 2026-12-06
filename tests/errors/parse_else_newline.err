@@ -1,0 +1,2 @@
+parse_else_newline.bbn:4:5: error[P0014]: 'else' must be on the same line as '}'
+exit: 1

@@ -1,0 +1,10 @@
+void Main() {
+    u8 c = 'a'
+    int n = 2 * c
+    u8 big = 300
+    float f = 1.5 + n
+    int m = 5 % 2.0
+    bool b = n
+    float g = 5.0 % 2.0
+    float h = 2.5 * -3
+}

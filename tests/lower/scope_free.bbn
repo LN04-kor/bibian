@@ -1,0 +1,18 @@
+use std.io
+
+void Main() {
+    str a = "outer"
+    if (a.ByteLen() > 0) {
+        int[] b = [1, 2]
+        b.Push(3)
+        io.PrintLn(b.Len())
+    }
+    loop range(int i = 0 until 3) {
+        str c = a
+        c = "x"
+        if (i == 1) {
+            continue
+        }
+        io.PrintLn(c, i)
+    }
+}

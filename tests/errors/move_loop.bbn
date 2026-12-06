@@ -1,0 +1,22 @@
+use std.io
+
+void Consume(str s <-) {
+}
+
+void Main() {
+    str a = "hi"
+    loop range(int i = 0 until 3) {
+        Consume(<-a)
+    }
+    str b = "x"
+    loop range(int i = 0 until 3) {
+        Consume(<-b)
+        b = "again"
+    }
+    str c = "y"
+    loop (true) {
+        Consume(<-c)
+        break
+    }
+    io.PrintLn(b, c)
+}

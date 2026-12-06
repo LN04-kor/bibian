@@ -1,0 +1,35 @@
+4:13 FUNC Main : void | Fail
+5:9 VAR text : str
+5:17 TRY : str
+5:21 METHOD_CALL ReadFile : str | Fail
+5:33 STR : str
+6:11 VAR xs : int[]
+6:16 ARRAY_LIT : int[]
+6:17 INT 1 : int
+6:20 INT 2 : int
+6:23 INT 3 : int
+7:5 NAME xs : int[]
+7:5 METHOD_CALL Push : void
+7:13 INT 4 : int
+8:8 VAR first : u8
+8:16 NAME text : str
+8:16 METHOD_CALL ByteAt : u8
+8:28 INT 0 : int
+9:5 METHOD_CALL PrintLn : void
+9:16 NAME xs : int[]
+9:16 INDEX : int
+9:16 BINARY + : int
+9:19 INT 0 : int
+9:24 NAME xs : int[]
+9:24 METHOD_CALL Len : int
+9:34 NAME text : str
+9:34 METHOD_CALL ByteLen : int
+9:50 NAME first : u8
+9:57 CALL ToU8 : u8
+9:62 INT 65 : int
+9:67 CALL ToFloat : float
+9:75 INT 2 : int
+10:9 VAR copy : str
+10:16 NAME text : str
+11:10 NAME copy : str
+exit: 0

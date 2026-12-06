@@ -1,0 +1,6 @@
+void Main() {
+    if (true) {
+    }
+    else {
+    }
+}

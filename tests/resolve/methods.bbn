@@ -1,0 +1,40 @@
+use std.io
+
+struct Student {
+    str name
+    int[] scores
+
+    mut void AddScore(int v) {
+        scores.Push(v)
+    }
+
+    int Total() {
+        int sum = 0
+        loop range(int i = 0 until scores.Len()) {
+            sum = sum + scores[i]
+        }
+        return sum
+    }
+
+    int Doubled() {
+        return Total() * 2
+    }
+}
+
+Student | Fail Rename(Student s <-, str next) {
+    if (next == "") {
+        return Fail("empty name")
+    }
+    s.name = next
+    return s
+}
+
+void Main() {
+    Student kim = Student{name: "Kim", scores: []}
+    kim.AddScore(90)
+    kim <- try Rename(<-kim, "") or {
+        io.PrintLn("rename failed")
+    }
+    int n = ToInt('a')
+    io.PrintLn(kim.name, n)
+}

@@ -1,0 +1,11 @@
+usage: bbnc self install [-y] [--prefix <dir>] [--no-modify-path]
+       bbnc self uninstall [-y] [--prefix <dir>]
+
+install copies this bbnc to <dir>/bin, adds that folder to your PATH, and checks the C compiler
+(offering to install one). Running it again with a newer bbnc updates the installation.
+uninstall removes bbnc and undoes exactly the PATH and settings changes that install made.
+  -y                 answer yes to every question (needed when not run from a terminal)
+  --prefix <dir>     install under <dir>/bin (default: ~/.local on Linux and macOS,
+                     %LOCALAPPDATA%\Programs\bibian on Windows)
+  --no-modify-path   do not change PATH or shell files; print what to add instead
+exit: 0

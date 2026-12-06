@@ -1,0 +1,18 @@
+int a = 1
+int b = a +
+    2
+F(a,
+  b)
+x <-
+    y
+return
+
+break
+continue
+// 주석만 있는 줄은 줄바꿈 하나로 합쳐진다
+
+// 연속된 빈 줄도 마찬가지
+s.items[0]
+true
+false
+"끝"

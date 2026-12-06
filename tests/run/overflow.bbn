@@ -1,0 +1,6 @@
+use std.io
+
+void Main() {
+    int a = 9223372036854775807
+    io.PrintLn(a + 1)
+}

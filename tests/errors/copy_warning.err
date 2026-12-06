@@ -1,0 +1,3 @@
+copy_warning.bbn:9:11: warning[W0001]: 'b' is a deep copy that is never modified; use 'list[0]' directly or pass it as an argument
+copy_warning.bbn:14:13: warning[W0001]: 't' is a deep copy that is never modified; use 's' directly or pass it as an argument
+exit: 0

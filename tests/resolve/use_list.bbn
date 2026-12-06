@@ -1,0 +1,7 @@
+use std.io { PrintLn }
+use std.fs
+
+void | Fail Main() {
+    str text <- try fs.ReadFile("a.txt")
+    io.PrintLn(text)
+}

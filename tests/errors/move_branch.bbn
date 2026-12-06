@@ -1,0 +1,16 @@
+use std.io
+
+void Main() {
+    str a = "hi"
+    bool flag = true
+    if (flag) {
+        str b <- a
+    }
+    io.PrintLn(a)
+    str c = "x"
+    if (flag) {
+        str d <- c
+        return
+    }
+    io.PrintLn(c)
+}

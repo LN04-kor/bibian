@@ -1,0 +1,6 @@
+use std.io
+
+void Main() {
+    int[] a = [1, 2, 3]
+    io.PrintLn(a[3])
+}

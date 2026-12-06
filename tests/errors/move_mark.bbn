@@ -1,0 +1,15 @@
+void Consume(str s <-) {
+}
+
+void Look(str s) {
+}
+
+void Count(int n <-) {
+}
+
+void Main() {
+    str a = "hi"
+    Consume(a)
+    Look(<-a)
+    Consume(<-"lit")
+}

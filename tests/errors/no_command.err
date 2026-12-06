@@ -1,0 +1,2 @@
+error: a command comes first: 'bbnc run hello.bbn' or 'bbnc check hello.bbn'
+exit: 2

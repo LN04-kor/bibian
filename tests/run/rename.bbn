@@ -1,0 +1,34 @@
+// rename.bbn: 이동과 실패 (명세 부록 B)
+use std.io
+
+struct Student {
+    str name
+    int[] scores
+
+    mut void AddScore(int s) {
+        scores.Push(s)
+    }
+}
+
+Student | Fail Rename(Student s <-, str next) {
+    if (next == "") {
+        return Fail("empty name")      // 수정 전이므로 허용
+    }
+    s.name = next
+    return s                           // 지역 변수: 자동 이동
+}
+
+void Main() {
+    Student kim = Student{name: "Kim", scores: []}
+    kim.AddScore(90)
+
+    Student backup = kim               // 깊은 복사
+    backup.AddScore(70)
+
+    kim <- try Rename(<-kim, "") or {  // 실패: kim 유지
+        io.PrintLn("rename failed")
+    }
+
+    Student moved <- kim               // 이동: 이후 kim은 NULL, 사용 시 컴파일 오류
+    io.PrintLn(moved.name, " ", backup.scores.Len())   // Kim 2
+}                                      // moved, backup 해제 (kim은 NULL)

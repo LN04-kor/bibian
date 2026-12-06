@@ -1,0 +1,8 @@
+lex_bad_literals.bbn:1:9: error[L0003]: invalid number '1__0'; put '_' only between digits
+lex_bad_literals.bbn:2:9: error[L0003]: invalid number '7_'; put '_' only between digits
+lex_bad_literals.bbn:3:8: error[L0004]: character literal must be a single byte; use a string literal instead
+lex_bad_literals.bbn:4:8: error[L0005]: empty character literal; write one character between the quotes
+lex_bad_literals.bbn:5:14: error[L0006]: unknown escape '\q'; use \n, \t, \r, \\, \', \" or \0
+lex_bad_literals.bbn:6:9: error[L0002]: unterminated string; close it with '"' on the same line
+lex_bad_literals.bbn:7:5: error[L0001]: unexpected character U+BCC0; names use only ASCII letters, digits and '_'
+exit: 1

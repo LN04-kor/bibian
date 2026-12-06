@@ -1,0 +1,38 @@
+name: bench
+
+# devtest의 스트레스·확장성 측정. 결과는 작업 요약과 bench 산출물(bench.md)에 남는다.
+# 입력을 두 배로 늘렸을 때 시간이 2.6배를 넘거나 컴파일러가 죽으면 실패 (tools/bench.sh).
+on:
+  push:
+    branches: [devtest]
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      ref:
+        type: string
+        default: devtest
+
+jobs:
+  bench:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.ref }}
+      - name: 도구
+        run: |
+          sh tools/dev.sh setup --yes --no-verify
+          if [ ! -x /usr/bin/time ]; then
+            sudo apt-get update
+            sudo apt-get install -y time
+          fi
+      - name: release 빌드
+        run: sh tools/dev.sh build release
+      - name: 측정
+        run: sh tools/bench.sh build/release/bbnc build/bench
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bench
+          path: build/bench/bench.md

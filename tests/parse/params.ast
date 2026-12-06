@@ -1,0 +1,9 @@
+FILE 1:1
+  FUNC 1:16 Rename -> Student|Fail
+    PARAM 1:31 s Student move
+    PARAM 1:41 next str
+    body: BLOCK 1:47
+  FUNC 4:6 Consume -> void
+    PARAM 4:20 xs int[] move
+    body: BLOCK 4:27
+exit: 0

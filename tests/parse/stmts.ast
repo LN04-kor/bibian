@@ -1,0 +1,108 @@
+FILE 1:1
+  USE 1:1 io
+    USE_SEG 1:5 std
+    USE_SEG 1:9 io
+  FUNC 3:6 Main -> void
+    body: BLOCK 3:13
+      VAR 4:9 a int
+        init: INT 4:13 1
+      VAR 5:11 xs int[] move
+        init: ARRAY_LIT 5:17
+          ARG 5:18
+            INT 5:18 1
+          ARG 5:21
+            INT 5:21 2
+          ARG 5:24
+            INT 5:24 3
+      VAR 6:13 s Student
+        init: STRUCT_LIT 6:17 Student
+          FIELD_INIT 6:25 name
+            STR 6:31 "Kim"
+          FIELD_INIT 6:38 scores
+            ARRAY_LIT 6:46
+      ASSIGN 7:5
+        target: NAME 7:5 a
+        value: BINARY 7:9 +
+          NAME 7:9 a
+          INT 7:13 1
+      MOVE_ASSIGN 8:5
+        target: NAME 8:5 b
+        value: NAME 8:10 a
+      ASSIGN 9:5
+        target: INDEX 9:5
+          NAME 9:5 xs
+          index: INT 9:8 0
+        value: INT 9:13 5
+      ASSIGN 10:5
+        target: FIELD_ACCESS 10:5 name
+          NAME 10:5 s
+        value: STR 10:14 "Lee"
+      IF 11:5
+        cond: BINARY 11:9 >
+          NAME 11:9 a
+          INT 11:13 1
+        then: BLOCK 11:16
+          ASSIGN 12:9
+            target: NAME 12:9 a
+            value: INT 12:13 0
+        else: IF 13:12
+          cond: BINARY 13:16 ==
+            NAME 13:16 a
+            INT 13:21 0
+          then: BLOCK 13:24
+            ASSIGN 14:9
+              target: NAME 14:9 a
+              value: INT 14:13 1
+          else: BLOCK 15:12
+            ASSIGN 16:9
+              target: NAME 16:9 a
+              value: INT 16:13 2
+      LOOP_WHILE 18:5
+        cond: BINARY 18:11 <
+          NAME 18:11 a
+          INT 18:15 10
+        body: BLOCK 18:19
+          ASSIGN 19:9
+            target: NAME 19:9 a
+            value: BINARY 19:13 +
+              NAME 19:13 a
+              INT 19:17 1
+          IF 20:9
+            cond: BINARY 20:13 ==
+              NAME 20:13 a
+              INT 20:18 5
+            then: BLOCK 20:21
+              BREAK 21:13
+          CONTINUE 23:9
+      LOOP_RANGE 25:5
+        var: RANGE_VAR 25:20 i int
+          from: INT 25:24 0
+        until: METHOD_CALL 25:32 Len
+          recv: NAME 25:32 xs
+        body: BLOCK 25:42
+          EXPR_STMT 26:9
+            METHOD_CALL 26:9 PrintLn
+              recv: NAME 26:9 io
+              ARG 26:20
+                INDEX 26:20
+                  NAME 26:20 xs
+                  index: NAME 26:23 i
+      FREE 28:5
+        NAME 28:10 xs
+      BLOCK 29:5
+        EXPR_STMT 30:9
+          METHOD_CALL 30:9 PrintLn
+            recv: NAME 30:9 io
+            ARG 30:20
+              STR 30:20 "bye"
+      FREE 32:5
+        NAME 32:10 s
+      BLOCK 33:5
+        VAR 34:13 inner int
+          init: INT 34:21 3
+      RETURN 36:5
+  FUNC 39:5 One -> int
+    body: BLOCK 39:11
+      RETURN 39:13
+        INT 39:20 1
+exit: 0

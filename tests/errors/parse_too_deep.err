@@ -1,0 +1,2 @@
+parse_too_deep.bbn:5:1012: error[P0023]: nesting is too deep (more than 1000 levels); split the expression or block
+exit: 1

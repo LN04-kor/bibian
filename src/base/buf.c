@@ -1,0 +1,52 @@
+/* 문자열 버퍼 */
+#include "base/base.h"
+
+#include <string.h>
+
+static void buf_reserve(Buf *b, size_t extra) {
+    size_t need = b->len + extra + 1;
+    if (need <= b->cap) return;
+    size_t n = b->cap ? b->cap * 2 : 64;
+    while (n < need) n *= 2;
+    b->data = bbn_realloc(b->data, n);
+    b->cap = n;
+}
+
+void buf_push(Buf *b, const char *s, size_t n) {
+    buf_reserve(b, n);
+    memcpy(b->data + b->len, s, n);
+    b->len += n;
+    b->data[b->len] = '\0';
+}
+
+void buf_puts(Buf *b, const char *s) {
+    buf_push(b, s, strlen(s));
+}
+
+void buf_putc(Buf *b, char c) {
+    buf_push(b, &c, 1);
+}
+
+void buf_vprintf(Buf *b, const char *fmt, va_list ap) {
+    va_list ap2;
+    va_copy(ap2, ap);
+    int n = vsnprintf(NULL, 0, fmt, ap2);
+    va_end(ap2);
+    if (n < 0) return;
+    buf_reserve(b, (size_t)n);
+    vsnprintf(b->data + b->len, (size_t)n + 1, fmt, ap);
+    b->len += (size_t)n;
+}
+
+void buf_printf(Buf *b, const char *fmt, ...) {
+    va_list ap;
+    va_start(ap, fmt);
+    buf_vprintf(b, fmt, ap);
+    va_end(ap);
+}
+
+void buf_free(Buf *b) {
+    free(b->data);
+    b->data = NULL;
+    b->len = b->cap = 0;
+}

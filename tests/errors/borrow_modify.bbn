@@ -1,0 +1,30 @@
+struct Student {
+    str name
+    int[] scores
+
+    mut void AddScore(int v) {
+        scores.Push(v)
+    }
+
+    int Count() {
+        scores.Push(1)
+        AddScore(2)
+        name = "x"
+        return scores.Len()
+    }
+}
+
+void Touch(Student s, int n) {
+    s.AddScore(1)
+    s.name = "a"
+    s.scores.Push(3)
+    s = Student{name: "b", scores: []}
+    n = 2
+    free(s)
+}
+
+void Main() {
+    Student kim = Student{name: "Kim", scores: []}
+    kim.AddScore(1)
+    Touch(kim, 1)
+}

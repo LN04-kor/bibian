@@ -1,0 +1,5 @@
+Student | Fail Rename(Student s <-, str next) {
+}
+
+void Consume(int[] xs <-) {
+}

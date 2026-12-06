@@ -1,0 +1,39 @@
+use std.io
+
+struct Student {
+    str name
+    int[] scores
+
+    mut void AddScore(int v) {
+        scores.Push(v)
+    }
+
+    int Total() {
+        int sum = 0
+        loop range(int i = 0 until scores.Len()) {
+            sum = sum + scores[i]
+        }
+        return sum
+    }
+}
+
+struct Res {
+    int handle
+
+    mut void Drop() {
+        io.PrintLn("closed ", handle)
+    }
+}
+
+Res Open(int h) {
+    return Res{handle: h}
+}
+
+void Main() {
+    Student kim = Student{name: "Kim", scores: []}
+    kim.AddScore(90)
+    Student backup = kim
+    io.PrintLn(kim.name, backup.Total())
+    Res r <- Open(3)
+    Res other <- r
+}

@@ -1,0 +1,12 @@
+struct Res {
+    int handle
+
+    mut void Drop() {
+    }
+}
+
+void Main() {
+    Res a = Res{handle: 1}
+    Res b = a
+    Res c <- a
+}

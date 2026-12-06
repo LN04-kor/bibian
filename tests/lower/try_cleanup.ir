@@ -1,0 +1,65 @@
+func Count (fails)
+  slot path: str (param)
+  slot seen: int[] (local)
+  slot t3: int[] (temp)
+  slot text: str (local)
+  slot t5: str (temp)
+  slot t6: str (temp)
+  slot t7: int (temp)
+  slot t8: int (temp)
+  slot t9: int (temp)
+  ARRAY t3 = ()
+  MOVE seen <- t3
+  FREE t3
+  CALL t5 = ReadFile(path) fail: propagate frees(t5, text, seen)
+  MOVE text <- t5
+  FREE t5
+  CALL t7 = text.ByteLen()
+  CALL seen.Push(t7)
+  CALL t8 = seen.Len()
+  SET t9 = t8
+  RETURN t9 frees(text, seen)
+  FREE text
+  FREE seen
+
+func Rename (fails)
+  slot s: Student (move param)
+  slot next: str (param)
+  slot t3: int (temp)
+  slot t4: bool (temp)
+  slot t5: Student (temp)
+  CALL t3 = next.ByteLen()
+  BIN t4 = t3 == 0
+  IF t4
+    FAIL "empty name"
+  COPY s.name = next
+  MOVE t5 <- s
+  RETURN t5 frees(s)
+  FREE s
+
+func Main
+  slot n: int (local)
+  slot t2: int (temp)
+  slot t3: str (temp)
+  slot kim: Student (local)
+  slot t5: Student (temp)
+  slot t6: Student (temp)
+  slot t7: str (temp)
+  CALL t2 = Count("a.txt")
+  FAILED
+    FREE t3
+    SET t2 = 0
+  SET n = t2
+  STRUCT t5 = ("Kim")
+  MOVE kim <- t5
+  FREE t5
+  CALL t6 = Rename(<-kim, "")
+  OK
+    MOVE kim <- t6
+  FAILED
+    FREE t7
+    CALL PrintLn("rename failed")
+  FREE t6
+  CALL PrintLn(n, kim.name)
+  FREE kim
+exit: 0

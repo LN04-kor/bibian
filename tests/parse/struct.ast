@@ -1,0 +1,11 @@
+FILE 1:1
+  STRUCT 1:8 Student
+    FIELD 2:9 name str
+    FIELD 3:11 scores int[]
+    METHOD 5:14 mut AddScore -> void
+      PARAM 5:27 v int
+      body: BLOCK 5:30
+    METHOD 8:9 Total -> int
+      body: BLOCK 8:17
+  STRUCT 12:8 Empty
+exit: 0

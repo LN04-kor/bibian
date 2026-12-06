@@ -1,0 +1,36 @@
+use std.io
+use std.fs
+
+struct Student {
+    str name
+}
+
+Student | Fail Rename(Student s <-, str next) {
+    if (next == "") {
+        return Fail("empty name")
+    }
+    s.name = next
+    return s
+}
+
+int | Fail Parse(str text) {
+    if (text.ByteLen() == 0) {
+        return Fail("empty")
+    }
+    return ToInt(text.ByteAt(0))
+}
+
+void | Fail Run() {
+    str text <- try fs.ReadFile("a.txt")
+    int n = try Parse(text) or 0
+    Student kim = Student{name: "Kim"}
+    kim <- try Rename(<-kim, "") or {
+        io.PrintLn("rename failed")
+    }
+    try Parse(text)
+    io.PrintLn(n, kim.name)
+}
+
+void | Fail Main() {
+    try Run()
+}

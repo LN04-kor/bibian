@@ -1,0 +1,3 @@
+move_partial.bbn:10:14: error[O0004]: cannot move a field or element out; move the whole value
+move_partial.bbn:12:15: error[O0004]: cannot move a field or element out; move the whole value
+exit: 1

@@ -1,0 +1,17 @@
+struct P {
+    str name
+    int age
+}
+
+void Main() {
+    str n = "Kim"
+    P a = P{name: n, age: 1}
+    str m = "Lee"
+    P b = P{name: <-m, age: <-a.age}
+    str[] xs = [n, <-"x"]
+    str k = "a"
+    xs.Push(k)
+    xs.Push(<-k)
+    xs.Push("lit")
+    str[] ys = [<-n]
+}

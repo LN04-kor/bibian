@@ -1,0 +1,8 @@
+void Main() {
+    loop range(int i until 3) {
+    }
+    loop range(int i = 0, 3) {
+    }
+    loop.time(3) {
+    }
+}

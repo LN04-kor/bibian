@@ -1,0 +1,34 @@
+struct Student {
+    str name
+    int[] scores
+}
+
+Student | Fail Rename(Student s <-, str next) {
+    if (next.ByteLen() == 0) {
+        return Fail("empty name")
+    }
+    s.name = next
+    return s
+}
+
+Student | Fail Bad(Student s <-, str next) {
+    s.name = next
+    if (next.ByteLen() == 0) {
+        return Fail("empty name")
+    }
+    return s
+}
+
+int | Fail Check(int n) {
+    return n
+}
+
+Student | Fail Bad2(Student s <-) {
+    s.scores.Push(1)
+    int k = try Check(1)
+    int j = try Check(2) or 0
+    return s
+}
+
+void Main() {
+}

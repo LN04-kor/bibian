@@ -1,0 +1,4 @@
+parse_range.bbn:2:22: error[P0019]: expected '=' and a start value; write 'loop range(int i = 0 until n) { }'
+parse_range.bbn:4:25: error[P0019]: expected 'until' and an end value; write 'loop range(int i = 0 until n) { }'
+parse_range.bbn:6:9: error[P0017]: expected 'loop range(int i = 0 until n) { }' or 'loop (condition) { }'
+exit: 1

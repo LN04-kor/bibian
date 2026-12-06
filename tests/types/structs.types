@@ -1,0 +1,51 @@
+4:9 FIELD name : str
+5:11 FIELD scores : int[]
+7:14 METHOD AddScore : void
+7:27 PARAM v : int
+8:9 NAME scores : int[]
+8:9 METHOD_CALL Push : void
+8:21 NAME v : int
+11:9 METHOD Total : int
+12:13 VAR sum : int
+12:19 INT 0 : int
+13:24 RANGE_VAR i : int
+13:28 INT 0 : int
+13:36 NAME scores : int[]
+13:36 METHOD_CALL Len : int
+14:13 NAME sum : int
+14:19 NAME sum : int
+14:19 BINARY + : int
+14:25 NAME scores : int[]
+14:25 INDEX : int
+14:32 NAME i : int
+16:16 NAME sum : int
+21:9 FIELD handle : int
+23:14 METHOD Drop : void
+24:9 METHOD_CALL PrintLn : void
+24:20 STR : str
+24:31 NAME handle : int
+28:5 FUNC Open : Res
+28:14 PARAM h : int
+29:12 STRUCT_LIT : Res
+29:24 NAME h : int
+32:6 FUNC Main : void
+33:13 VAR kim : Student
+33:19 STRUCT_LIT : Student
+33:33 STR : str
+33:48 ARRAY_LIT : int[]
+34:5 NAME kim : Student
+34:5 METHOD_CALL AddScore : void
+34:18 INT 90 : int
+35:13 VAR backup : Student
+35:22 NAME kim : Student
+36:5 METHOD_CALL PrintLn : void
+36:16 NAME kim : Student
+36:16 FIELD_ACCESS name : str
+36:26 NAME backup : Student
+36:26 METHOD_CALL Total : int
+37:9 VAR r : Res
+37:14 CALL Open : Res
+37:19 INT 3 : int
+38:9 VAR other : Res
+38:18 NAME r : Res
+exit: 0

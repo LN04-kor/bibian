@@ -1,0 +1,2 @@
+types_drop_copy.bbn:10:13: error[T0020]: 'Res' has Drop and cannot be copied with '='; move it with '<-'
+exit: 1

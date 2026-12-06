@@ -1,0 +1,156 @@
+/* 항목: 구조체, 함수 (메서드는 구조체 안) */
+#include "parse/parse_internal.h"
+
+/* '(' 다음부터: 매개변수 목록과 ')' */
+static void params(Parser *p, NodeId fn) {
+    NodeVec v = {0};
+    if (!p_at(p, TK_RPAREN)) {
+        for (;;) {
+            NodeId ty = p_type(p, false, false);
+            if (!ty) break;
+            const Token *name = p_peek(p, 0);
+            if (!p_expect(p, TK_NAME, "P0005", "expected a parameter name")) break;
+            NodeId prm = p_node(p, N_PARAM, name->span);
+            p_get(p, prm)->name = name->sym;
+            p_get(p, prm)->a = ty;
+            if (p_at(p, TK_ARROW)) {
+                p_get(p, prm)->span = p_join(p_get(p, prm)->span, p_advance(p)->span);
+                p_get(p, prm)->flags |= PF_MOVE;
+            }
+            vec_push(&v, prm);
+            if (!p_eat(p, TK_COMMA)) break;
+        }
+    }
+    p_expect(p, TK_RPAREN, "P0001", "expected ')' after parameters");
+    p_set_list(p, fn, &v);
+    vec_free(&v);
+}
+
+/* 반환 타입과 이름을 읽은 뒤, '(' 부터 본문 끝까지 */
+static NodeId function_rest(Parser *p, NodeKind kind, NodeId ret, const Token *name, uint32_t flags) {
+    NodeId fn = p_node(p, kind, name->span);
+    p_get(p, fn)->name = name->sym;
+    p_get(p, fn)->a = ret;
+    p_get(p, fn)->flags = flags;
+    p_advance(p); /* '(' */
+    params(p, fn);
+    if (p->failed) return fn;
+    NodeId body = p_block(p);
+    p_get(p, fn)->b = body;
+    return fn;
+}
+
+static NodeId struct_decl(Parser *p) {
+    p_advance(p); /* struct */
+    const Token *name = p_peek(p, 0);
+    if (!p_expect(p, TK_NAME, "P0005", "expected a struct name")) return 0;
+    NodeId st = p_node(p, N_STRUCT, name->span);
+    p_get(p, st)->name = name->sym;
+    if (!p_expect(p, TK_LBRACE, "P0006", "expected '{' after the struct name")) return st;
+    NodeVec members = {0};
+    p_skip_newlines(p);
+    while (!p_at(p, TK_RBRACE) && !p_at(p, TK_EOF)) {
+        p->failed = false;
+        size_t before = p->pos;
+        const Token *start = p_peek(p, 0);
+        uint32_t flags = 0;
+        if (p_eat(p, TK_MUT)) flags |= MF_MUT;
+        if (p_at(p, TK_NAME) && (p_kind(p, 1) == TK_NEWLINE || p_kind(p, 1) == TK_RBRACE)) {
+            const char *nm = sym_str(p->in, start->sym);
+            p_error(p, start->span, "P0002", "expected a field type before '%s'; write '<type> %s'", nm, nm);
+        }
+        if (!p->failed) {
+            NodeId ty = p_type(p, true, true);
+            const Token *mname = p_peek(p, 0);
+            if (ty && p_expect(p, TK_NAME, "P0005", "expected a field or method name")) {
+                if (p_at(p, TK_LPAREN)) {
+                    vec_push(&members, function_rest(p, N_METHOD, ty, mname, flags));
+                } else {
+                    if (flags & MF_MUT) p_error(p, start->span, "P0018", "'mut' can only mark a method");
+                    NodeId f = p_node(p, N_FIELD, mname->span);
+                    p_get(p, f)->name = mname->sym;
+                    p_get(p, f)->a = ty;
+                    vec_push(&members, f);
+                }
+            }
+        }
+        if (!p->failed && !p_at(p, TK_NEWLINE) && !p_at(p, TK_RBRACE))
+            p_error(p, p_peek(p, 0)->span, "P0009", "expected end of member");
+        if (p->failed) p_sync_statement(p);
+        p_skip_newlines(p);
+        if (p->pos == before) p_advance(p);
+    }
+    p->failed = false; /* 멤버 단위로 회복했다 */
+    p_expect(p, TK_RBRACE, "P0006", "expected '}' to close the struct");
+    p_set_list(p, st, &members);
+    vec_free(&members);
+    return st;
+}
+
+/* use std.io [{ A, B }]  또는  use "file.bbn" */
+static NodeId use_decl(Parser *p) {
+    const Token *kw = p_advance(p);
+    NodeId n = p_node(p, N_USE, kw->span);
+    if (p_at(p, TK_STR)) {
+        const Token *path = p_advance(p);
+        p_get(p, n)->name = path->sym;
+        p_get(p, n)->flags |= UF_FILE;
+        p_get(p, n)->span = p_join(kw->span, path->span);
+        return n;
+    }
+    NodeVec segs = {0};
+    for (;;) {
+        const Token *seg = p_peek(p, 0);
+        if (!p_expect(p, TK_NAME, "P0005", "expected a library name like 'std.io' or a file path in quotes")) break;
+        NodeId s = p_node(p, N_USE_SEG, seg->span);
+        p_get(p, s)->name = seg->sym;
+        p_get(p, n)->name = seg->sym; /* 별칭 = 마지막 낱말 */
+        p_get(p, n)->span = p_join(kw->span, seg->span);
+        vec_push(&segs, s);
+        if (!p_eat(p, TK_DOT)) break;
+    }
+    p_set_list(p, n, &segs);
+    vec_free(&segs);
+    if (p->failed || !p_at(p, TK_LBRACE)) return n;
+    const Token *open = p_advance(p);
+    NodeId lst = p_node(p, N_USE_LIST, open->span);
+    NodeVec items = {0};
+    p_skip_newlines(p);
+    if (p_at(p, TK_RBRACE)) {
+        p_error(p, p_peek(p, 0)->span, "P0021", "empty list; remove '{}' to use the whole library");
+    }
+    while (!p->failed && !p_at(p, TK_RBRACE)) {
+        const Token *it = p_peek(p, 0);
+        if (!p_expect(p, TK_NAME, "P0005", "expected a function name in the list")) break;
+        NodeId item = p_node(p, N_USE_ITEM, it->span);
+        p_get(p, item)->name = it->sym;
+        vec_push(&items, item);
+        p_skip_newlines(p);
+        if (!p_eat(p, TK_COMMA)) break;
+        p_skip_newlines(p);
+    }
+    p_set_list(p, lst, &items);
+    vec_free(&items);
+    p_get(p, n)->b = lst;
+    if (!p->failed) p_expect(p, TK_RBRACE, "P0006", "expected '}' to close the list");
+    return n;
+}
+
+NodeId p_item(Parser *p) {
+    if (p_at(p, TK_USE)) return use_decl(p);
+    if (p_at(p, TK_STRUCT)) return struct_decl(p);
+    if (p_at_type_start(p)) {
+        NodeId ret = p_type(p, true, true);
+        if (!ret) return 0;
+        const Token *name = p_peek(p, 0);
+        if (!p_expect(p, TK_NAME, "P0005", "expected a function name")) return 0;
+        if (!p_at(p, TK_LPAREN)) {
+            p_error(p, p_peek(p, 0)->span, "P0013",
+                    "expected '(' after the function name; only functions and structs can be declared at top level");
+            return 0;
+        }
+        return function_rest(p, N_FUNC, ret, name, 0);
+    }
+    p_error(p, p_peek(p, 0)->span, "P0013", "expected a function or struct declaration");
+    return 0;
+}

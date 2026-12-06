@@ -1,0 +1,5 @@
+{
+  "cmake.useCMakePresets": "always",
+  "files.eol": "\n",
+  "files.encoding": "utf8"
+}

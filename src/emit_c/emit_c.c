@@ -1,0 +1,841 @@
+/* emit_c: IR → C. 규칙은 emit_c.h 머리말에 있다. */
+#include "emit_c/emit_c.h"
+
+#include <stdarg.h>
+#include <string.h>
+
+#include "bbn_rt_embed.h"
+
+typedef struct {
+    const Ir *ir;
+    const TypeTable *tt;
+    const Interner *in;
+    Buf *out;
+    const IrFunc *f;
+    int depth;
+    int next_label;
+    Vec(int) loops;
+} Emit;
+
+/* ---------- 타입 ---------- */
+
+static const TypeInfo *ti(Emit *e, TypeId t) {
+    return type_info(e->tt, t);
+}
+
+static bool owned(Emit *e, TypeId t) {
+    return t && type_is_owned(e->tt, t);
+}
+
+static const char *sym(Emit *e, Sym s) {
+    return sym_str(e->in, s);
+}
+
+static const Decl *decl(Emit *e, DeclId d) {
+    return resolved_get(e->ir->res, d);
+}
+
+static bool is_int(TypeId t) {
+    return t == T_INT || t == T_I8 || t == T_I16 || t == T_I32 || t == T_U8 || t == T_U16 || t == T_U32 || t == T_U64;
+}
+
+static bool is_signed(TypeId t) {
+    return t == T_INT || t == T_I8 || t == T_I16 || t == T_I32;
+}
+
+static const char *int_min(TypeId t) {
+    switch (t) {
+    case T_I8: return "INT8_MIN";
+    case T_I16: return "INT16_MIN";
+    case T_I32: return "INT32_MIN";
+    default: return "INT64_MIN";
+    }
+}
+
+static const char *int_max(TypeId t) {
+    switch (t) {
+    case T_I8: return "INT8_MAX";
+    case T_I16: return "INT16_MAX";
+    case T_I32: return "INT32_MAX";
+    case T_U8: return "UINT8_MAX";
+    case T_U16: return "UINT16_MAX";
+    case T_U32: return "UINT32_MAX";
+    case T_U64: return "UINT64_MAX";
+    default: return "INT64_MAX";
+    }
+}
+
+static void put(Emit *e, const char *s) {
+    buf_puts(e->out, s);
+}
+
+static void ctype(Emit *e, TypeId t, Buf *out) {
+    switch (t) {
+    case T_INT: buf_puts(out, "int64_t"); return;
+    case T_I8: buf_puts(out, "int8_t"); return;
+    case T_I16: buf_puts(out, "int16_t"); return;
+    case T_I32: buf_puts(out, "int32_t"); return;
+    case T_U8: buf_puts(out, "uint8_t"); return;
+    case T_U16: buf_puts(out, "uint16_t"); return;
+    case T_U32: buf_puts(out, "uint32_t"); return;
+    case T_U64: buf_puts(out, "uint64_t"); return;
+    case T_BOOL: buf_puts(out, "bool"); return;
+    case T_FLOAT: buf_puts(out, "double"); return;
+    case T_STR: buf_puts(out, "bbn_str"); return;
+    case T_VOID: buf_puts(out, "void"); return;
+    default: break;
+    }
+    const TypeInfo *i = ti(e, t);
+    if (i->kind == TY_ARRAY) buf_puts(out, "bbn_arr");
+    else if (i->kind == TY_STRUCT) buf_printf(out, "bbn_S_%s", sym(e, decl(e, i->decl)->name));
+    else buf_puts(out, "void");
+}
+
+static void put_type(Emit *e, TypeId t) {
+    ctype(e, t, e->out);
+}
+
+static void indent(Emit *e) {
+    for (int i = 0; i < e->depth; i++) put(e, "    ");
+}
+
+static void line(Emit *e, const char *fmt, ...) BBN_PRINTF(2, 3);
+static void line(Emit *e, const char *fmt, ...) {
+    indent(e);
+    va_list ap;
+    va_start(ap, fmt);
+    buf_vprintf(e->out, fmt, ap);
+    va_end(ap);
+    buf_putc(e->out, '\n');
+}
+
+/* 구조체: Drop 메서드 (없으면 0) */
+static DeclId drop_method(Emit *e, DeclId st) {
+    uint32_t n;
+    const DeclId *m = resolved_members(e->ir->res, st, &n);
+    for (uint32_t i = 0; i < n; i++)
+        if (decl(e, m[i])->kind == D_METHOD && strcmp(sym(e, decl(e, m[i])->name), "Drop") == 0) return m[i];
+    return 0;
+}
+
+/* ---------- 위치 문자열 ---------- */
+
+static void c_string(Buf *out, const char *s, size_t n) {
+    buf_putc(out, '"');
+    for (size_t i = 0; i < n; i++) {
+        unsigned char c = (unsigned char)s[i];
+        if (c >= 0x20 && c < 0x7f && c != '"' && c != '\\' && c != '?') buf_putc(out, (char)c);
+        else buf_printf(out, "\\%03o", c);
+    }
+    buf_putc(out, '"');
+}
+
+static void where(Emit *e, Span sp, Buf *out) {
+    uint32_t line_no, col;
+    source_line_col(e->ir->sm, sp, &line_no, &col);
+    Buf w = {0};
+    buf_printf(&w, "%s:%u:%u", source_get(e->ir->sm, sp.file)->path, (unsigned)line_no, (unsigned)col);
+    c_string(out, w.data, w.len);
+    buf_free(&w);
+}
+
+/* ---------- 값과 자리 ---------- */
+
+static void val(Emit *e, const IrVal *v, Buf *out);
+
+static void place_n(Emit *e, const IrPlace *p, uint32_t n, Buf *out) {
+    if (n == 0) {
+        if (p->slot) buf_printf(out, "v%u", (unsigned)p->slot);
+        else buf_printf(out, "self->f_%s", sym(e, decl(e, p->self_field)->name));
+        return;
+    }
+    const IrProj *pj = &p->proj[n - 1];
+    if (pj->kind == PJ_FIELD) {
+        place_n(e, p, n - 1, out);
+        buf_printf(out, ".f_%s", sym(e, decl(e, pj->field)->name));
+        return;
+    }
+    buf_puts(out, "(*(");
+    ctype(e, pj->type, out);
+    buf_puts(out, " *)bbn_index(&(");
+    place_n(e, p, n - 1, out);
+    buf_puts(out, "), (int64_t)(");
+    val(e, pj->index, out);
+    buf_puts(out, "), sizeof(");
+    ctype(e, pj->type, out);
+    buf_puts(out, "), ");
+    where(e, pj->span, out);
+    buf_puts(out, "))");
+}
+
+static void place(Emit *e, const IrPlace *p, Buf *out) {
+    place_n(e, p, p->nproj, out);
+}
+
+static void val(Emit *e, const IrVal *v, Buf *out) {
+    switch (v->kind) {
+    case V_NONE: buf_puts(out, "0"); break;
+    case V_PLACE: place(e, &v->place, out); break;
+    case V_INT:
+        buf_puts(out, "((");
+        ctype(e, v->type, out);
+        buf_puts(out, ")");
+        if (is_signed(v->type)) {
+            int64_t x = (int64_t)v->bits;
+            if (x == INT64_MIN) buf_puts(out, "(-INT64_C(9223372036854775807) - 1)");
+            else buf_printf(out, "INT64_C(%lld)", (long long)x);
+        } else {
+            buf_printf(out, "UINT64_C(%llu)", (unsigned long long)v->bits);
+        }
+        buf_puts(out, ")");
+        break;
+    case V_FLOAT: {
+        char tmp[64];
+        snprintf(tmp, sizeof tmp, "%.17g", v->f);
+        buf_puts(out, tmp);
+        if (!strpbrk(tmp, ".eEn")) buf_puts(out, ".0");
+        break;
+    }
+    case V_BOOL: buf_puts(out, v->bits ? "true" : "false"); break;
+    case V_STR: {
+        size_t n = sym_len(e->in, v->str);
+        if (n == 0) {
+            buf_puts(out, "((bbn_str){0})");
+            break;
+        }
+        buf_puts(out, "((bbn_str){(char *)");
+        c_string(out, sym_str(e->in, v->str), n);
+        buf_printf(out, ", %llu, -1})", (unsigned long long)n);
+        break;
+    }
+    }
+}
+
+/* 자주 쓰는 꼴: 한 줄 버퍼에 값·자리를 적는다 */
+static const char *vs(Emit *e, const IrVal *v, Buf *b) {
+    b->len = 0;
+    val(e, v, b);
+    buf_putc(b, '\0');
+    return b->data;
+}
+
+static const char *ps(Emit *e, const IrPlace *p, Buf *b) {
+    b->len = 0;
+    place(e, p, b);
+    buf_putc(b, '\0');
+    return b->data;
+}
+
+static const char *ts(Emit *e, TypeId t, Buf *b) {
+    b->len = 0;
+    ctype(e, t, b);
+    buf_putc(b, '\0');
+    return b->data;
+}
+
+/* ---------- 명령 ---------- */
+
+static void block(Emit *e, const IrBlock *b);
+
+static void emit_frees(Emit *e, const IrInst *in) {
+    for (uint32_t i = 0; i < in->nfrees; i++) {
+        SlotId s = in->frees[i];
+        line(e, "bbn_free_%u(&v%u);", (unsigned)e->f->slots.items[s].type, (unsigned)s);
+    }
+}
+
+static void null_moved(Emit *e, const IrInst *in) {
+    Buf p = {0}, t = {0};
+    for (uint32_t i = 0; i < in->nargs; i++) {
+        const IrArg *a = &in->args[i];
+        if (!a->move || a->val.kind != V_PLACE) continue;
+        line(e, "%s = (%s){0};", ps(e, &a->val.place, &p), ts(e, a->val.type, &t));
+    }
+    buf_free(&p);
+    buf_free(&t);
+}
+
+static void set_owned(Emit *e, const IrPlace *dst, const char *value) {
+    Buf d = {0};
+    ps(e, dst, &d);
+    if (owned(e, dst->type)) line(e, "bbn_free_%u(&(%s));", (unsigned)dst->type, d.data);
+    line(e, "%s = %s;", d.data, value);
+    buf_free(&d);
+}
+
+static const char *op_text(int op) {
+    return token_kind_text((TokenKind)op);
+}
+
+/* bbn_panic의 printf 형식 문자열 안에 넣을 연산자 ('%'는 두 번) */
+static const char *panic_op(int op) {
+    return op == TK_PERCENT ? "%%" : op_text(op);
+}
+
+static void emit_bin(Emit *e, const IrInst *in) {
+    Buf a = {0}, b = {0}, d = {0}, w = {0};
+    vs(e, &in->a, &a);
+    vs(e, &in->b, &b);
+    ps(e, &in->dst, &d);
+    where(e, in->span, &w);
+    buf_putc(&w, '\0');
+    TypeId t = in->a.type;
+    int op = in->binop;
+    if (op == 0) {
+        line(e, "%s = %s + %s;", d.data, a.data, b.data);
+    } else if (is_int(t) && (op == TK_PLUS || op == TK_MINUS || op == TK_STAR)) {
+        const char *fn = op == TK_PLUS ? "add" : op == TK_MINUS ? "sub" : "mul";
+        line(e, "if (__builtin_%s_overflow(%s, %s, &(%s))) bbn_panic(%s, \"integer overflow in '%s'\");", fn, a.data,
+             b.data, d.data, w.data, panic_op(op));
+    } else if (is_int(t) && (op == TK_SLASH || op == TK_PERCENT)) {
+        Buf ty = {0};
+        ts(e, t, &ty);
+        line(e, "{");
+        e->depth++;
+        line(e, "%s bbn_a = %s, bbn_b = %s;", ty.data, a.data, b.data);
+        line(e, "if (bbn_b == 0) bbn_panic(%s, \"division by zero\");", w.data);
+        if (is_signed(t))
+            line(e, "if (bbn_a == %s && bbn_b == -1) bbn_panic(%s, \"integer overflow in '%s'\");", int_min(t), w.data,
+                 panic_op(op));
+        line(e, "%s = (%s)(bbn_a %s bbn_b);", d.data, ty.data, op_text(op));
+        e->depth--;
+        line(e, "}");
+        buf_free(&ty);
+    } else if (t == T_STR && (op == TK_EQEQ || op == TK_NOTEQ)) {
+        line(e, "%s = %sbbn_str_eq(%s, %s);", d.data, op == TK_NOTEQ ? "!" : "", a.data, b.data);
+    } else {
+        line(e, "%s = (%s) %s (%s);", d.data, a.data, op_text(op), b.data);
+    }
+    buf_free(&a);
+    buf_free(&b);
+    buf_free(&d);
+    buf_free(&w);
+}
+
+static void emit_print(Emit *e, const IrInst *in) {
+    Buf a = {0};
+    for (uint32_t i = 0; i < in->nargs; i++) {
+        const IrVal *v = &in->args[i].val;
+        vs(e, v, &a);
+        TypeId t = v->type;
+        if (is_int(t)) line(e, is_signed(t) ? "bbn_print_i((int64_t)(%s));" : "bbn_print_u((uint64_t)(%s));", a.data);
+        else if (t == T_FLOAT) line(e, "bbn_print_f(%s);", a.data);
+        else if (t == T_BOOL) line(e, "bbn_print_b(%s);", a.data);
+        else line(e, "bbn_print_s(%s);", a.data);
+    }
+    if (in->builtin == BI_PRINTLN) line(e, "putchar('\\n');");
+    buf_free(&a);
+}
+
+static void emit_convert(Emit *e, const IrInst *in) {
+    Buf a = {0}, d = {0}, w = {0}, name = {0};
+    vs(e, &in->args[0].val, &a);
+    ps(e, &in->dst, &d);
+    where(e, in->span, &w);
+    buf_putc(&w, '\0');
+    TypeId from = in->args[0].val.type, to = in->dst.type;
+    type_string(e->tt, e->in, to, &name);
+    buf_putc(&name, '\0');
+    Buf ty = {0};
+    ts(e, to, &ty);
+    if (to == T_FLOAT) {
+        line(e, "%s = (double)(%s);", d.data, a.data);
+    } else if (from == T_FLOAT) {
+        const char *lo = is_signed(to) ? int_min(to) : "0";
+        line(e, "%s = (%s)bbn_conv_f(%s, (double)%s, (double)%s + 1.0, \"%s\", %s);", d.data, ty.data, a.data, lo,
+             int_max(to), name.data, w.data);
+    } else if (is_signed(from) && is_signed(to)) {
+        line(e, "%s = (%s)bbn_conv_s((int64_t)(%s), %s, %s, \"%s\", %s);", d.data, ty.data, a.data, int_min(to),
+             int_max(to), name.data, w.data);
+    } else if (is_signed(from)) {
+        line(e, "%s = (%s)bbn_conv_su((int64_t)(%s), %s, \"%s\", %s);", d.data, ty.data, a.data, int_max(to),
+             name.data, w.data);
+    } else if (is_signed(to)) {
+        line(e, "%s = (%s)bbn_conv_us((uint64_t)(%s), %s, \"%s\", %s);", d.data, ty.data, a.data, int_max(to),
+             name.data, w.data);
+    } else {
+        line(e, "%s = (%s)bbn_conv_u((uint64_t)(%s), %s, \"%s\", %s);", d.data, ty.data, a.data, int_max(to),
+             name.data, w.data);
+    }
+    buf_free(&a);
+    buf_free(&d);
+    buf_free(&w);
+    buf_free(&name);
+    buf_free(&ty);
+}
+
+static void fn_name(Emit *e, DeclId d, Buf *out) {
+    const Decl *dl = decl(e, d);
+    if (dl->kind == D_METHOD) buf_printf(out, "bbn_m_%s_%s", sym(e, decl(e, dl->owner)->name), sym(e, dl->name));
+    else buf_printf(out, "bbn_f_%s", sym(e, dl->name));
+}
+
+/* 실패할 수 있는 호출의 뒤: 성공 갈래와 실패 갈래 */
+static void call_branches(Emit *e, const IrInst *in, const char *call) {
+    line(e, "if (%s) {", call);
+    e->depth++;
+    null_moved(e, in);
+    if (in->body) block(e, in->body);
+    e->depth--;
+    line(e, "} else {");
+    e->depth++;
+    if (in->fail == FAIL_PROPAGATE) {
+        line(e, "*bbn_err = v%u;", (unsigned)in->err);
+        emit_frees(e, in);
+        line(e, "return false;");
+    } else {
+        block(e, in->alt);
+    }
+    e->depth--;
+    line(e, "}");
+}
+
+static void emit_call(Emit *e, const IrInst *in) {
+    Buf c = {0}, a = {0}, r = {0}, w = {0};
+    if (in->builtin == BI_PRINT || in->builtin == BI_PRINTLN) {
+        emit_print(e, in);
+        return;
+    }
+    if (in->builtin >= BI_TOINT && in->builtin <= BI_TOFLOAT) {
+        emit_convert(e, in);
+        return;
+    }
+    if (in->builtin == BI_READFILE) {
+        buf_printf(&c, "bbn_read_file(&(%s), &v%u, %s)", ps(e, &in->dst, &r), (unsigned)in->err,
+                   vs(e, &in->args[0].val, &a));
+        buf_putc(&c, '\0');
+        call_branches(e, in, c.data);
+        goto done;
+    }
+    if (in->method) { /* 내장 메서드 */
+        const char *m = sym(e, in->method);
+        ps(e, &in->recv, &r);
+        if (strcmp(m, "Len") == 0 || strcmp(m, "ByteLen") == 0) {
+            line(e, "%s = (%s).len;", ps(e, &in->dst, &a), r.data);
+        } else if (strcmp(m, "ByteAt") == 0) {
+            where(e, in->span, &w);
+            buf_putc(&w, '\0');
+            Buf d = {0};
+            line(e, "%s = bbn_byte_at(&(%s), (int64_t)(%s), %s);", ps(e, &in->dst, &d), r.data,
+                 vs(e, &in->args[0].val, &a), w.data);
+            buf_free(&d);
+        } else if (strcmp(m, "Push") == 0) {
+            TypeId et = in->args[0].val.type;
+            Buf ty = {0};
+            line(e, "{");
+            e->depth++;
+            line(e, "%s bbn_v = %s;", ts(e, et, &ty), vs(e, &in->args[0].val, &a));
+            line(e, "bbn_arr_push(&(%s), &bbn_v, sizeof bbn_v);", r.data);
+            e->depth--;
+            line(e, "}");
+            null_moved(e, in);
+            buf_free(&ty);
+        }
+        goto done;
+    }
+    /* 사용자 함수·메서드 */
+    const Decl *cd = decl(e, in->callee);
+    bool fails = ti(e, typed_decl(e->ir->typed, in->callee))->kind == TY_FAIL_UNION;
+    fn_name(e, in->callee, &c);
+    buf_putc(&c, '(');
+    bool first = true;
+    if (cd->kind == D_METHOD) {
+        if (in->recv_self) buf_puts(&c, "self");
+        else buf_printf(&c, "&(%s)", ps(e, &in->recv, &r));
+        first = false;
+    }
+    if (fails) {
+        if (in->has_dst) {
+            buf_printf(&c, "%s&(%s)", first ? "" : ", ", ps(e, &in->dst, &r));
+            first = false;
+        }
+        buf_printf(&c, "%s&v%u", first ? "" : ", ", (unsigned)in->err);
+        first = false;
+    }
+    for (uint32_t i = 0; i < in->nargs; i++) {
+        buf_printf(&c, "%s%s", first ? "" : ", ", vs(e, &in->args[i].val, &a));
+        first = false;
+    }
+    buf_putc(&c, ')');
+    buf_putc(&c, '\0');
+    if (fails) {
+        call_branches(e, in, c.data);
+    } else {
+        if (in->has_dst) line(e, "%s = %s;", ps(e, &in->dst, &r), c.data);
+        else line(e, "%s;", c.data);
+        null_moved(e, in);
+    }
+done:
+    buf_free(&c);
+    buf_free(&a);
+    buf_free(&r);
+    buf_free(&w);
+}
+
+static void emit_aggregate(Emit *e, const IrInst *in) {
+    Buf d = {0}, a = {0}, ty = {0};
+    ps(e, &in->dst, &d);
+    if (in->op == IR_STRUCT) {
+        DeclId st = ti(e, in->dst.type)->decl;
+        Buf v = {0};
+        buf_printf(&v, "(%s){", ts(e, in->dst.type, &ty));
+        uint32_t n;
+        const DeclId *m = resolved_members(e->ir->res, st, &n);
+        uint32_t k = 0;
+        bool any = false;
+        for (uint32_t i = 0; i < n; i++) {
+            if (decl(e, m[i])->kind != D_FIELD) continue;
+            buf_printf(&v, "%s.f_%s = %s", any ? ", " : "", sym(e, decl(e, m[i])->name), vs(e, &in->args[k].val, &a));
+            any = true;
+            k++;
+        }
+        if (drop_method(e, st)) {
+            buf_printf(&v, "%s.bbn_live = true", any ? ", " : "");
+            any = true;
+        }
+        if (!any) buf_puts(&v, "0");
+        buf_putc(&v, '}');
+        buf_putc(&v, '\0');
+        line(e, "%s = %s;", d.data, v.data);
+        buf_free(&v);
+    } else {
+        TypeId et = ti(e, in->dst.type)->elem;
+        line(e, "{");
+        e->depth++;
+        line(e, "bbn_arr bbn_a = {0};");
+        if (in->nargs) line(e, "%s bbn_e;", ts(e, et, &ty));
+        for (uint32_t i = 0; i < in->nargs; i++) {
+            line(e, "bbn_e = %s;", vs(e, &in->args[i].val, &a));
+            line(e, "bbn_arr_push(&bbn_a, &bbn_e, sizeof bbn_e);");
+        }
+        line(e, "%s = bbn_a;", d.data);
+        e->depth--;
+        line(e, "}");
+    }
+    null_moved(e, in);
+    buf_free(&d);
+    buf_free(&a);
+    buf_free(&ty);
+}
+
+static void inst(Emit *e, const IrInst *in) {
+    Buf a = {0}, d = {0}, t = {0}, w = {0};
+    switch (in->op) {
+    case IR_SET: set_owned(e, &in->dst, vs(e, &in->a, &a)); break;
+    case IR_COPY:
+        if (!owned(e, in->dst.type)) {
+            line(e, "%s = %s;", ps(e, &in->dst, &d), vs(e, &in->a, &a));
+            break;
+        }
+        line(e, "{");
+        e->depth++;
+        line(e, "%s bbn_c = bbn_copy_%u(&(%s));", ts(e, in->dst.type, &t), (unsigned)in->dst.type, vs(e, &in->a, &a));
+        line(e, "bbn_free_%u(&(%s));", (unsigned)in->dst.type, ps(e, &in->dst, &d));
+        line(e, "%s = bbn_c;", d.data);
+        e->depth--;
+        line(e, "}");
+        break;
+    case IR_MOVE:
+        line(e, "{");
+        e->depth++;
+        line(e, "%s bbn_m = %s;", ts(e, in->dst.type, &t), vs(e, &in->a, &a));
+        line(e, "%s = (%s){0};", a.data, t.data);
+        if (owned(e, in->dst.type)) line(e, "bbn_free_%u(&(%s));", (unsigned)in->dst.type, ps(e, &in->dst, &d));
+        else ps(e, &in->dst, &d);
+        line(e, "%s = bbn_m;", d.data);
+        e->depth--;
+        line(e, "}");
+        break;
+    case IR_BIN: emit_bin(e, in); break;
+    case IR_NEG:
+        ps(e, &in->dst, &d);
+        vs(e, &in->a, &a);
+        if (is_int(in->a.type)) {
+            where(e, in->span, &w);
+            buf_putc(&w, '\0');
+            line(e, "if (__builtin_sub_overflow((%s)0, %s, &(%s))) bbn_panic(%s, \"integer overflow in '-'\");",
+                 ts(e, in->a.type, &t), a.data, d.data, w.data);
+        } else {
+            line(e, "%s = -(%s);", d.data, a.data);
+        }
+        break;
+    case IR_NOT: line(e, "%s = !(%s);", ps(e, &in->dst, &d), vs(e, &in->a, &a)); break;
+    case IR_CALL: emit_call(e, in); break;
+    case IR_STRUCT:
+    case IR_ARRAY: emit_aggregate(e, in); break;
+    case IR_FREE:
+        if (owned(e, in->dst.type)) line(e, "bbn_free_%u(&(%s));", (unsigned)in->dst.type, ps(e, &in->dst, &d));
+        break;
+    case IR_IF:
+        line(e, "if (%s) {", vs(e, &in->a, &a));
+        e->depth++;
+        block(e, in->body);
+        e->depth--;
+        if (in->alt && in->alt->len) {
+            line(e, "} else {");
+            e->depth++;
+            block(e, in->alt);
+            e->depth--;
+        }
+        line(e, "}");
+        break;
+    case IR_LOOP: {
+        int label = e->next_label++;
+        vec_push(&e->loops, label);
+        line(e, "for (;;) {");
+        e->depth++;
+        block(e, in->body);
+        line(e, "bbn_next_%d: __attribute__((unused));", label);
+        block(e, in->alt);
+        e->depth--;
+        line(e, "}");
+        e->loops.len--;
+        break;
+    }
+    case IR_BREAK:
+        emit_frees(e, in);
+        line(e, "break;");
+        break;
+    case IR_CONTINUE:
+        emit_frees(e, in);
+        line(e, "goto bbn_next_%d;", e->loops.items[e->loops.len - 1]);
+        break;
+    case IR_RETURN:
+        emit_frees(e, in);
+        if (e->f->fails) {
+            if (in->a.kind != V_NONE) line(e, "*bbn_out = %s;", vs(e, &in->a, &a));
+            line(e, "return true;");
+        } else if (in->a.kind != V_NONE) {
+            line(e, "return %s;", vs(e, &in->a, &a));
+        } else {
+            line(e, "return;");
+        }
+        break;
+    case IR_FAIL:
+        line(e, "{");
+        e->depth++;
+        line(e, "bbn_str bbn_msg = %s;", vs(e, &in->a, &a));
+        line(e, "*bbn_err = bbn_str_copy(&bbn_msg);");
+        e->depth--;
+        line(e, "}");
+        emit_frees(e, in);
+        line(e, "return false;");
+        break;
+    }
+    buf_free(&a);
+    buf_free(&d);
+    buf_free(&t);
+    buf_free(&w);
+}
+
+static void block(Emit *e, const IrBlock *b) {
+    if (!b) return;
+    for (size_t i = 0; i < b->len; i++) inst(e, &b->items[i]);
+}
+
+/* ---------- 선언 ---------- */
+
+static void signature(Emit *e, const IrFunc *f) {
+    put(e, "static __attribute__((unused)) ");
+    if (f->fails) put(e, "bool");
+    else put_type(e, f->ret);
+    put(e, " ");
+    fn_name(e, f->decl, e->out);
+    put(e, "(");
+    bool first = true;
+    if (f->is_method) {
+        buf_printf(e->out, "bbn_S_%s *self", sym(e, decl(e, f->owner)->name));
+        first = false;
+    }
+    if (f->fails) {
+        if (f->ret != T_VOID) {
+            if (!first) put(e, ", ");
+            put_type(e, f->ret);
+            put(e, " *bbn_out");
+            first = false;
+        }
+        if (!first) put(e, ", ");
+        put(e, "bbn_str *bbn_err");
+        first = false;
+    }
+    for (uint32_t i = 1; i <= f->nparams; i++) {
+        if (!first) put(e, ", ");
+        put_type(e, f->slots.items[i].type);
+        buf_printf(e->out, " v%u", (unsigned)i);
+        first = false;
+    }
+    if (first) put(e, "void");
+    put(e, ")");
+}
+
+static void function(Emit *e, const IrFunc *f) {
+    e->f = f;
+    signature(e, f);
+    put(e, " {\n");
+    e->depth = 1;
+    Buf t = {0};
+    for (uint32_t s = f->nparams + 1; s < f->slots.len; s++)
+        line(e, "%s v%u = {0};", ts(e, f->slots.items[s].type, &t), (unsigned)s);
+    for (uint32_t s = 1; s < f->slots.len; s++) line(e, "(void)v%u;", (unsigned)s);
+    if (f->fails && f->ret != T_VOID) line(e, "(void)bbn_out;");
+    buf_free(&t);
+    block(e, &f->body);
+    if (f->fails) line(e, f->ret == T_VOID ? "return true;" : "__builtin_unreachable();");
+    else if (f->ret != T_VOID) line(e, "__builtin_unreachable();");
+    e->depth = 0;
+    put(e, "}\n\n");
+}
+
+/* 구조체 정의: 값으로 품은 구조체를 먼저 */
+static void struct_def(Emit *e, TypeId t, uint8_t *done) {
+    if (done[t]) return;
+    done[t] = 1;
+    DeclId st = ti(e, t)->decl;
+    uint32_t n;
+    const DeclId *m = resolved_members(e->ir->res, st, &n);
+    for (uint32_t i = 0; i < n; i++) {
+        if (decl(e, m[i])->kind != D_FIELD) continue;
+        TypeId ft = typed_decl(e->ir->typed, m[i]);
+        if (ti(e, ft)->kind == TY_STRUCT) struct_def(e, ft, done);
+    }
+    buf_printf(e->out, "struct bbn_S_%s {\n", sym(e, decl(e, st)->name));
+    bool any = false;
+    for (uint32_t i = 0; i < n; i++) {
+        if (decl(e, m[i])->kind != D_FIELD) continue;
+        put(e, "    ");
+        put_type(e, typed_decl(e->ir->typed, m[i]));
+        buf_printf(e->out, " f_%s;\n", sym(e, decl(e, m[i])->name));
+        any = true;
+    }
+    if (drop_method(e, st)) {
+        put(e, "    bool bbn_live;\n");
+        any = true;
+    }
+    if (!any) put(e, "    char bbn_empty;\n");
+    put(e, "};\n\n");
+}
+
+/* 소유 타입의 해제·복사 함수 */
+static void owned_funcs(Emit *e, TypeId t, bool proto) {
+    Buf ty = {0};
+    ts(e, t, &ty);
+    const TypeInfo *i = ti(e, t);
+    if (proto) {
+        buf_printf(e->out, "static __attribute__((unused)) void bbn_free_%u(%s *p);\n", (unsigned)t, ty.data);
+        buf_printf(e->out, "static __attribute__((unused)) %s bbn_copy_%u(const %s *p);\n", ty.data, (unsigned)t,
+                   ty.data);
+        buf_free(&ty);
+        return;
+    }
+    buf_printf(e->out, "static void bbn_free_%u(%s *p) {\n", (unsigned)t, ty.data);
+    if (t == T_STR) {
+        put(e, "    bbn_str_free(p);\n");
+    } else if (i->kind == TY_ARRAY) {
+        if (owned(e, i->elem))
+            buf_printf(e->out, "    for (int64_t i = 0; i < p->len; i++) bbn_free_%u(&((%s *)p->ptr)[i]);\n",
+                       (unsigned)i->elem, ts(e, i->elem, &ty));
+        put(e, "    bbn_arr_free_raw(p);\n");
+    } else {
+        DeclId st = i->decl;
+        DeclId drop = drop_method(e, st);
+        if (drop) {
+            put(e, "    if (!p->bbn_live) return;\n    p->bbn_live = false;\n    ");
+            fn_name(e, drop, e->out);
+            put(e, "(p);\n");
+        }
+        uint32_t n;
+        const DeclId *m = resolved_members(e->ir->res, st, &n);
+        for (uint32_t k = n; k-- > 0;) {
+            if (decl(e, m[k])->kind != D_FIELD) continue;
+            TypeId ft = typed_decl(e->ir->typed, m[k]);
+            if (owned(e, ft))
+                buf_printf(e->out, "    bbn_free_%u(&p->f_%s);\n", (unsigned)ft, sym(e, decl(e, m[k])->name));
+        }
+    }
+    put(e, "}\n\n");
+    ts(e, t, &ty);
+    buf_printf(e->out, "static %s bbn_copy_%u(const %s *p) {\n", ty.data, (unsigned)t, ty.data);
+    if (t == T_STR) {
+        put(e, "    return bbn_str_copy(p);\n");
+    } else if (i->kind == TY_ARRAY) {
+        Buf et = {0};
+        ts(e, i->elem, &et);
+        if (owned(e, i->elem)) {
+            buf_printf(e->out,
+                       "    if (p->len == 0) return (bbn_arr){0};\n"
+                       "    bbn_arr r = {bbn_alloc((size_t)p->len * sizeof(%s)), p->len, p->len};\n"
+                       "    for (int64_t i = 0; i < p->len; i++) ((%s *)r.ptr)[i] = bbn_copy_%u(&((const %s *)p->ptr)[i]);\n"
+                       "    return r;\n",
+                       et.data, et.data, (unsigned)i->elem, et.data);
+        } else {
+            buf_printf(e->out, "    return bbn_arr_clone_raw(p, sizeof(%s));\n", et.data);
+        }
+        buf_free(&et);
+    } else {
+        buf_printf(e->out, "    %s r = *p;\n", ty.data);
+        uint32_t n;
+        const DeclId *m = resolved_members(e->ir->res, i->decl, &n);
+        for (uint32_t k = 0; k < n; k++) {
+            if (decl(e, m[k])->kind != D_FIELD) continue;
+            TypeId ft = typed_decl(e->ir->typed, m[k]);
+            const char *fname = sym(e, decl(e, m[k])->name);
+            if (owned(e, ft)) buf_printf(e->out, "    r.f_%s = bbn_copy_%u(&p->f_%s);\n", fname, (unsigned)ft, fname);
+        }
+        put(e, "    return r;\n");
+    }
+    put(e, "}\n\n");
+    buf_free(&ty);
+}
+
+void emit_c(const Ir *ir, Buf *out) {
+    Emit e = {0};
+    e.ir = ir;
+    e.tt = ir->typed->table;
+    e.in = ir->in;
+    e.out = out;
+    buf_puts(out, (const char *)BBN_RT);
+    buf_puts(out, "\n/* ---------- 프로그램 ---------- */\n\n");
+
+    uint32_t nt = type_count(e.tt);
+    for (TypeId t = 0; t < nt; t++)
+        if (ti(&e, t)->kind == TY_STRUCT)
+            buf_printf(out, "typedef struct bbn_S_%s bbn_S_%s;\n", sym(&e, decl(&e, ti(&e, t)->decl)->name),
+                       sym(&e, decl(&e, ti(&e, t)->decl)->name));
+    buf_putc(out, '\n');
+    uint8_t *done = bbn_calloc(nt ? nt : 1, 1);
+    for (TypeId t = 0; t < nt; t++)
+        if (ti(&e, t)->kind == TY_STRUCT) struct_def(&e, t, done);
+    free(done);
+
+    for (TypeId t = 0; t < nt; t++)
+        if (owned(&e, t) && ti(&e, t)->kind != TY_FAIL_UNION && t != T_FAIL) owned_funcs(&e, t, true);
+    for (size_t i = 0; i < ir->funcs.len; i++) {
+        signature(&e, &ir->funcs.items[i]);
+        buf_puts(out, ";\n");
+    }
+    buf_putc(out, '\n');
+    for (TypeId t = 0; t < nt; t++)
+        if (owned(&e, t) && ti(&e, t)->kind != TY_FAIL_UNION && t != T_FAIL) owned_funcs(&e, t, false);
+    for (size_t i = 0; i < ir->funcs.len; i++) function(&e, &ir->funcs.items[i]);
+
+    /* 진입점 */
+    const IrFunc *main_f = NULL;
+    for (size_t i = 0; i < ir->funcs.len; i++)
+        if (ir->funcs.items[i].node == ir->res->main_func) main_f = &ir->funcs.items[i];
+    buf_puts(out, "int main(void) {\n");
+    if (main_f && main_f->fails) {
+        buf_puts(out, "    bbn_str bbn_err = {0};\n"
+                      "    if (!bbn_f_Main(&bbn_err)) {\n"
+                      "        fflush(stdout);\n"
+                      "        fputs(\"error: \", stderr);\n"
+                      "        if (bbn_err.len) fwrite(bbn_err.ptr, 1, (size_t)bbn_err.len, stderr);\n"
+                      "        fputc('\\n', stderr);\n"
+                      "        bbn_str_free(&bbn_err);\n"
+                      "        return 1;\n"
+                      "    }\n");
+    } else {
+        buf_puts(out, "    bbn_f_Main();\n");
+    }
+    buf_puts(out, "    return 0;\n}\n");
+    vec_free(&e.loops);
+}

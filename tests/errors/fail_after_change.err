@@ -1,0 +1,3 @@
+fail_after_change.bbn:17:9: error[O0020]: 's' was changed at 15:5 and this can still fail; return Fail before changing 's'
+fail_after_change.bbn:28:13: error[O0020]: 's' was changed at 27:5 and this can still fail; return Fail before changing 's'
+exit: 1

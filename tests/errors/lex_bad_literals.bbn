@@ -1,0 +1,7 @@
+int a = 1__0
+int b = 7_
+u8 c = '가'
+u8 d = ''
+str e = "bad \q escape"
+str f = "unterminated
+int 변수 = 3

@@ -1,0 +1,4 @@
+false true 98
+-5 65535 3.0 2
+conversions.bbn:9:16: runtime error: value 300 out of range for 'u8'
+exit: 101

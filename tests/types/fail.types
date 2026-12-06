@@ -1,0 +1,56 @@
+5:9 FIELD name : str
+8:16 FUNC Rename : Student | Fail
+8:31 PARAM s : Student
+8:41 PARAM next : str
+9:9 NAME next : str
+9:9 BINARY == : bool
+9:17 STR : str
+10:16 FAIL : Fail
+10:21 STR : str
+12:5 NAME s : Student
+12:5 FIELD_ACCESS name : str
+12:14 NAME next : str
+13:12 NAME s : Student
+16:12 FUNC Parse : int | Fail
+16:22 PARAM text : str
+17:9 NAME text : str
+17:9 METHOD_CALL ByteLen : int
+17:9 BINARY == : bool
+17:27 INT 0 : int
+18:16 FAIL : Fail
+18:21 STR : str
+20:12 CALL ToInt : int
+20:18 NAME text : str
+20:18 METHOD_CALL ByteAt : u8
+20:30 INT 0 : int
+23:13 FUNC Run : void | Fail
+24:9 VAR text : str
+24:17 TRY : str
+24:21 METHOD_CALL ReadFile : str | Fail
+24:33 STR : str
+25:9 VAR n : int
+25:13 TRY : int
+25:17 CALL Parse : int | Fail
+25:23 NAME text : str
+25:32 INT 0 : int
+26:13 VAR kim : Student
+26:19 STRUCT_LIT : Student
+26:33 STR : str
+27:5 NAME kim : Student
+27:12 TRY : Student
+27:16 CALL Rename : Student | Fail
+27:25 NAME kim : Student
+27:30 STR : str
+28:9 METHOD_CALL PrintLn : void
+28:20 STR : str
+30:5 TRY : int
+30:9 CALL Parse : int | Fail
+30:15 NAME text : str
+31:5 METHOD_CALL PrintLn : void
+31:16 NAME n : int
+31:19 NAME kim : Student
+31:19 FIELD_ACCESS name : str
+34:13 FUNC Main : void | Fail
+35:5 TRY : void
+35:9 CALL Run : void | Fail
+exit: 0

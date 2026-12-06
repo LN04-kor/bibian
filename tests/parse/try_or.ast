@@ -1,0 +1,44 @@
+FILE 1:1
+  USE 1:1 io
+    USE_SEG 1:5 std
+    USE_SEG 1:9 io
+  USE 2:1 fs
+    USE_SEG 2:5 std
+    USE_SEG 2:9 fs
+  FUNC 4:13 Main -> void|Fail
+    body: BLOCK 4:20
+      VAR 5:9 text str move
+        init: TRY 5:17
+          METHOD_CALL 5:21 ReadFile
+            recv: NAME 5:21 fs
+            ARG 5:33
+              STR 5:33 "a.txt"
+      VAR 6:9 n int
+        init: TRY 6:13
+          CALL 6:17 Parse
+            ARG 6:23
+              NAME 6:23 text
+          or: INT 6:32 0
+      MOVE_ASSIGN 7:5
+        target: NAME 7:5 x
+        value: TRY 7:10
+          CALL 7:14 Rename
+            ARG 7:21 move
+              NAME 7:23 x
+            ARG 7:26
+              STR 7:26 ""
+          or-block: BLOCK 7:33
+            EXPR_STMT 8:9
+              METHOD_CALL 8:9 PrintLn
+                recv: NAME 8:9 io
+                ARG 8:20
+                  STR 8:20 "rename failed"
+      EXPR_STMT 10:5
+        TRY 10:5
+          CALL 10:9 Save
+            ARG 10:14
+              NAME 10:14 text
+      RETURN 11:5
+        FAIL 11:12
+          STR 11:17 "bad"
+exit: 0

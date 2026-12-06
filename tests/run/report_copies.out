@@ -1,0 +1,6 @@
+rename.bbn:17:14: copy 'next' (str)
+rename.bbn:18:12: move 's'
+rename.bbn:25:22: copy 'kim' (Student)
+rename.bbn:28:25: move 'kim'
+rename.bbn:32:22: move 'kim'
+exit: 0

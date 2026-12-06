@@ -1,0 +1,14 @@
+use std.io
+
+int | Fail Boom() {
+    return Fail("boom")
+}
+
+void | Fail Main() {
+    int[] a = [1, 2]
+    if (a.Len() > 0) {
+        str[] b = ["x", "y"]
+        int n = try Boom()
+        io.PrintLn(n, b.Len())
+    }
+}

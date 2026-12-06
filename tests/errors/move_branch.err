@@ -1,0 +1,2 @@
+move_branch.bbn:9:16: error[O0001]: 'a' was moved at 7:18 and cannot be used; assign a new value first (moved in one branch)
+exit: 1

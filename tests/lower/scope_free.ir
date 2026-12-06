@@ -1,0 +1,41 @@
+func Main
+  slot a: str (local)
+  slot t2: int (temp)
+  slot t3: bool (temp)
+  slot b: int[] (local)
+  slot t5: int[] (temp)
+  slot t6: int (temp)
+  slot i: int (local)
+  slot t8: int (temp)
+  slot t9: bool (temp)
+  slot c: str (local)
+  slot t11: bool (temp)
+  SET a = "outer"
+  CALL t2 = a.ByteLen()
+  BIN t3 = t2 > 0
+  IF t3
+    ARRAY t5 = (1, 2)
+    MOVE b <- t5
+    FREE t5
+    CALL b.Push(3)
+    CALL t6 = b.Len()
+    CALL PrintLn(t6)
+    FREE b
+  SET i = 0
+  SET t8 = 3
+  LOOP
+    BIN t9 = i < t8
+    IF t9
+    ELSE
+      BREAK
+    COPY c = a
+    SET c = "x"
+    BIN t11 = i == 1
+    IF t11
+      CONTINUE frees(c)
+    CALL PrintLn(c, i)
+    FREE c
+  NEXT
+    BIN i = i +unchecked 1
+  FREE a
+exit: 0

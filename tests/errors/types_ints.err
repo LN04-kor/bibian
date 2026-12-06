@@ -1,0 +1,7 @@
+types_ints.bbn:2:12: error[T0002]: integer literal 128 does not fit in 'i8' (-128 to 127)
+types_ints.bbn:3:13: error[T0002]: integer literal -129 does not fit in 'i8' (-128 to 127)
+types_ints.bbn:4:13: error[T0003]: operator '-' cannot be used on 'u16'
+types_ints.bbn:5:13: error[T0002]: integer literal 4294967296 does not fit in 'u32' (0 to 4294967295)
+types_ints.bbn:7:13: error[T0001]: cannot use 'i32' as 'int'; convert with 'ToInt(e)'
+types_ints.bbn:9:13: error[T0003]: operator '-' cannot be used on 'u64'
+exit: 1

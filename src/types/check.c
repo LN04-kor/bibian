@@ -1,0 +1,890 @@
+/* 타입 검사. 규칙은 types.h 머리말에 있다. */
+#include "types/types_internal.h"
+
+#include <stdint.h>
+#include <string.h>
+
+enum {
+    EX_UNDER_TRY = 1u << 0,  /* 바로 위가 try */
+    EX_ORBLOCK_OK = 1u << 1, /* or { } 를 받을 수 있는 자리 (문장, 대입 값) */
+    EX_FAIL_OK = 1u << 2,    /* Fail(...)을 쓸 수 있는 자리 (| Fail 함수의 return) */
+};
+
+typedef struct {
+    const Ast *ast;
+    const Resolved *res;
+    const SourceMap *sm;
+    Interner *in;
+    Diags *diags;
+    TypeTable tt;
+    TypeId *expr_type;
+    TypeId *decl_type;
+    DeclId *callee;
+    NodeId func; /* 검사 중인 함수·메서드 */
+    TypeId ret;  /* 그 반환 타입 */
+    int tries;   /* 지금 문장의 try 수 */
+    Buf names[4];
+    int name_ring;
+} Checker;
+
+/* ---------- 도움 함수 ---------- */
+
+static const Node *nd(Checker *c, NodeId id) {
+    return ast_node(c->ast, id);
+}
+
+static const char *sym(Checker *c, Sym s) {
+    return sym_str(c->in, s);
+}
+
+/* 진단용 타입 이름. 한 진단에 넷까지 동시에 쓸 수 있다. */
+static const char *ts(Checker *c, TypeId t) {
+    Buf *b = &c->names[c->name_ring++ % 4];
+    b->len = 0;
+    type_string(&c->tt, c->in, t, b);
+    buf_putc(b, '\0');
+    return b->data;
+}
+
+/* 노드의 원문 (짧고 한 줄일 때만). 고칠 방법 안내에 쓴다. */
+static const char *src_text(Checker *c, NodeId id) {
+    Span sp = nd(c, id)->span;
+    const Source *s = source_get(c->sm, sp.file);
+    size_t n = sp.hi - sp.lo;
+    if (n == 0 || n > 40 || memchr(s->text + sp.lo, '\n', n)) return "...";
+    Buf *b = &c->names[c->name_ring++ % 4];
+    b->len = 0;
+    buf_push(b, s->text + sp.lo, n);
+    buf_putc(b, '\0');
+    return b->data;
+}
+
+static TypeKind kind_of(Checker *c, TypeId t) {
+    return type_info(&c->tt, t)->kind;
+}
+
+static TypeId set_type(Checker *c, NodeId id, TypeId t) {
+    c->expr_type[id] = t;
+    return t;
+}
+
+static DeclId decl_of(Checker *c, NodeId id) {
+    return resolved_decl(c->res, id);
+}
+
+static const Decl *decl(Checker *c, DeclId d) {
+    return resolved_get(c->res, d);
+}
+
+static bool is_int_lit(Checker *c, NodeId id);
+
+/* got을 want 자리에 쓸 수 있는지. 아니면 T0001. */
+static bool expect(Checker *c, NodeId at, TypeId got, TypeId want) {
+    if (got == want || got == T_ERROR || want == T_ERROR || want == 0) return true;
+    const char *g = ts(c, got), *w = ts(c, want);
+    if (want == T_FLOAT && is_int_lit(c, at))
+        diag_error(c->diags, nd(c, at)->span, "T0001", "cannot use 'int' as 'float'; write '%s.0'", src_text(c, at));
+    else if (type_is_numeric(got) && type_is_numeric(want))
+        diag_error(c->diags, nd(c, at)->span, "T0001", "cannot use '%s' as '%s'; convert with '%s(%s)'", g, w,
+                   type_conversion_name(want), src_text(c, at));
+    else
+        diag_error(c->diags, nd(c, at)->span, "T0001", "cannot use '%s' as '%s'", g, w);
+    return false;
+}
+
+/* ---------- 타입 표기 ---------- */
+
+static TypeId type_of_node(Checker *c, NodeId id) {
+    if (!id) return T_ERROR;
+    const Node *n = nd(c, id);
+    switch (n->kind) {
+    case N_TYPE_VOID: return T_VOID;
+    case N_TYPE_ARRAY: {
+        TypeId e = type_of_node(c, n->a);
+        if (e == T_VOID) {
+            diag_error(c->diags, n->span, "T0001", "an array cannot hold 'void'");
+            return T_ERROR;
+        }
+        return type_array(&c->tt, e);
+    }
+    case N_TYPE_FAIL: return type_fail_union(&c->tt, type_of_node(c, n->a));
+    case N_TYPE_NAME: {
+        const Decl *d = decl(c, decl_of(c, id));
+        if (d->kind == D_STRUCT) return type_struct(&c->tt, decl_of(c, id));
+        return type_of_builtin(d->builtin);
+    }
+    default: return T_ERROR;
+    }
+}
+
+/* ---------- 식 ---------- */
+
+static TypeId expr(Checker *c, NodeId id, TypeId want, unsigned fl);
+static void stmt(Checker *c, NodeId id);
+
+static TypeId check(Checker *c, NodeId id, TypeId want) {
+    TypeId t = expr(c, id, want, 0);
+    expect(c, id, t, want);
+    return t;
+}
+
+static bool is_int_lit(Checker *c, NodeId id) {
+    const Node *n = nd(c, id);
+    return n->kind == N_INT || (n->kind == N_UNARY && n->flags == TK_MINUS && nd(c, n->a)->kind == N_INT);
+}
+
+/* neg: 앞에 '-'가 붙은 리터럴 (-128은 i8에 들어간다) */
+static TypeId int_literal(Checker *c, NodeId id, TypeId want, bool neg) {
+    const Node *n = nd(c, id);
+    TypeId t = type_is_integer(want) ? want : T_INT; /* float 자리에는 1.0처럼 실수 리터럴을 쓴다 (예외 없음) */
+    const char *s = sym(c, n->name);
+    uint64_t v = 0;
+    bool over = false;
+    for (; *s; s++) {
+        if (*s == '_') continue;
+        unsigned dgt = (unsigned)(*s - '0');
+        if (v > (UINT64_MAX - dgt) / 10) over = true;
+        else v = v * 10 + dgt;
+    }
+    int64_t lo;
+    uint64_t hi;
+    type_int_range(t, &lo, &hi);
+    uint64_t limit = neg && lo < 0 ? (uint64_t)INT64_MAX + 1 - (uint64_t)(INT64_MAX + lo + 1) : hi;
+    if (over || v > limit) {
+        if (t == T_INT)
+            diag_error(c->diags, n->span, "T0002", "integer literal %s%s does not fit in 'int'", neg ? "-" : "",
+                       sym(c, n->name));
+        else
+            diag_error(c->diags, n->span, "T0002", "integer literal %s%s does not fit in '%s' (%lld to %llu)",
+                       neg ? "-" : "", sym(c, n->name), ts(c, t), (long long)lo, (unsigned long long)hi);
+    }
+    return t;
+}
+
+static const char *op_text(const Node *n) {
+    return token_kind_text((TokenKind)n->flags);
+}
+
+static TypeId binary(Checker *c, NodeId id, TypeId want) {
+    const Node *n = nd(c, id);
+    TokenKind op = (TokenKind)n->flags;
+    if (op == TK_ANDAND || op == TK_OROR) {
+        check(c, n->a, T_BOOL);
+        check(c, n->b, T_BOOL);
+        return T_BOOL;
+    }
+    bool arith = op == TK_PLUS || op == TK_MINUS || op == TK_STAR || op == TK_SLASH || op == TK_PERCENT;
+    TypeId hint = arith && type_is_numeric(want) ? want : 0;
+    TypeId ta, tb, t;
+    if (hint) {
+        ta = check(c, n->a, hint);
+        tb = check(c, n->b, hint);
+        t = hint;
+        if (ta == T_ERROR || tb == T_ERROR) return T_ERROR;
+    } else if (is_int_lit(c, n->a) && !is_int_lit(c, n->b)) {
+        tb = expr(c, n->b, 0, 0);
+        ta = expr(c, n->a, tb, 0);
+        if (!expect(c, n->a, ta, tb)) return T_ERROR;
+        t = tb;
+    } else {
+        ta = expr(c, n->a, 0, 0);
+        tb = expr(c, n->b, ta, 0);
+        if (!expect(c, n->b, tb, ta)) return T_ERROR;
+        t = ta;
+    }
+    if (t == T_ERROR) return T_ERROR;
+    bool ok;
+    if (arith) ok = op == TK_PERCENT ? type_is_integer(t) : type_is_numeric(t);
+    else if (op == TK_EQEQ || op == TK_NOTEQ) ok = type_is_numeric(t) || t == T_BOOL || t == T_STR;
+    else ok = type_is_numeric(t); /* < <= > >= */
+    if (!ok) {
+        diag_error(c->diags, n->span, "T0003", "operator '%s' cannot be used on '%s'", op_text(n), ts(c, t));
+        return T_ERROR;
+    }
+    return arith ? t : T_BOOL;
+}
+
+static TypeId unary(Checker *c, NodeId id, TypeId want) {
+    const Node *n = nd(c, id);
+    if (n->flags == TK_BANG) {
+        check(c, n->a, T_BOOL);
+        return T_BOOL;
+    }
+    TypeId t = expr(c, n->a, type_is_numeric(want) ? want : 0, 0);
+    if (t == T_ERROR) return T_ERROR;
+    if (!(type_is_integer(t) && !type_is_unsigned(t)) && t != T_FLOAT) {
+        diag_error(c->diags, n->span, "T0003", "operator '-' cannot be used on '%s'", ts(c, t));
+        return T_ERROR;
+    }
+    return t;
+}
+
+static NodeId arg_value(Checker *c, const Node *call, uint32_t i) {
+    return nd(c, ast_child(c->ast, call, i))->a;
+}
+
+static void args_unchecked(Checker *c, const Node *call) {
+    for (uint32_t i = 0; i < call->count; i++) expr(c, arg_value(c, call, i), 0, 0);
+}
+
+/* 함수·메서드 선언 fn의 매개변수와 인자를 맞춘다. 반환 타입을 돌려준다. */
+static TypeId call_user(Checker *c, NodeId at, const Node *call, NodeId fn) {
+    const Node *f = nd(c, fn);
+    c->callee[at] = decl_of(c, fn);
+    if (call->count != f->count) {
+        diag_error(c->diags, nd(c, at)->span, "T0004", "'%s' takes %u argument%s, but %u %s given", sym(c, f->name),
+                   f->count, f->count == 1 ? "" : "s", call->count, call->count == 1 ? "was" : "were");
+        args_unchecked(c, call);
+    } else {
+        for (uint32_t i = 0; i < call->count; i++) {
+            NodeId prm = ast_child(c->ast, f, i);
+            check(c, arg_value(c, call, i), c->decl_type[decl_of(c, prm)]);
+        }
+    }
+    return c->decl_type[decl_of(c, fn)];
+}
+
+static TypeId call_builtin(Checker *c, NodeId id, Builtin b) {
+    const Node *n = nd(c, id);
+    const char *name = sym(c, n->name);
+    switch (b) {
+    case BI_PRINT:
+    case BI_PRINTLN:
+        for (uint32_t i = 0; i < n->count; i++) {
+            NodeId v = arg_value(c, n, i);
+            TypeId t = expr(c, v, 0, 0);
+            if (t != T_ERROR && !type_is_numeric(t) && t != T_BOOL && t != T_STR)
+                diag_error(c->diags, nd(c, v)->span, "T0005", "'%s' cannot print '%s'; print its parts instead", name,
+                           ts(c, t));
+        }
+        return T_VOID;
+    case BI_READFILE:
+        if (n->count != 1) {
+            diag_error(c->diags, n->span, "T0004", "'ReadFile' takes 1 argument, but %u %s given", n->count,
+                       n->count == 1 ? "was" : "were");
+            args_unchecked(c, n);
+        } else {
+            check(c, arg_value(c, n, 0), T_STR);
+        }
+        return type_fail_union(&c->tt, T_STR);
+    case BI_TOINT:
+    case BI_TOI8:
+    case BI_TOI16:
+    case BI_TOI32:
+    case BI_TOI64:
+    case BI_TOU8:
+    case BI_TOU16:
+    case BI_TOU32:
+    case BI_TOU64:
+    case BI_TOFLOAT: {
+        TypeId to = type_of_builtin(builtin_conversion_target(b));
+        if (n->count != 1) {
+            diag_error(c->diags, n->span, "T0004", "'%s' takes 1 argument, but %u %s given", name, n->count,
+                       n->count == 1 ? "was" : "were");
+            args_unchecked(c, n);
+            return to;
+        }
+        NodeId v = arg_value(c, n, 0);
+        TypeId t = expr(c, v, 0, 0);
+        if (t != T_ERROR && !type_is_numeric(t))
+            diag_error(c->diags, nd(c, v)->span, "T0005", "'%s' cannot convert '%s'; it takes a number", name,
+                       ts(c, t));
+        return to;
+    }
+    default:
+        args_unchecked(c, n);
+        return T_ERROR;
+    }
+}
+
+/* 호출 이름: 라이브러리 함수면 "fs.ReadFile", 아니면 "ReadFile" */
+static const char *callee_name(Checker *c, NodeId call) {
+    const Node *n = nd(c, call);
+    if (n->kind == N_METHOD_CALL && decl(c, decl_of(c, n->a))->kind == D_MODULE) {
+        Buf *b = &c->names[c->name_ring++ % 4];
+        b->len = 0;
+        buf_printf(b, "%s.%s", sym(c, nd(c, n->a)->name), sym(c, n->name));
+        buf_putc(b, '\0');
+        return b->data;
+    }
+    return sym(c, n->name);
+}
+
+/* | Fail 결과를 try 없이 쓰면 T0010. 성공 값 타입으로 이어 간다. */
+static TypeId fail_result(Checker *c, NodeId id, TypeId t, unsigned fl) {
+    if (kind_of(c, t) != TY_FAIL_UNION || (fl & EX_UNDER_TRY)) return t;
+    const char *name = callee_name(c, id);
+    diag_error(c->diags, nd(c, id)->span, "T0010", "'%s' can fail; write 'try %s(...)'", name, name);
+    return type_info(&c->tt, t)->elem;
+}
+
+static TypeId call(Checker *c, NodeId id, unsigned fl) {
+    const Node *n = nd(c, id);
+    const Decl *d = decl(c, decl_of(c, id));
+    TypeId t;
+    if (d->kind == D_BUILTIN) c->callee[id] = decl_of(c, id), t = call_builtin(c, id, d->builtin);
+    else if (d->kind == D_FUNC || d->kind == D_METHOD) t = call_user(c, id, n, d->node);
+    else {
+        args_unchecked(c, n);
+        t = T_ERROR;
+    }
+    return fail_result(c, id, t, fl);
+}
+
+static TypeId method_call(Checker *c, NodeId id, unsigned fl) {
+    const Node *n = nd(c, id);
+    const Decl *lib = decl(c, decl_of(c, id));
+    if (lib->kind == D_BUILTIN) { /* io.PrintLn */
+        c->callee[id] = decl_of(c, id);
+        return fail_result(c, id, call_builtin(c, id, lib->builtin), fl);
+    }
+    if (decl(c, decl_of(c, n->a))->kind == D_MODULE) { /* resolve가 이미 알렸다 */
+        args_unchecked(c, n);
+        return T_ERROR;
+    }
+    TypeId recv = expr(c, n->a, 0, 0);
+    const char *name = sym(c, n->name);
+    if (recv == T_ERROR) {
+        args_unchecked(c, n);
+        return T_ERROR;
+    }
+    const TypeInfo *ri = type_info(&c->tt, recv);
+    if (ri->kind == TY_STRUCT) {
+        DeclId m = struct_member(&c->tt, ri->decl, n->name);
+        if (m && decl(c, m)->kind == D_METHOD) return fail_result(c, id, call_user(c, id, n, decl(c, m)->node), fl);
+        if (m)
+            diag_error(c->diags, n->span, "T0006", "'%s' is a field of '%s', not a method; remove '()'", name,
+                       ts(c, recv));
+        else
+            diag_error(c->diags, n->span, "T0006", "'%s' has no method '%s'", ts(c, recv), name);
+        args_unchecked(c, n);
+        return T_ERROR;
+    }
+    BuiltinMethod bm;
+    if (!builtin_method(&c->tt, recv, name, &bm)) {
+        diag_error(c->diags, n->span, "T0006", "'%s' has no method '%s'", ts(c, recv), name);
+        args_unchecked(c, n);
+        return T_ERROR;
+    }
+    if ((int)n->count != bm.param_count) {
+        diag_error(c->diags, n->span, "T0004", "'%s' takes %d argument%s, but %u %s given", name, bm.param_count,
+                   bm.param_count == 1 ? "" : "s", n->count, n->count == 1 ? "was" : "were");
+        args_unchecked(c, n);
+    } else if (bm.param_count == 1) {
+        check(c, arg_value(c, n, 0), bm.param);
+    }
+    return bm.ret;
+}
+
+static TypeId field_access(Checker *c, NodeId id) {
+    const Node *n = nd(c, id);
+    TypeId recv = expr(c, n->a, 0, 0);
+    const char *name = sym(c, n->name);
+    if (recv == T_ERROR) return T_ERROR;
+    const TypeInfo *ri = type_info(&c->tt, recv);
+    if (ri->kind == TY_STRUCT) {
+        DeclId m = struct_member(&c->tt, ri->decl, n->name);
+        if (m && decl(c, m)->kind == D_FIELD) return c->decl_type[m];
+        if (m) {
+            diag_error(c->diags, n->span, "T0007", "'%s' is a method; call it with '%s()'", name, name);
+            return T_ERROR;
+        }
+    } else if (ri->kind == TY_FAIL && strcmp(name, "msg") == 0) {
+        return T_STR;
+    }
+    diag_error(c->diags, n->span, "T0007", "'%s' has no field '%s'", ts(c, recv), name);
+    return T_ERROR;
+}
+
+static TypeId index_expr(Checker *c, NodeId id) {
+    const Node *n = nd(c, id);
+    TypeId arr = expr(c, n->a, 0, 0);
+    check(c, n->b, T_INT);
+    if (arr == T_ERROR) return T_ERROR;
+    if (kind_of(c, arr) == TY_ARRAY) return type_info(&c->tt, arr)->elem;
+    if (arr == T_STR)
+        diag_error(c->diags, n->span, "T0008", "cannot index 'str'; use '%s.ByteAt(i)'", src_text(c, n->a));
+    else
+        diag_error(c->diags, n->span, "T0008", "cannot index '%s'", ts(c, arr));
+    return T_ERROR;
+}
+
+static TypeId array_lit(Checker *c, NodeId id, TypeId want) {
+    const Node *n = nd(c, id);
+    TypeId elem;
+    uint32_t from = 0;
+    if (kind_of(c, want) == TY_ARRAY) {
+        elem = type_info(&c->tt, want)->elem;
+    } else if (n->count > 0) {
+        elem = expr(c, arg_value(c, n, 0), 0, 0);
+        from = 1;
+    } else {
+        diag_error(c->diags, n->span, "T0009", "cannot tell the element type of '[]'; declare a variable first, e.g. 'int[] xs = []'");
+        return T_ERROR;
+    }
+    for (uint32_t i = from; i < n->count; i++) check(c, arg_value(c, n, i), elem);
+    return type_array(&c->tt, elem);
+}
+
+static TypeId struct_lit(Checker *c, NodeId id) {
+    const Node *n = nd(c, id);
+    DeclId st = decl_of(c, id);
+    TypeId t = type_struct(&c->tt, st);
+    for (uint32_t i = 0; i < n->count; i++) {
+        NodeId fi = ast_child(c->ast, n, i);
+        const Node *f = nd(c, fi);
+        DeclId m = struct_member(&c->tt, st, f->name);
+        bool twice = false;
+        for (uint32_t j = 0; j < i; j++)
+            if (nd(c, ast_child(c->ast, n, j))->name == f->name) twice = true;
+        if (!m || decl(c, m)->kind != D_FIELD) {
+            diag_error(c->diags, f->span, "T0007", "'%s' has no field '%s'", ts(c, t), sym(c, f->name));
+            expr(c, f->a, 0, 0);
+        } else {
+            if (twice) diag_error(c->diags, f->span, "T0013", "field '%s' is given twice", sym(c, f->name));
+            check(c, f->a, c->decl_type[m]);
+        }
+    }
+    uint32_t nm;
+    const DeclId *mem = resolved_members(c->res, st, &nm);
+    for (uint32_t k = 0; k < nm; k++) {
+        const Decl *dl = decl(c, mem[k]);
+        if (dl->kind != D_FIELD) continue;
+        bool given = false;
+        for (uint32_t i = 0; i < n->count; i++)
+            if (nd(c, ast_child(c->ast, n, i))->name == dl->name) given = true;
+        if (!given)
+            diag_error(c->diags, n->span, "T0012", "missing field '%s'; every field of '%s' must be given",
+                       sym(c, dl->name), ts(c, t));
+    }
+    return t;
+}
+
+static TypeId try_expr(Checker *c, NodeId id, unsigned fl) {
+    const Node *n = nd(c, id);
+    if (++c->tries > 1)
+        diag_error(c->diags, n->span, "T0016", "only one 'try' per expression; split it into two statements");
+    TypeId t = expr(c, n->a, 0, EX_UNDER_TRY);
+    TypeId inner = t;
+    bool can_fail = false;
+    if (t != T_ERROR) {
+        if (kind_of(c, t) != TY_FAIL_UNION)
+            diag_error(c->diags, n->span, "T0011", "'%s' cannot fail; remove 'try'", callee_name(c, n->a));
+        else
+            inner = type_info(&c->tt, t)->elem, can_fail = true;
+    }
+    if (n->c) {
+        if (!(fl & EX_ORBLOCK_OK))
+            diag_error(c->diags, n->span, "T0015",
+                       "'or { }' can only be used in a statement or an assignment; use 'or <value>' here");
+        int saved = c->tries;
+        stmt(c, n->c);
+        c->tries = saved;
+    } else if (n->b) {
+        check(c, n->b, inner);
+    } else if (can_fail && kind_of(c, c->ret) != TY_FAIL_UNION) {
+        diag_error(c->diags, n->span, "T0014",
+                   "'try' without 'or' needs a function that returns '... | Fail'; add 'or <value>' or make '%s' "
+                   "return '%s | Fail'",
+                   sym(c, nd(c, c->func)->name), ts(c, c->ret));
+    }
+    return inner;
+}
+
+static TypeId expr_inner(Checker *c, NodeId id, TypeId want, unsigned fl) {
+    const Node *n = nd(c, id);
+    switch (n->kind) {
+    case N_INT: return int_literal(c, id, want, false);
+    case N_FLOAT: return T_FLOAT;
+    case N_CHAR: return T_U8;
+    case N_STR: return T_STR;
+    case N_BOOL: return T_BOOL;
+    case N_NAME: {
+        DeclId d = decl_of(c, id);
+        return d ? c->decl_type[d] : T_ERROR;
+    }
+    case N_BINARY: return binary(c, id, want);
+    case N_UNARY:
+        if (n->flags == TK_MINUS && nd(c, n->a)->kind == N_INT) {
+            set_type(c, n->a, int_literal(c, n->a, want, true));
+            TypeId t = c->expr_type[n->a];
+            if (type_is_unsigned(t)) {
+                diag_error(c->diags, n->span, "T0003", "operator '-' cannot be used on '%s'", ts(c, t));
+                return T_ERROR;
+            }
+            return t;
+        }
+        return unary(c, id, want);
+    case N_CALL: return call(c, id, fl);
+    case N_METHOD_CALL: return method_call(c, id, fl);
+    case N_FIELD_ACCESS: return field_access(c, id);
+    case N_INDEX: return index_expr(c, id);
+    case N_ARRAY_LIT: return array_lit(c, id, want);
+    case N_STRUCT_LIT: return struct_lit(c, id);
+    case N_TRY: return try_expr(c, id, fl);
+    case N_FAIL_LIT:
+        check(c, n->a, T_STR);
+        if (!(fl & EX_FAIL_OK)) {
+            diag_error(c->diags, n->span, "T0017",
+                       "'Fail(...)' can only be returned from a function that returns '... | Fail'");
+            return T_ERROR;
+        }
+        return T_FAIL;
+    default: return T_ERROR;
+    }
+}
+
+static TypeId expr(Checker *c, NodeId id, TypeId want, unsigned fl) {
+    if (!id) return T_ERROR;
+    return set_type(c, id, expr_inner(c, id, want, fl));
+}
+
+/* ---------- 문장 ---------- */
+
+static bool is_place(Checker *c, NodeId id) {
+    NodeKind k = nd(c, id)->kind;
+    return k == N_NAME || k == N_FIELD_ACCESS || k == N_INDEX;
+}
+
+static NodeId strip_try(Checker *c, NodeId id) {
+    return nd(c, id)->kind == N_TRY ? nd(c, id)->a : id;
+}
+
+static bool is_call(Checker *c, NodeId id) {
+    NodeKind k = nd(c, id)->kind;
+    return k == N_CALL || k == N_METHOD_CALL;
+}
+
+/* `=`와 `<-`로 값을 넘길 때의 규칙. at: '<-'가 틀렸을 때 가리킬 선언·대입 노드. */
+static void transfer(Checker *c, NodeId value, TypeId t, bool move, NodeId at) {
+    if (t == T_ERROR) return;
+    NodeId v = strip_try(c, value);
+    bool owned = type_is_owned(&c->tt, t);
+    if (move) {
+        if (!owned)
+            diag_error(c->diags, nd(c, at)->span, "T0024", "'%s' does not own memory; use '=' instead of '<-'",
+                       ts(c, t));
+        else if (!is_call(c, v) && !is_place(c, v))
+            diag_error(c->diags, nd(c, value)->span, "T0025",
+                       "'<-' moves from a variable or a call result; use '=' for a new value");
+    } else if (owned && is_call(c, v)) {
+        diag_error(c->diags, nd(c, v)->span, "T0023", "'%s' returns an owned '%s'; receive it with '<-'",
+                   callee_name(c, v), ts(c, t));
+    } else if (is_place(c, v) && type_has_drop(&c->tt, t)) {
+        diag_error(c->diags, nd(c, value)->span, "T0020",
+                   "'%s' has Drop and cannot be copied with '='; move it with '<-'", ts(c, t));
+    }
+}
+
+static void assign(Checker *c, NodeId id, bool move) {
+    const Node *n = nd(c, id);
+    if (!is_place(c, n->a)) {
+        diag_error(c->diags, nd(c, n->a)->span, "T0022", "cannot assign to this; assign to a variable, field or element");
+        expr(c, n->b, 0, EX_ORBLOCK_OK);
+        return;
+    }
+    const Node *target = nd(c, n->a);
+    if (target->kind == N_NAME && decl(c, decl_of(c, n->a))->kind == D_LOOP_VAR) {
+        diag_error(c->diags, target->span, "T0027", "loop variable '%s' is read-only", sym(c, target->name));
+    }
+    TypeId tt = expr(c, n->a, 0, 0);
+    TypeId vt = expr(c, n->b, tt, EX_ORBLOCK_OK);
+    if (expect(c, n->b, vt, tt)) transfer(c, n->b, vt, move, id);
+}
+
+static void var_decl(Checker *c, NodeId id) {
+    const Node *n = nd(c, id);
+    TypeId t = type_of_node(c, n->a);
+    c->decl_type[decl_of(c, id)] = t;
+    TypeId vt = expr(c, n->b, t, 0);
+    if (expect(c, n->b, vt, t)) transfer(c, n->b, vt, (n->flags & VF_MOVE) != 0, id);
+}
+
+static void range_loop(Checker *c, NodeId id) {
+    const Node *n = nd(c, id);
+    const Node *var = nd(c, n->a);
+    TypeId t = type_of_node(c, var->a);
+    if (t != T_ERROR && !type_is_integer(t)) {
+        diag_error(c->diags, nd(c, var->a)->span, "T0001", "a loop variable must be an integer type, not '%s'",
+                   ts(c, t));
+        t = T_ERROR;
+    }
+    c->decl_type[decl_of(c, n->a)] = t;
+    check(c, var->b, t);
+    check(c, n->b, t);
+    stmt(c, n->c);
+}
+
+static void return_stmt(Checker *c, NodeId id) {
+    const Node *n = nd(c, id);
+    const char *fname = sym(c, nd(c, c->func)->name);
+    bool fails = kind_of(c, c->ret) == TY_FAIL_UNION;
+    TypeId want = fails ? type_info(&c->tt, c->ret)->elem : c->ret;
+    if (!n->a) {
+        if (want != T_VOID && want != T_ERROR)
+            diag_error(c->diags, n->span, "T0019", "'%s' must return a '%s'", fname, ts(c, want));
+        return;
+    }
+    if (want == T_VOID) {
+        TypeId t = expr(c, n->a, 0, fails ? EX_FAIL_OK : 0);
+        if (t != T_FAIL && t != T_ERROR)
+            diag_error(c->diags, nd(c, n->a)->span, "T0019", "'%s' returns nothing; remove the value", fname);
+        return;
+    }
+    TypeId t = expr(c, n->a, want, fails ? EX_FAIL_OK : 0);
+    if (t == T_FAIL) return;
+    expect(c, n->a, t, want);
+}
+
+static void free_stmt(Checker *c, NodeId id) {
+    const Node *n = nd(c, id);
+    TypeId t = expr(c, n->a, 0, 0);
+    if (nd(c, n->a)->kind != N_NAME) {
+        diag_error(c->diags, nd(c, n->a)->span, "T0022", "'free' takes a variable");
+        return;
+    }
+    if (t != T_ERROR && !type_is_owned(&c->tt, t))
+        diag_error(c->diags, nd(c, n->a)->span, "T0024", "'%s' does not own memory; 'free' is not needed", ts(c, t));
+}
+
+static void expr_stmt(Checker *c, NodeId value) {
+    TypeId t = expr(c, value, 0, EX_ORBLOCK_OK);
+    NodeId v = strip_try(c, value);
+    if (t != T_ERROR && is_call(c, v) && type_is_owned(&c->tt, t))
+        diag_error(c->diags, nd(c, v)->span, "T0029",
+                   "the result of '%s' owns memory and would be thrown away; receive it with '%s x <- ...'",
+                   callee_name(c, v), ts(c, t));
+}
+
+static void stmt(Checker *c, NodeId id) {
+    if (!id) return;
+    const Node *n = nd(c, id);
+    c->tries = 0;
+    switch (n->kind) {
+    case N_BLOCK:
+        for (uint32_t i = 0; i < n->count; i++) stmt(c, ast_child(c->ast, n, i));
+        break;
+    case N_VAR: var_decl(c, id); break;
+    case N_ASSIGN: assign(c, id, false); break;
+    case N_MOVE_ASSIGN: assign(c, id, true); break;
+    case N_IF:
+        check(c, n->a, T_BOOL);
+        stmt(c, n->b);
+        stmt(c, n->c);
+        break;
+    case N_LOOP_WHILE:
+        check(c, n->a, T_BOOL);
+        stmt(c, n->b);
+        break;
+    case N_LOOP_RANGE: range_loop(c, id); break;
+    case N_RETURN: return_stmt(c, id); break;
+    case N_FREE: free_stmt(c, id); break;
+    case N_EXPR_STMT: expr_stmt(c, n->a); break;
+    case N_BREAK:
+    case N_CONTINUE: break;
+    default: expr_stmt(c, id); break;
+    }
+}
+
+/* ---------- 모든 경로의 return ---------- */
+
+static bool has_break(Checker *c, NodeId loop) {
+    for (NodeId i = 1; i < c->ast->node_count; i++)
+        if (nd(c, i)->kind == N_BREAK && resolved_loop(c->res, i) == loop) return true;
+    return false;
+}
+
+static bool terminates(Checker *c, NodeId id) {
+    if (!id) return false;
+    const Node *n = nd(c, id);
+    switch (n->kind) {
+    case N_RETURN: return true;
+    case N_BLOCK:
+        for (uint32_t i = 0; i < n->count; i++)
+            if (terminates(c, ast_child(c->ast, n, i))) return true;
+        return false;
+    case N_IF: return n->c && terminates(c, n->b) && terminates(c, n->c);
+    case N_LOOP_WHILE:
+        return nd(c, n->a)->kind == N_BOOL && nd(c, n->a)->flags && !has_break(c, id);
+    default: return false;
+    }
+}
+
+/* ---------- 항목 ---------- */
+
+static void function(Checker *c, NodeId fn) {
+    const Node *f = nd(c, fn);
+    c->func = fn;
+    c->ret = c->decl_type[decl_of(c, fn)];
+    stmt(c, f->b);
+    TypeId want = kind_of(c, c->ret) == TY_FAIL_UNION ? type_info(&c->tt, c->ret)->elem : c->ret;
+    if (want != T_VOID && want != T_ERROR && !terminates(c, f->b))
+        diag_error(c->diags, f->span, "T0018", "'%s' must return a '%s' on every path; add a 'return' at the end",
+                   sym(c, f->name), ts(c, want));
+}
+
+/* 필드를 따라 (배열은 건너뛰고) st에 다시 닿으면 참 */
+/* 구조체가 필드를 통해 자기 자신을 품는지: 필드 그래프의 강한 연결 요소(Tarjan, 반복형)를 한 번 구한다.
+ * 필드마다 탐색하면 구조체·필드 수의 제곱 이상으로 느려지고, 재귀는 긴 사슬에서 스택이 넘친다.
+ * 반환: DeclId(구조체) → 요소 번호 (구조체가 아니면 0). 호출한 쪽이 free한다. */
+static uint32_t *struct_components(Checker *c) {
+    size_t n = c->res->decl_count;
+    uint32_t *start = bbn_calloc(n + 1, sizeof *start);
+    for (DeclId d = 1; d < n; d++) {
+        const Decl *dl = decl(c, d);
+        if (dl->kind == D_FIELD && kind_of(c, c->decl_type[d]) == TY_STRUCT) start[dl->owner + 1]++;
+    }
+    for (size_t i = 0; i < n; i++) start[i + 1] += start[i];
+    DeclId *adj = bbn_malloc((start[n] ? start[n] : 1) * sizeof *adj);
+    uint32_t *fill = bbn_calloc(n ? n : 1, sizeof *fill);
+    for (DeclId d = 1; d < n; d++) {
+        const Decl *dl = decl(c, d);
+        if (dl->kind == D_FIELD && kind_of(c, c->decl_type[d]) == TY_STRUCT)
+            adj[start[dl->owner] + fill[dl->owner]++] = type_info(&c->tt, c->decl_type[d])->decl;
+    }
+    uint32_t *index = bbn_calloc(n ? n : 1, sizeof *index), *low = bbn_calloc(n ? n : 1, sizeof *low);
+    uint32_t *comp = bbn_calloc(n ? n : 1, sizeof *comp);
+    DeclId *stack = bbn_malloc((n ? n : 1) * sizeof *stack);
+    DeclId *frame = bbn_malloc((n ? n : 1) * sizeof *frame);
+    uint32_t *edge = fill; /* 다시 쓴다: 정점마다 다음에 볼 간선 */
+    memset(edge, 0, (n ? n : 1) * sizeof *edge);
+    uint32_t counter = 0, ncomp = 0;
+    size_t sp = 0, fp = 0;
+    for (DeclId s = 1; s < n; s++) {
+        if (decl(c, s)->kind != D_STRUCT || index[s]) continue;
+        index[s] = low[s] = ++counter;
+        stack[sp++] = s;
+        frame[fp++] = s;
+        while (fp) {
+            DeclId v = frame[fp - 1];
+            if (start[v] + edge[v] < start[v + 1]) {
+                DeclId w = adj[start[v] + edge[v]++];
+                if (!index[w]) {
+                    index[w] = low[w] = ++counter;
+                    stack[sp++] = w;
+                    frame[fp++] = w;
+                } else if (!comp[w] && index[w] < low[v]) {
+                    low[v] = index[w]; /* 아직 스택에 있는 정점 */
+                }
+                continue;
+            }
+            if (low[v] == index[v]) {
+                ncomp++;
+                DeclId w;
+                do {
+                    w = stack[--sp];
+                    comp[w] = ncomp;
+                } while (w != v);
+            }
+            fp--;
+            if (fp && low[v] < low[frame[fp - 1]]) low[frame[fp - 1]] = low[v];
+        }
+    }
+    free(start), free(adj), free(fill), free(index), free(low), free(stack), free(frame);
+    return comp;
+}
+
+static void declarations(Checker *c) {
+    const Resolved *r = c->res;
+    Sym drop = intern(c->in, "Drop", 4);
+    for (DeclId d = 1; d < r->decl_count; d++) {
+        const Decl *dl = decl(c, d);
+        if (dl->kind == D_FIELD || dl->kind == D_PARAM || dl->kind == D_FUNC || dl->kind == D_METHOD)
+            c->decl_type[d] = type_of_node(c, nd(c, dl->node)->a);
+    }
+    uint32_t *comp = struct_components(c);
+    for (DeclId d = 1; d < r->decl_count; d++) {
+        const Decl *dl = decl(c, d);
+        const Node *n = nd(c, dl->node);
+        if (dl->kind == D_METHOD && dl->name == drop &&
+            (!(n->flags & MF_MUT) || c->decl_type[d] != T_VOID || n->count != 0))
+            diag_error(c->diags, n->span, "T0026", "'Drop' must be 'mut void Drop()'");
+        if (dl->kind == D_FIELD && kind_of(c, c->decl_type[d]) == TY_STRUCT) {
+            DeclId target = type_info(&c->tt, c->decl_type[d])->decl;
+            if (comp[target] == comp[dl->owner])
+                diag_error(c->diags, n->span, "T0028", "'%s' contains itself through '%s'; use an array like '%s[]'",
+                           sym(c, decl(c, dl->owner)->name), sym(c, dl->name), ts(c, c->decl_type[d]));
+        }
+    }
+    free(comp);
+    if (r->main_func) {
+        const Node *m = nd(c, r->main_func);
+        TypeId t = c->decl_type[decl_of(c, r->main_func)];
+        bool ok = m->count == 0 && (t == T_VOID || (kind_of(c, t) == TY_FAIL_UNION && type_info(&c->tt, t)->elem == T_VOID));
+        if (!ok) diag_error(c->diags, m->span, "T0021", "'Main' must be 'void Main()' or 'void | Fail Main()'");
+    }
+}
+
+Typed *types_file(Arena *arena, const Ast *ast, const Resolved *res, const SourceMap *sm, Interner *in,
+                  Diags *diags) {
+    Checker c = {0};
+    c.ast = ast;
+    c.res = res;
+    c.sm = sm;
+    c.in = in;
+    c.diags = diags;
+    c.expr_type = arena_alloc(arena, ast->node_count * sizeof *c.expr_type);
+    c.decl_type = arena_alloc(arena, res->decl_count * sizeof *c.decl_type);
+    c.callee = arena_alloc(arena, ast->node_count * sizeof *c.callee);
+    type_table_init(&c.tt, res, in, intern(in, "Drop", 4));
+    c.tt.decl_type = c.decl_type;
+
+    declarations(&c);
+    const Node *file = ast_node(ast, ast->root);
+    for (uint32_t i = 0; i < file->count; i++) {
+        NodeId it = ast_child(ast, file, i);
+        const Node *item = ast_node(ast, it);
+        if (item->kind == N_FUNC) {
+            function(&c, it);
+        } else {
+            for (uint32_t j = 0; j < item->count; j++) {
+                NodeId m = ast_child(ast, item, j);
+                if (ast_node(ast, m)->kind == N_METHOD) function(&c, m);
+            }
+        }
+    }
+
+    /* 결과는 아레나로 옮긴다. 소유·Drop 여부는 지금 모두 계산해 둔다 (뒤 단계는 읽기만 한다). */
+    for (DeclId d = 1; d < res->decl_count; d++) {
+        if (res->decls[d].kind != D_STRUCT) continue;
+        TypeId st = type_struct(&c.tt, d);
+        type_is_owned(&c.tt, st);
+        type_has_drop(&c.tt, st);
+    }
+    TypeTable *tt = arena_alloc(arena, sizeof *tt);
+    *tt = c.tt;
+    tt->types.items = arena_alloc(arena, c.tt.types.len * sizeof *tt->types.items);
+    memcpy(tt->types.items, c.tt.types.items, c.tt.types.len * sizeof *tt->types.items);
+    tt->types.cap = tt->types.len;
+    tt->owned_cache = arena_alloc(arena, res->decl_count);
+    memcpy(tt->owned_cache, c.tt.owned_cache, res->decl_count);
+    tt->drop_cache = arena_alloc(arena, res->decl_count);
+    memcpy(tt->drop_cache, c.tt.drop_cache, res->decl_count);
+    for (int k = 0; k < 3; k++) {
+        tt->index[k] = arena_alloc(arena, (c.tt.index_cap[k] ? c.tt.index_cap[k] : 1) * sizeof *tt->index[k]);
+        if (c.tt.index_cap[k]) memcpy(tt->index[k], c.tt.index[k], c.tt.index_cap[k] * sizeof *tt->index[k]);
+    }
+    type_table_free(&c.tt);
+    for (int i = 0; i < 4; i++) buf_free(&c.names[i]);
+
+    Typed *t = arena_alloc(arena, sizeof *t);
+    t->table = tt;
+    t->expr_type = c.expr_type;
+    t->decl_type = c.decl_type;
+    t->callee = c.callee;
+    t->node_count = ast->node_count;
+    t->decl_count = res->decl_count;
+    return t;
+}
+
+TypeId typed_expr(const Typed *t, NodeId node) {
+    return node < t->node_count ? t->expr_type[node] : T_ERROR;
+}
+
+DeclId typed_callee(const Typed *t, NodeId call) {
+    return call < t->node_count ? t->callee[call] : 0;
+}
+
+TypeId typed_decl(const Typed *t, DeclId d) {
+    return d < t->decl_count ? t->decl_type[d] : T_ERROR;
+}

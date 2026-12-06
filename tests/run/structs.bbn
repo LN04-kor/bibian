@@ -1,0 +1,35 @@
+use std.io
+
+struct Point {
+    int x
+    int y
+
+    int Sum() {
+        return x + y
+    }
+
+    mut void Move(int dx) {
+        x = x + dx
+    }
+}
+
+struct Student {
+    str name
+    int[] scores
+}
+
+void Main() {
+    Point p = Point{x: 1, y: 2}
+    p.Move(5)
+    Point q = p
+    q.y = 10
+    io.PrintLn(p.x, " ", p.y, " ", p.Sum(), " ", q.Sum())
+    str n = "Kim"
+    Student s = Student{name: <-n, scores: [90, 80]}
+    Student t = s
+    t.scores.Push(70)
+    t.name = "Lee"
+    io.PrintLn(s.name, " ", s.scores.Len(), " ", t.name, " ", t.scores.Len())
+    Student u <- s
+    io.PrintLn(u.name)
+}

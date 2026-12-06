@@ -1,0 +1,4 @@
+parse_items.bbn:1:14: error[P0001]: expected ')' after parameters
+parse_items.bbn:5:5: error[P0002]: expected a field type before 'name'; write '<type> name'
+parse_items.bbn:7:5: error[P0018]: 'mut' can only mark a method
+exit: 1

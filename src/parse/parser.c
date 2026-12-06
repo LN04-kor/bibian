@@ -1,0 +1,171 @@
+/* 파서 공통: 토큰 다루기, 노드 만들기, 오류 회복, 파일 */
+#include <string.h>
+
+#include "parse/parse_internal.h"
+
+const Token *p_peek(const Parser *p, size_t ahead) {
+    size_t i = p->pos + ahead;
+    if (i >= p->len) i = p->len - 1; /* 마지막은 EOF */
+    return &p->toks[i];
+}
+
+TokenKind p_kind(const Parser *p, size_t ahead) {
+    return p_peek(p, ahead)->kind;
+}
+
+bool p_at_word(const Parser *p, size_t offset, const char *word) {
+    const Token *t = p_peek(p, offset);
+    return t->kind == TK_NAME && strcmp(sym_str(p->in, t->sym), word) == 0;
+}
+
+bool p_at(const Parser *p, TokenKind k) {
+    return p_kind(p, 0) == k;
+}
+
+const Token *p_advance(Parser *p) {
+    const Token *t = p_peek(p, 0);
+    if (p->pos < p->len - 1) p->pos++;
+    return t;
+}
+
+bool p_eat(Parser *p, TokenKind k) {
+    if (!p_at(p, k)) return false;
+    p_advance(p);
+    return true;
+}
+
+void p_error(Parser *p, Span at, const char *code, const char *fmt, ...) {
+    if (p->failed) return;
+    p->failed = true;
+    Buf b = {0};
+    va_list ap;
+    va_start(ap, fmt);
+    buf_vprintf(&b, fmt, ap);
+    va_end(ap);
+    diag_error(p->diags, at, code, "%s", b.data ? b.data : "");
+    buf_free(&b);
+}
+
+bool p_expect(Parser *p, TokenKind k, const char *code, const char *msg) {
+    if (p_eat(p, k)) return true;
+    p_error(p, p_peek(p, 0)->span, code, "%s", msg);
+    return false;
+}
+
+void p_skip_newlines(Parser *p) {
+    while (p_at(p, TK_NEWLINE)) p_advance(p);
+}
+
+NodeId p_node(Parser *p, NodeKind kind, Span span) {
+    Node n;
+    memset(&n, 0, sizeof n);
+    n.kind = kind;
+    n.span = span;
+    vec_push(&p->nodes, n);
+    return (NodeId)(p->nodes.len - 1);
+}
+
+Node *p_get(Parser *p, NodeId id) {
+    return &p->nodes.items[id];
+}
+
+void p_set_a(Parser *p, NodeId id, NodeId v) {
+    p_get(p, id)->a = v;
+}
+
+void p_set_b(Parser *p, NodeId id, NodeId v) {
+    p_get(p, id)->b = v;
+}
+
+void p_set_c(Parser *p, NodeId id, NodeId v) {
+    p_get(p, id)->c = v;
+}
+
+void p_set_list(Parser *p, NodeId id, const NodeVec *v) {
+    Node *n = p_get(p, id);
+    n->list = (uint32_t)p->lists.len;
+    n->count = (uint32_t)v->len;
+    for (size_t i = 0; i < v->len; i++) vec_push(&p->lists, v->items[i]);
+}
+
+Span p_join(Span a, Span b) {
+    Span s = a;
+    if (b.hi > s.hi) s.hi = b.hi;
+    return s;
+}
+
+void p_sync_statement(Parser *p) {
+    int depth = 0;
+    while (!p_at(p, TK_EOF)) {
+        TokenKind k = p_kind(p, 0);
+        if (depth == 0 && k == TK_RBRACE) return;
+        if (k == TK_LBRACE) depth++;
+        if (k == TK_RBRACE) depth--;
+        p_advance(p);
+        if (depth == 0 && k == TK_NEWLINE) return;
+    }
+}
+
+Ast *parse_file(Arena *arena, const TokenList *toks, const Interner *in, Diags *diags) {
+    Parser p;
+    memset(&p, 0, sizeof p);
+    p.toks = toks->items;
+    p.len = toks->len;
+    p.diags = diags;
+    p.in = in;
+    p_node(&p, N_NONE, toks->items[0].span); /* 0번 = 없음 */
+
+    NodeId file = p_node(&p, N_FILE, toks->items[0].span);
+    NodeVec items = {0};
+    bool seen_decl = false;
+    p_skip_newlines(&p);
+    while (!p_at(&p, TK_EOF)) {
+        size_t before = p.pos;
+        p.failed = false;
+        if (p_at(&p, TK_USE) && seen_decl)
+            p_error(&p, p_peek(&p, 0)->span, "P0020", "'use' must come before other declarations; move it to the top");
+        else if (!p_at(&p, TK_USE))
+            seen_decl = true;
+        NodeId item = p.failed ? 0 : p_item(&p);
+        if (item) vec_push(&items, item);
+        if (p.failed || !p_at(&p, TK_NEWLINE)) {
+            if (!p.failed && !p_at(&p, TK_EOF))
+                p_error(&p, p_peek(&p, 0)->span, "P0009", "expected end of declaration");
+            p_sync_statement(&p);
+            if (p_at(&p, TK_RBRACE)) p_advance(&p); /* 짝 없는 '}' */
+        }
+        p_skip_newlines(&p);
+        if (p.pos == before) p_advance(&p); /* 진행 보장 */
+    }
+    p_set_list(&p, file, &items);
+    vec_free(&items);
+
+    Ast *ast = arena_alloc(arena, sizeof *ast);
+    ast->node_count = p.nodes.len;
+    ast->nodes = arena_alloc(arena, p.nodes.len * sizeof *ast->nodes);
+    memcpy(ast->nodes, p.nodes.items, p.nodes.len * sizeof *ast->nodes);
+    ast->list_len = p.lists.len;
+    ast->lists = arena_alloc(arena, (p.lists.len ? p.lists.len : 1) * sizeof *ast->lists);
+    if (p.lists.len) memcpy(ast->lists, p.lists.items, p.lists.len * sizeof *ast->lists);
+    ast->root = file;
+    vec_free(&p.nodes);
+    vec_free(&p.lists);
+    return ast;
+}
+
+bool p_enter(Parser *p, Span at) {
+    if (p->depth >= P_MAX_DEPTH) {
+        if (!p->too_deep)
+            p_error(p, at, "P0023", "nesting is too deep (more than %d levels); split the expression or block",
+                    (int)P_MAX_DEPTH);
+        p->too_deep = true;
+        p->failed = true;
+        return false;
+    }
+    p->depth++;
+    return true;
+}
+
+void p_leave(Parser *p) {
+    p->depth--;
+}

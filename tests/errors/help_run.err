@@ -1,0 +1,5 @@
+usage: bbnc run <file.bbn> [args...]
+
+Compiles the file and runs it. Everything after the file is passed to the program.
+The exit code is the program's own. Nothing is left behind (a temporary folder is used).
+exit: 0

@@ -1,0 +1,82 @@
+# 테스트 등록. 파일만 추가하면 다음 구성 때 테스트가 생긴다.
+set(BBN_GOLDEN_SCRIPT ${CMAKE_SOURCE_DIR}/tests/golden.cmake)
+set(BBN_UPDATE_CMDS "")
+
+# 단위 테스트
+add_executable(base_test ${CMAKE_SOURCE_DIR}/tests/unit/base_test.c)
+target_link_libraries(base_test PRIVATE bbn)
+add_test(NAME unit/base COMMAND base_test)
+set_tests_properties(unit/base PROPERTIES LABELS unit)
+add_executable(install_test ${CMAKE_SOURCE_DIR}/tests/unit/install_test.c)
+target_link_libraries(install_test PRIVATE bbn)
+add_test(NAME unit/install COMMAND install_test)
+set_tests_properties(unit/install PROPERTIES LABELS unit)
+
+# tests/<dir>/*.bbn 과 *.cmdline 마다 골든 테스트 하나
+function(bbn_golden dir mode ext)
+  file(GLOB inputs CONFIGURE_DEPENDS
+    ${CMAKE_SOURCE_DIR}/tests/${dir}/*.bbn ${CMAKE_SOURCE_DIR}/tests/${dir}/*.cmdline)
+  set(names "")
+  foreach(in IN LISTS inputs)
+    get_filename_component(name ${in} NAME_WE)
+    list(APPEND names ${name})
+  endforeach()
+  list(REMOVE_DUPLICATES names)
+  set(cmds "${BBN_UPDATE_CMDS}")
+  foreach(name IN LISTS names)
+    set(args
+      -DBBNC=$<TARGET_FILE:bbnc> -DMODE=${mode}
+      -DDIR=${CMAKE_SOURCE_DIR}/tests/${dir} -DNAME=${name} -DEXT=${ext}
+      -DACTUAL_DIR=${CMAKE_BINARY_DIR}/golden/${dir})
+    add_test(NAME ${dir}/${name} COMMAND ${CMAKE_COMMAND} ${args} -P ${BBN_GOLDEN_SCRIPT})
+    set_tests_properties(${dir}/${name} PROPERTIES LABELS ${dir})
+    list(APPEND cmds COMMAND ${CMAKE_COMMAND} ${args} -DUPDATE=1 -P ${BBN_GOLDEN_SCRIPT})
+  endforeach()
+  set(BBN_UPDATE_CMDS "${cmds}" PARENT_SCOPE)
+endfunction()
+
+bbn_golden(lex tokens tokens)
+bbn_golden(parse ast ast)
+bbn_golden(resolve resolve res)
+bbn_golden(types types types)
+bbn_golden(lower ir ir)
+bbn_golden(errors errors err)
+bbn_golden(run run out)
+
+# run 테스트: 생성 C를 bbnc를 만든 컴파일러로, 경고를 오류로 컴파일한다 (생성 C는 경고 없이 컴파일되어야 한다).
+# asan 프리셋은 생성된 프로그램도 sanitizer로 돌려 누수·이중 해제를 잡는다.
+set(BBN_RUN_CFLAGS "-Wall -Wextra -Werror")
+if(BBN_SANITIZE)
+  string(APPEND BBN_RUN_CFLAGS " -g -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer")
+endif()
+get_property(run_tests DIRECTORY PROPERTY TESTS)
+foreach(t IN LISTS run_tests)
+  if(t MATCHES "^run/")
+    set_tests_properties(${t} PROPERTIES ENVIRONMENT "BBN_CC=${CMAKE_C_COMPILER};BBN_CFLAGS=${BBN_RUN_CFLAGS}")
+  endif()
+endforeach()
+
+# 기대 출력 갱신: tools/dev.sh golden
+if(BBN_UPDATE_CMDS)
+  add_custom_target(update-golden ${BBN_UPDATE_CMDS} DEPENDS bbnc VERBATIM)
+else()
+  add_custom_target(update-golden COMMAND ${CMAKE_COMMAND} -E echo "골든 테스트 없음")
+endif()
+
+# CRLF 파일은 LF 파일과 같은 토큰을 내야 한다 (Review Focus 1)
+add_test(NAME lex/crlf_same_as_lf
+  COMMAND ${CMAKE_COMMAND} -E compare_files
+    ${CMAKE_SOURCE_DIR}/tests/lex/newline.tokens ${CMAKE_SOURCE_DIR}/tests/lex/crlf.tokens)
+set_tests_properties(lex/crlf_same_as_lf PROPERTIES LABELS lex)
+
+# self install / self uninstall (임시 HOME에서)
+add_test(NAME install/self
+  COMMAND ${CMAKE_COMMAND} -DBBNC=$<TARGET_FILE:bbnc> -DWORK=${CMAKE_BINARY_DIR}/install-test
+          -P ${CMAKE_SOURCE_DIR}/tests/install.cmake)
+set_tests_properties(install/self PROPERTIES LABELS install)
+
+# 문서: bbnc help와 docs/reference/cli.md가 어긋나지 않는지
+add_test(NAME docs/cli
+  COMMAND ${CMAKE_COMMAND} -DBBNC=$<TARGET_FILE:bbnc> -DDOC=${CMAKE_SOURCE_DIR}/docs/reference/cli.md
+          -P ${CMAKE_SOURCE_DIR}/tests/docs.cmake)
+set_tests_properties(docs/cli PROPERTIES LABELS docs)

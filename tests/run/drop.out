@@ -1,0 +1,10 @@
+inner
+drop c
+took a
+drop a
+drop b
+end
+drop z
+drop y
+drop x
+exit: 0

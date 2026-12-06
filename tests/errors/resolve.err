@@ -1,0 +1,3 @@
+resolve.bbn:3:9: error[R0001]: 'count' is already declared at 2:9; choose another name
+resolve.bbn:4:5: error[R0002]: unknown name 'cuont'; did you mean 'count'?
+exit: 1

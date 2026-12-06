@@ -1,0 +1,41 @@
+use std.io
+
+struct Handle {
+    str name
+
+    mut void Drop() {
+        io.PrintLn("drop ", name)
+    }
+}
+
+struct Pair {
+    Handle first
+    Handle second
+}
+
+Handle Open(str name) {
+    str n = name
+    return Handle{name: <-n}
+}
+
+void Take(Handle h <-) {
+    io.PrintLn("took ", h.name)
+}
+
+void Main() {
+    Handle a <- Open("a")
+    Handle b <- Open("b")
+    if (true) {
+        Handle c <- Open("c")
+        io.PrintLn("inner")
+    }
+    Take(<-a)
+    Handle x <- Open("x")
+    Handle y <- Open("y")
+    Pair p = Pair{first: <-x, second: <-y}
+    Handle[] hs = []
+    Handle z <- Open("z")
+    hs.Push(<-z)
+    free(b)
+    io.PrintLn("end")
+}

@@ -1,0 +1,30 @@
+use std.io
+use std.fs
+
+int | Fail Count(str path) {
+    int[] seen = []
+    str text <- try fs.ReadFile(path)
+    seen.Push(text.ByteLen())
+    return seen.Len()
+}
+
+struct Student {
+    str name
+}
+
+Student | Fail Rename(Student s <-, str next) {
+    if (next.ByteLen() == 0) {
+        return Fail("empty name")
+    }
+    s.name = next
+    return s
+}
+
+void Main() {
+    int n = try Count("a.txt") or 0
+    Student kim = Student{name: "Kim"}
+    kim <- try Rename(<-kim, "") or {
+        io.PrintLn("rename failed")
+    }
+    io.PrintLn(n, kim.name)
+}

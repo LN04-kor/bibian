@@ -1,0 +1,106 @@
+# 진단 코드
+
+개발용 등록부입니다. 사용자용 설명(예제, 실제 출력, 고치는 법)은 [reference/errors.md](reference/errors.md)에 있습니다. 코드를 추가하거나 메시지를 바꾸면 두 곳을 함께 고칩니다.
+
+형식: `<path>:<line>:<col>: error[<CODE>]: <message>` (경고는 `warning`). 메시지는 영어이며 고칠 방법을 포함한다.
+
+| 접두사 | 단계 |
+|---|---|
+| L | lex |
+| P | parse |
+| R | resolve |
+| T | types |
+| O | own (이동·빌림·실패 검사) |
+| W | 경고 |
+
+명령줄 오류는 코드 없이 `error: <message>` 한 줄이며 종료 코드 2.
+
+| 코드 | 메시지 | 추가된 작업 |
+|---|---|---|
+| L0001 | unexpected character '...'; remove it / names use only ASCII letters, digits and '_' | 2 |
+| L0002 | unterminated string; close it with '"' on the same line | 2 |
+| L0003 | invalid number '...'; put '_' only between digits | 2 |
+| L0004 | character literal must be a single byte; use a string literal instead | 2 |
+| L0005 | empty character literal; write one character between the quotes | 2 |
+| L0006 | unknown escape '\x'; use \n, \t, \r, \\, \', \" or \0 | 2 |
+| L0007 | unterminated character literal; close it with ''' | 2 |
+| P0001 | expected ')' after parameters | 3 |
+| P0002 | expected a field type before 'x'; write '<type> x' | 3 |
+| P0003 | expected '(' after 'if' / 'loop' / 'free' / 'Fail' | 4 |
+| P0004 | expected ')' (after arguments, conditions, grouping) | 4 |
+| P0005 | expected a name (struct, function, parameter, field, method) | 3 |
+| P0006 | expected '{' or '}' (block, struct, struct literal) | 3 |
+| P0007 | expected a type / 'void' can only be a return type / expected 'Fail' after '\|' | 3 |
+| P0008 | expected an expression | 4 |
+| P0009 | expected end of statement / declaration / member; or a declaration missing '=' / '<-' | 3 |
+| P0010 | only calls and assignments can be statements[; did you mean 'a = b'?] (hint only for `a == b`) | 4 |
+| P0011 | 'try' must be followed by a call | 4 |
+| P0012 | only names and methods can be called | 4 |
+| P0013 | expected a function or struct declaration | 3 |
+| P0014 | 'else' must be on the same line as '}' | 4 |
+| P0015 | expected ':' after the field name | 4 |
+| P0016 | expected ']' | 4 |
+| P0017 | expected 'loop range(int i = 0 until n) { }' or 'loop (condition) { }' | 4 |
+| P0018 | 'mut' can only mark a method | 3 |
+| P0019 | expected '=' and a start value / expected 'until' and an end value; write 'loop range(int i = 0 until n) { }' | 5 |
+| R0001 | 'x' is already declared at L:C; choose another name / 'x' is a built-in name; choose another name (같은 블록 중복과 가리기 모두) / 'std.io' is already used at L:C; keep one 'use' line | 5 |
+| R0002 | unknown name 'x'[; did you mean 'y'?] / 라이브러리 함수면 add 'use std.io' and call 'io.X(...)' | 5 |
+| R0003 | program has no 'Main' function; add 'void Main() { }' (위치 1:1) | 5 |
+| R0004 | unknown type 'X'[; did you mean 'Y'?] / 'x' is not a type | 5 |
+| R0005 | 'x' is not a function / 'S' is a struct, not a function; create it with 'S{...}' / 'int' is a type, not a function; convert with 'ToInt(x)' | 5 |
+| R0006 | 'x' is not a struct (구조체 리터럴) | 5 |
+| R0007 | (폐지: loop.index 제거) | 5 |
+| R0008 | 'break' must be inside a loop | 5 |
+| R0009 | 'F' is a function, not a value; call it with 'F(...)' (구조체·타입·라이브러리 이름도 같은 코드) | 5 |
+| R0010 | (폐지: defer 제거) | 5 |
+| T0001 | cannot use 'A' as 'B'[; convert with 'ToB(x)'] (숫자끼리일 때만) / float 자리 정수 리터럴은 write '1.0' / 반복 변수 타입 | 6 |
+| T0002 | integer literal N does not fit in 'T' (min to max) / in 'int' | 6 |
+| T0003 | operator 'op' cannot be used on 'T' | 6 |
+| T0004 | 'F' takes N arguments, but M were given | 6 |
+| T0005 | 'ToInt' cannot convert 'T'; it takes a number / 'PrintLn' cannot print 'T' | 6 |
+| T0006 | 'T' has no method 'm' / 'x' is a field of 'T', not a method | 6 |
+| T0007 | 'T' has no field 'x' / 'm' is a method; call it with 'm()' | 6 |
+| T0008 | cannot index 'T' (str는 'ByteAt(i)' 안내) | 6 |
+| T0009 | cannot tell the element type of '[]' | 6 |
+| T0010 | 'F' can fail; write 'try F(...)' | 6 |
+| T0011 | 'F' cannot fail; remove 'try' | 6 |
+| T0012 | missing field 'x'; every field of 'S' must be given | 6 |
+| T0013 | field 'x' is given twice | 6 |
+| T0014 | 'try' without 'or' needs a function that returns '... \| Fail' | 6 |
+| T0015 | 'or { }' can only be used in a statement or an assignment | 6 |
+| T0016 | only one 'try' per expression | 6 |
+| T0017 | 'Fail(...)' can only be returned from a '... \| Fail' function | 6 |
+| T0018 | 'F' must return a 'T' on every path | 6 |
+| T0019 | 'F' must return a 'T' / 'F' returns nothing; remove the value | 6 |
+| T0020 | 'S' has Drop and cannot be copied with '='; move it with '<-' | 6 |
+| T0021 | 'Main' must be 'void Main()' or 'void \| Fail Main()' | 6 |
+| T0022 | cannot assign to this / 'free' takes a variable | 6 |
+| T0023 | 'F' returns an owned 'T'; receive it with '<-' | 6 |
+| T0024 | 'T' does not own memory; use '=' instead of '<-' / 'free' is not needed | 6 |
+| T0025 | '<-' moves from a variable or a call result; use '=' for a new value | 6 |
+| T0026 | 'Drop' must be 'mut void Drop()' | 6 |
+| T0027 | loop variable 'i' is read-only | 6 |
+| T0028 | 'S' contains itself through 'f'; use an array like 'S[]' | 6 |
+| T0029 | the result of 'F' owns memory and would be thrown away | 6 |
+| P0020 | 'use' must come before other declarations; move it to the top | 6+ |
+| P0021 | empty list; remove '{}' to use the whole library | 6+ |
+| P0022 | 'or' block takes no name; write 'or { ... }' | 7+ |
+| P0023 | nesting is too deep (more than 1000 levels); split the expression or block | 6+ |
+| R0011 | unknown library; available: std.io, std.fs | 6+ |
+| R0012 | 'std.io' has no function 'X' | 6+ |
+| R0013 | 'X' is not in the list of 'use std.io { ... }'; add it to the list | 6+ |
+| R0014 | using files is not supported yet (planned for v0.2) | 6+ |
+| O0001 | 'a' was moved/freed at L:C and cannot be used; assign a new value first[ (moved in one branch) / (moved in a previous iteration)] | 7 |
+| O0002 | parameter 's' takes ownership; write 'F(<-a)' | 7 |
+| O0003 | parameter 's' only borrows; remove '<-' / 'PrintLn' only borrows its arguments | 7 |
+| O0004 | cannot move a field or element out; move the whole value | 7 |
+| O0005 | 'int' does not own memory; remove '<-' from parameter 'n' | 7 |
+| O0006 | '<-' moves from a variable or a call result; store the value in a variable first / remove '<-' here | 7, 8 |
+| O0007 | 'n' would be copied without '='; write '<-n' to move it, or copy it into a variable first | 8 |
+| O0008 | 'int' does not own memory; remove '<-' (리터럴 칸, Push) | 8 |
+| O0010 | 's' is borrowed and cannot be modified; take ownership with 'T s <-' / parameter 'n' cannot be modified | 8 |
+| O0011 | 's' is borrowed and cannot be returned / returning 'x.f' would copy it without '=' | 8 |
+| O0012 | 's' is borrowed and cannot be moved / a borrowed parameter cannot be freed | 8 |
+| O0013 | 'F' is not a 'mut' method and cannot modify field 'x' / call 'mut' method 'G'; declare it 'mut' | 8 |
+| O0020 | 's' was changed at L:C and this can still fail; return Fail before changing 's' | 8 |
+| W0001 | 'b' is a deep copy that is never modified; use 'x' directly or pass it as an argument | 8 |

@@ -1,0 +1,2 @@
+error: unknown 'self' command 'upgrade'; use install or uninstall
+exit: 2

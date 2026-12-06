@@ -1,0 +1,22 @@
+use std.io
+
+void Main() {
+    int a = 1 + 2 * 3 - 4 / 2 % 3
+    bool b = !(a < 3) && a >= 1 || a != 2 && a <= 9 || -a == a > 0
+    float f = 1.5
+    u8 c = 'x'
+    str s = "hi"
+    bool t = true
+    int n = ToInt(c)
+    int m = list[i].scores.Len()
+    Point p = Point{
+        x: 1,
+        y: 2,
+    }
+    int[] e <- []
+    io.Print(
+        a,
+        b
+    )
+    Consume(<-e)
+}

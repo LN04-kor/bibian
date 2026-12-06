@@ -1,0 +1,149 @@
+name: release
+
+# release_dev의 CMakeLists.txt 버전이 아직 release에 배포되지 않았으면 배포 폴더를 만들어 release에 커밋한다.
+# 태그와 GitHub Release는 만들지 않는다: 소유자가 release의 배포 커밋에 직접 태그를 단다.
+# follow.yml이 release_dev를 갱신한 뒤 호출한다 (GITHUB_TOKEN의 push는 다른 워크플로를 깨우지 않기 때문).
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.candidate.outputs.version }}
+      source: ${{ steps.candidate.outputs.source }}
+      needed: ${{ steps.candidate.outputs.needed }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: release_dev
+          fetch-depth: 0
+      - id: candidate
+        shell: bash
+        run: |
+          git fetch -q origin release
+          source=$(git rev-parse HEAD)
+          version=$(sed -n 's/^project(bibian VERSION \([0-9.]*\) .*/\1/p' CMakeLists.txt)
+          pre=$(sed -n 's/^set(BIBIAN_PRERELEASE "\([0-9A-Za-z.]*\)")$/\1/p' CMakeLists.txt)
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || ! grep -q '^set(BIBIAN_PRERELEASE "' CMakeLists.txt; then
+            echo "::error::CMakeLists.txt에서 버전을 읽지 못했습니다."
+            exit 1
+          fi
+          if [ -n "$pre" ]; then version="$version-$pre"; fi
+          if git log origin/release --format=%s | grep -Fx "bibian $version" >/dev/null; then
+            echo "$version 은 이미 release에 배포되어 있습니다. 버전이나 BIBIAN_PRERELEASE를 올리면 새로 배포합니다." >> "$GITHUB_STEP_SUMMARY"
+            needed=false
+          else
+            needed=true
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "source=$source" >> "$GITHUB_OUTPUT"
+          echo "needed=$needed" >> "$GITHUB_OUTPUT"
+
+  package:
+    needs: check
+    if: needs.check.outputs.needed == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            platform: linux-x64
+          - os: macos-15
+            platform: macos-arm64
+          - os: windows-latest
+            platform: windows-x64
+    runs-on: ${{ matrix.os }}
+    env:
+      PLATFORM: ${{ matrix.platform }}
+      VERSION: ${{ needs.check.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.check.outputs.source }}
+      - name: 빌드·테스트·패키징·설치 확인 (Linux/macOS)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          sh tools/dev.sh setup --yes --no-verify
+          if [ "$RUNNER_OS" = Linux ]; then export LDFLAGS=-static; fi
+          sh tools/dev.sh package
+          tar xzf "dist/bibian-$VERSION-$PLATFORM.tar.gz" -C "$RUNNER_TEMP"
+          pkg="$RUNNER_TEMP/bibian-$VERSION-$PLATFORM"
+          cd "$RUNNER_TEMP"
+          "$pkg/bin/$PLATFORM/bbnc" self install -y --no-modify-path --prefix "$RUNNER_TEMP/inst"
+          "$RUNNER_TEMP/inst/bin/bbnc" run "$pkg/examples/rename.bbn"
+      - name: 빌드·테스트·패키징·설치 확인 (Windows)
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          powershell -ExecutionPolicy Bypass -File tools\dev.ps1 setup -Yes -NoVerify
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          $env:LDFLAGS = '-static'
+          powershell -ExecutionPolicy Bypass -File tools\dev.ps1 package
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          $name = "bibian-$env:VERSION-$env:PLATFORM"
+          Expand-Archive "dist\$name.zip" -DestinationPath $env:RUNNER_TEMP
+          $pkg = Join-Path $env:RUNNER_TEMP $name
+          $prefix = Join-Path $env:RUNNER_TEMP 'inst'
+          & "$pkg\bin\$env:PLATFORM\bbnc.exe" self install -y --no-modify-path --prefix $prefix
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          $env:BBN_CC = 'C:\msys64\ucrt64\bin\gcc.exe'
+          & "$prefix\bin\bbnc.exe" run "$pkg\examples\rename.bbn"
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.platform }}
+          path: ${{ runner.temp }}/bibian-${{ needs.check.outputs.version }}-${{ matrix.platform }}/bin/${{ matrix.platform }}/bbnc*
+          if-no-files-found: error
+
+  publish:
+    needs: [check, package]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.check.outputs.version }}
+      SOURCE: ${{ needs.check.outputs.source }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.check.outputs.source }}
+          path: src
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: release
+          fetch-depth: 0
+          path: rel
+      - uses: actions/download-artifact@v4
+        with:
+          path: bins
+      - name: release에 배포 커밋
+        shell: bash
+        run: |
+          git -C rel config user.name 'github-actions[bot]'
+          git -C rel config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git -C rel rm -rq --ignore-unmatch .
+          mkdir -p rel/bin/{linux-x64,macos-arm64,windows-x64} rel/examples
+          install -m 755 bins/linux-x64/bbnc rel/bin/linux-x64/bbnc
+          install -m 755 bins/macos-arm64/bbnc rel/bin/macos-arm64/bbnc
+          install -m 755 bins/windows-x64/bbnc.exe rel/bin/windows-x64/bbnc.exe
+          cp src/packaging/README.md rel/
+          cp src/examples/*.bbn src/examples/input.txt rel/examples/
+          git -C rel add -A -- .
+          git -C rel commit -m "bibian $VERSION" -m "Source-Commit: $SOURCE"
+          git -C rel push origin release
+          {
+            echo "release에 bibian $VERSION 배포 커밋 $(git -C rel rev-parse --short HEAD)을 올렸습니다."
+            echo "태그: git fetch origin release && git tag $VERSION FETCH_HEAD && git push origin $VERSION"
+          } >> "$GITHUB_STEP_SUMMARY"

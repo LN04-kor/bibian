@@ -1,0 +1,6 @@
+parse_stmts.bbn:2:5: error[P0010]: only calls and assignments can be statements
+parse_stmts.bbn:3:5: error[P0010]: only calls and assignments can be statements; did you mean 'a = b'?
+parse_stmts.bbn:4:5: error[P0011]: 'try' must be followed by a call
+parse_stmts.bbn:6:8: error[P0003]: expected '(' after 'if'
+parse_stmts.bbn:8:19: error[P0004]: expected ')'
+exit: 1

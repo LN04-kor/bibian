@@ -1,0 +1,16 @@
+// 단어 수 세기 일부
+use std.fs
+
+bool IsSpace(u8 c) {
+    return c == ' ' || c == '\n'
+}
+
+void | Fail Main() {
+    str text <- try fs.ReadFile("input.txt")
+    loop range(int i = 0 until text.ByteLen()) {
+        if (!IsSpace(text.ByteAt(i))) {
+            continue
+        }
+    }
+    free(text)
+}

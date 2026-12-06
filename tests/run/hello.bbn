@@ -1,0 +1,5 @@
+use std.io
+
+void Main() {
+    io.PrintLn("hello, bibian")
+}

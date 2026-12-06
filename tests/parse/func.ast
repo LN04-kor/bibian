@@ -1,0 +1,12 @@
+FILE 1:1
+  FUNC 1:6 Main -> void
+    body: BLOCK 1:13
+  FUNC 4:5 Add -> int
+    PARAM 4:13 a int
+    PARAM 4:20 b int
+    body: BLOCK 4:23
+  FUNC 7:9 Grid -> int[][]
+    body: BLOCK 7:16
+  FUNC 10:13 Run -> void|Fail
+    body: BLOCK 10:19
+exit: 0

@@ -1,0 +1,80 @@
+FILE 1:1
+  USE 1:1 io
+    USE_SEG 1:5 std
+    USE_SEG 1:9 io
+  FUNC 3:6 Main -> void
+    body: BLOCK 3:13
+      VAR 4:9 a int
+        init: BINARY 4:13 -
+          BINARY 4:13 +
+            INT 4:13 1
+            BINARY 4:17 *
+              INT 4:17 2
+              INT 4:21 3
+          BINARY 4:25 %
+            BINARY 4:25 /
+              INT 4:25 4
+              INT 4:29 2
+            INT 4:33 3
+      VAR 5:10 b bool
+        init: BINARY 5:14 ||
+          BINARY 5:14 ||
+            BINARY 5:14 &&
+              UNARY 5:14 !
+                BINARY 5:16 <
+                  NAME 5:16 a
+                  INT 5:20 3
+              BINARY 5:26 >=
+                NAME 5:26 a
+                INT 5:31 1
+            BINARY 5:36 &&
+              BINARY 5:36 !=
+                NAME 5:36 a
+                INT 5:41 2
+              BINARY 5:46 <=
+                NAME 5:46 a
+                INT 5:51 9
+          BINARY 5:56 ==
+            UNARY 5:56 -
+              NAME 5:57 a
+            BINARY 5:62 >
+              NAME 5:62 a
+              INT 5:66 0
+      VAR 6:11 f float
+        init: FLOAT 6:15 1.5
+      VAR 7:8 c u8
+        init: CHAR 7:12 'x'
+      VAR 8:9 s str
+        init: STR 8:13 "hi"
+      VAR 9:10 t bool
+        init: BOOL 9:14 true
+      VAR 10:9 n int
+        init: CALL 10:13 ToInt
+          ARG 10:19
+            NAME 10:19 c
+      VAR 11:9 m int
+        init: METHOD_CALL 11:13 Len
+          recv: FIELD_ACCESS 11:13 scores
+            INDEX 11:13
+              NAME 11:13 list
+              index: NAME 11:18 i
+      VAR 12:11 p Point
+        init: STRUCT_LIT 12:15 Point
+          FIELD_INIT 13:9 x
+            INT 13:12 1
+          FIELD_INIT 14:9 y
+            INT 14:12 2
+      VAR 16:11 e int[] move
+        init: ARRAY_LIT 16:16
+      EXPR_STMT 17:5
+        METHOD_CALL 17:5 Print
+          recv: NAME 17:5 io
+          ARG 18:9
+            NAME 18:9 a
+          ARG 19:9
+            NAME 19:9 b
+      EXPR_STMT 21:5
+        CALL 21:5 Consume
+          ARG 21:13 move
+            NAME 21:15 e
+exit: 0

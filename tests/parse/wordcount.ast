@@ -1,0 +1,82 @@
+FILE 2:1
+  USE 2:1 io
+    USE_SEG 2:5 std
+    USE_SEG 2:9 io
+  USE 3:1 fs
+    USE_SEG 3:5 std
+    USE_SEG 3:9 fs
+  FUNC 5:6 IsSpace -> bool
+    PARAM 5:17 c u8
+    body: BLOCK 5:20
+      RETURN 6:5
+        BINARY 6:12 ||
+          BINARY 6:12 ||
+            BINARY 6:12 ||
+              BINARY 6:12 ==
+                NAME 6:12 c
+                CHAR 6:17 ' '
+              BINARY 6:24 ==
+                NAME 6:24 c
+                CHAR 6:29 '\n'
+            BINARY 6:37 ==
+              NAME 6:37 c
+              CHAR 6:42 '\t'
+          BINARY 6:50 ==
+            NAME 6:50 c
+            CHAR 6:55 '\r'
+  FUNC 9:5 CountWords -> int
+    PARAM 9:20 text str
+    body: BLOCK 9:26
+      VAR 10:9 count int
+        init: INT 10:17 0
+      VAR 11:10 inWord bool
+        init: BOOL 11:19 false
+      LOOP_RANGE 12:5
+        var: RANGE_VAR 12:20 i int
+          from: INT 12:24 0
+        until: METHOD_CALL 12:32 ByteLen
+          recv: NAME 12:32 text
+        body: BLOCK 12:48
+          IF 13:9
+            cond: CALL 13:13 IsSpace
+              ARG 13:21
+                METHOD_CALL 13:21 ByteAt
+                  recv: NAME 13:21 text
+                  ARG 13:33
+                    NAME 13:33 i
+            then: BLOCK 13:38
+              ASSIGN 14:13
+                target: NAME 14:13 inWord
+                value: BOOL 14:22 false
+            else: IF 15:16
+              cond: UNARY 15:20 !
+                NAME 15:21 inWord
+              then: BLOCK 15:29
+                ASSIGN 16:13
+                  target: NAME 16:13 inWord
+                  value: BOOL 16:22 true
+                ASSIGN 17:13
+                  target: NAME 17:13 count
+                  value: BINARY 17:21 +
+                    NAME 17:21 count
+                    INT 17:29 1
+      RETURN 20:5
+        NAME 20:12 count
+  FUNC 23:13 Main -> void|Fail
+    body: BLOCK 23:20
+      VAR 24:9 text str move
+        init: TRY 24:17
+          METHOD_CALL 24:21 ReadFile
+            recv: NAME 24:21 fs
+            ARG 24:33
+              STR 24:33 "input.txt"
+      EXPR_STMT 25:5
+        METHOD_CALL 25:5 PrintLn
+          recv: NAME 25:5 io
+          ARG 25:16
+            STR 25:16 "words: "
+          ARG 25:27
+            CALL 25:27 CountWords
+              ARG 25:38
+                NAME 25:38 text
+exit: 0

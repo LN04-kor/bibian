@@ -1,0 +1,13 @@
+struct Student {
+    str name
+    int[] scores
+
+    mut void AddScore(int v) {
+    }
+
+    int Total() {
+    }
+}
+
+struct Empty {
+}

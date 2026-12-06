@@ -1,0 +1,181 @@
+#!/usr/bin/env sh
+# bibian 스트레스·확장성 측정 (devtest 브랜치 CI가 실행한다. 로컬에서도 같다).
+#
+#   sh tools/bench.sh [bbnc 경로] [출력 폴더]     (기본: build/release/bbnc, build/bench)
+#
+# 1) 확장성: 입력 크기를 N → 2N으로 늘렸을 때 시간 비율. 선형이면 약 2. 비율이 LIMIT(기본 2.6)를
+#    넘으면 제곱 시간 같은 구조적 결점으로 보고 실패한다 (시간이 너무 짧은 경우는 판정하지 않는다).
+#    컴파일러가 죽어도(종료 코드 128 이상) 실패. 너무 깊은 중첩은 충돌이 아니라 P0023이어야 한다.
+# 2) 실행 성능: 생성된 프로그램의 깊은 복사·이동·재귀 호출 시간 (기록만).
+# GNU time이 있으면 검사, C 출력, 실행의 최대 RSS(KiB)도 기록한다.
+# 결과: <출력 폴더>/bench.md (GitHub 작업 요약에도 붙는다). 종료 코드: 0 통과, 1 확장성 실패, 2 잘못된 사용
+set -u
+ROOT=$(cd "$(dirname "$0")/.." && pwd)
+BBNC=${1:-$ROOT/build/release/bbnc}
+OUT=${2:-$ROOT/build/bench}
+LIMIT=${BENCH_LIMIT:-2.6}
+MIN_MS=${BENCH_MIN_MS:-40}
+[ -x "$BBNC" ] || { echo "bbnc 없음: $BBNC (sh tools/dev.sh build release)"; exit 2; }
+mkdir -p "$OUT"
+MD="$OUT/bench.md"
+FAIL=0
+GNU_TIME=$(command -v gtime || command -v time || :)
+if [ -n "$GNU_TIME" ] && ! "$GNU_TIME" --version 2>/dev/null | grep -q 'GNU Time'; then
+  GNU_TIME=
+fi
+
+now_ms() { date +%s%N | awk '{ printf "%d", $1 / 1000000 }'; }
+
+# 가장 빠른 3회 중 최솟값 (ms)
+time_cmd() {
+  best=""
+  for _ in 1 2 3; do
+    s=$(now_ms); "$@" >/dev/null 2>&1; e=$(now_ms)
+    t=$((e - s)); if [ -z "$best" ] || [ "$t" -lt "$best" ]; then best=$t; fi
+  done
+  echo "$best"
+}
+
+# 별도 실행으로 RSS를 측정하고 대상 프로그램의 종료 코드를 그대로 돌려준다.
+peak_cmd() {
+  if [ -n "$GNU_TIME" ]; then
+    "$GNU_TIME" -q -f '%M' -o "$OUT/.peak-rss" "$@" >/dev/null 2>&1
+    status=$?
+    cat "$OUT/.peak-rss"
+  else
+    "$@" >/dev/null 2>&1
+    status=$?
+    echo '—'
+  fi
+  return "$status"
+}
+
+# gen <종류> <N> <파일>
+gen() {
+  awk -v kind="$1" -v n="$2" 'BEGIN {
+    print "use std.io\n"
+    if (kind == "funcs") {
+      for (i = 0; i < n; i++) printf "int F%d(int a) {\n    int x = a + %d\n    return x * 2\n}\n", i, i
+      print "void Main() {\n    io.PrintLn(F1(2))\n}"
+    } else if (kind == "unknown") {
+      for (i = 0; i < n; i++) printf "int F%d(int a) {\n    int x%d = a + 1\n    return y%d + x%d\n}\n", i, i, i, i
+      print "void Main() {\n}"
+    } else if (kind == "dup") {
+      for (i = 0; i < n; i++) printf "int G%d() {\n    return 1\n}\nint G%d() {\n    return 2\n}\n", i, i
+      print "void Main() {\n}"
+    } else if (kind == "assign") {
+      print "void Main() {\n    int a = 0"
+      for (i = 0; i < n; i++) printf "    a = a + %d\n", i % 7
+      print "    io.PrintLn(a)\n}"
+    } else if (kind == "locals") {
+      print "void Main() {"
+      for (i = 0; i < n; i++) printf "    int v%d = %d\n", i, i % 7
+      print "    io.PrintLn(v0)\n}"
+    } else if (kind == "nested") {
+      print "void Main() {\n    int a = 0"
+      for (i = 0; i < n; i++) print "    if (a < 100) {"
+      print "    a = a + 1"
+      for (i = 0; i < n; i++) print "    }"
+      print "    io.PrintLn(a)\n}"
+    } else if (kind == "chain") {
+      printf "void Main() {\n    int a = 1\n    int b = a"
+      for (i = 0; i < n; i++) printf " + 1"
+      print "\n    io.PrintLn(b)\n}"
+    } else if (kind == "owned") {
+      print "void Main() {"
+      for (i = 0; i < n; i++) printf "    str s%d = \"x\"\n    str t%d = s%d\n    t%d = \"y\"\n", i, i, i, i
+      print "}"
+    }
+  }' > "$3"
+}
+
+{
+  echo "# bibian bench ($($BBNC version), $(uname -s) $(uname -m))"
+  echo
+  echo "## 확장성 (N → 2N, 선형이면 비율 약 2, 한계 $LIMIT)"
+  echo
+  echo "| 경우 | 명령 | N | N ms | 2N ms | 비율 | N KiB | 2N KiB | 판정 |"
+  echo "|---|---|---|---|---|---|---|---|---|"
+} > "$MD"
+
+scale() { # scale <종류> <명령> <N>
+  kind=$1; cmd=$2; n=$3; n2=$((n * 2))
+  gen "$kind" "$n" "$OUT/$kind-$n.bbn"; gen "$kind" "$n2" "$OUT/$kind-$n2.bbn"
+  CRASH=0
+  t1=$(time_cmd "$BBNC" $cmd "$OUT/$kind-$n.bbn")
+  rss1=$(peak_cmd "$BBNC" "$cmd" "$OUT/$kind-$n.bbn"); [ $? -ge 128 ] && CRASH=1
+  t2=$(time_cmd "$BBNC" $cmd "$OUT/$kind-$n2.bbn")
+  rss2=$(peak_cmd "$BBNC" "$cmd" "$OUT/$kind-$n2.bbn"); [ $? -ge 128 ] && CRASH=1
+  ratio=$(awk -v a="$t1" -v b="$t2" 'BEGIN { if (a < 1) a = 1; printf "%.2f", b / a }')
+  verdict="통과"
+  if [ "$CRASH" = 1 ]; then verdict="**컴파일러 충돌**"; FAIL=1
+  elif [ "$t2" -lt "$MIN_MS" ]; then verdict="짧아서 판정 안 함"
+  elif awk -v r="$ratio" -v l="$LIMIT" 'BEGIN { exit !(r > l) }'; then verdict="**실패**"; FAIL=1; fi
+  echo "| $kind | $cmd | $n | $t1 | $t2 | $ratio | $rss1 | $rss2 | $verdict |" >> "$MD"
+}
+
+scale funcs check 40000
+scale funcs emit-c 20000
+scale unknown check 20000
+scale dup check 20000
+scale assign check 150000
+scale locals check 200000
+scale nested check 20000
+scale chain check 100000
+scale owned check 100000
+
+# ---------- 실행 성능 ----------
+{
+  echo
+  echo "## 실행 성능 (생성된 프로그램, 3회 중 최소)"
+  echo
+  echo "| 경우 | ms | 최대 RSS (KiB) |"
+  echo "|---|---|---|"
+} >> "$MD"
+
+run_case() { # run_case <이름> <소스>
+  printf '%s\n' "$2" > "$OUT/$1.bbn"
+  if "$BBNC" build "$OUT/$1.bbn" -o "$OUT/$1.exe" >/dev/null 2>&1; then
+    t=$(cd "$OUT" && time_cmd "./$1.exe")
+    if rss=$(peak_cmd "$OUT/$1.exe"); then
+      echo "| $1 | $t | $rss |" >> "$MD"
+    else
+      echo "| $1 | 실행 실패 | $rss |" >> "$MD"; FAIL=1
+    fi
+  else
+    echo "| $1 | 빌드 실패 | — |" >> "$MD"; FAIL=1
+  fi
+}
+
+run_case array_copy 'void Main() {
+    int[] a = []
+    loop range(int i = 0 until 4000000) {
+        a.Push(i)
+    }
+    int[] b = a
+    b.Push(1)
+}'
+run_case array_move 'void Main() {
+    int[] a = []
+    loop range(int i = 0 until 4000000) {
+        a.Push(i)
+    }
+    int[] b <- a
+    b.Push(1)
+}'
+run_case fib32 'use std.io
+
+int Fib(int n) {
+    if (n < 2) {
+        return n
+    }
+    return Fib(n - 1) + Fib(n - 2)
+}
+
+void Main() {
+    io.PrintLn(Fib(32))
+}'
+
+[ -n "${GITHUB_STEP_SUMMARY:-}" ] && cat "$MD" >> "$GITHUB_STEP_SUMMARY"
+cat "$MD"
+[ "$FAIL" = 0 ] || { echo "확장성 실패: 위 표의 **실패** 줄을 보세요."; exit 1; }

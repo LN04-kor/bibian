@@ -1,0 +1,47 @@
+use std.io
+
+struct Node {
+    Node next
+    int v
+
+    void Drop() {
+    }
+}
+
+struct P {
+    int x
+    int y
+}
+
+int NoReturn(int a) {
+    if (a > 0) {
+        return 1
+    }
+}
+
+str Name() {
+    return "a"
+}
+
+void Main(int x) {
+    io.Print(Fail("x"))
+    NoReturn(1, 2)
+    int[] xs = []
+    xs.Pop()
+    str s = "a"
+    s.size = 1
+    int bad = s[0]
+    loop range(int i = 0 until 3) {
+        i = 2
+    }
+    int y <- 5
+    str t <- "a"
+    free(y)
+    P p = P{x: 1, x: 2}
+    Name()
+    str u = Name()
+    bool z = ToU8(1) == 1
+    int q = ToInt("5")
+    io.PrintLn(p)
+    return 1
+}

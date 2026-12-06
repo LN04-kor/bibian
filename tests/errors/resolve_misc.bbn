@@ -1,0 +1,36 @@
+struct Box {
+    int size
+    Widget w
+    int ToInt() {
+        return 0
+    }
+    void Grow() {
+        int size = 1
+    }
+}
+
+int F(int a) {
+    if (a > 0) {
+        int a = 2
+    }
+    break
+    return a
+}
+
+int F() {
+    return 0
+}
+
+void Main() {
+    int x = Box(1)
+    int y = x(2)
+    Box b = x{size: 1}
+    int z = F
+    if (true) {
+        return
+    }
+    try Load() or {
+        int e = 1
+    }
+    int w = int(3)
+}

@@ -1,0 +1,82 @@
+FILE 1:1
+  USE 1:1 io
+    USE_SEG 1:5 std
+    USE_SEG 1:9 io
+  STRUCT 3:8 Student
+    FIELD 4:9 name str
+    FIELD 5:11 scores int[]
+    METHOD 7:14 mut AddScore -> void
+      PARAM 7:27 v int
+      body: BLOCK 7:30
+        EXPR_STMT 8:9
+          METHOD_CALL 8:9 Push
+            recv: NAME 8:9 scores
+            ARG 8:21
+              NAME 8:21 v
+  FUNC 12:16 Rename -> Student|Fail
+    PARAM 12:31 s Student move
+    PARAM 12:41 next str
+    body: BLOCK 12:47
+      IF 13:5
+        cond: BINARY 13:9 ==
+          NAME 13:9 next
+          STR 13:17 ""
+        then: BLOCK 13:21
+          RETURN 14:9
+            FAIL 14:16
+              STR 14:21 "empty name"
+      ASSIGN 16:5
+        target: FIELD_ACCESS 16:5 name
+          NAME 16:5 s
+        value: NAME 16:14 next
+      RETURN 17:5
+        NAME 17:12 s
+  FUNC 20:6 Main -> void
+    body: BLOCK 20:13
+      VAR 21:13 kim Student
+        init: STRUCT_LIT 21:19 Student
+          FIELD_INIT 21:27 name
+            STR 21:33 "Kim"
+          FIELD_INIT 21:40 scores
+            ARRAY_LIT 21:48
+      EXPR_STMT 22:5
+        METHOD_CALL 22:5 AddScore
+          recv: NAME 22:5 kim
+          ARG 22:18
+            INT 22:18 90
+      VAR 24:13 backup Student
+        init: NAME 24:22 kim
+      EXPR_STMT 25:5
+        METHOD_CALL 25:5 AddScore
+          recv: NAME 25:5 backup
+          ARG 25:21
+            INT 25:21 70
+      MOVE_ASSIGN 27:5
+        target: NAME 27:5 kim
+        value: TRY 27:12
+          CALL 27:16 Rename
+            ARG 27:23 move
+              NAME 27:25 kim
+            ARG 27:30
+              STR 27:30 ""
+          or-block: BLOCK 27:37
+            EXPR_STMT 28:9
+              METHOD_CALL 28:9 PrintLn
+                recv: NAME 28:9 io
+                ARG 28:20
+                  STR 28:20 "rename failed"
+      VAR 31:13 moved Student move
+        init: NAME 31:22 kim
+      EXPR_STMT 32:5
+        METHOD_CALL 32:5 PrintLn
+          recv: NAME 32:5 io
+          ARG 32:16
+            FIELD_ACCESS 32:16 name
+              NAME 32:16 moved
+          ARG 32:28
+            STR 32:28 " "
+          ARG 32:33
+            METHOD_CALL 32:33 Len
+              recv: FIELD_ACCESS 32:33 scores
+                NAME 32:33 backup
+exit: 0

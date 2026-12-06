@@ -1,0 +1,56 @@
+3:5 FUNC Add : int
+3:13 PARAM a : int
+3:20 PARAM b : int
+4:12 NAME a : int
+4:12 BINARY + : int
+4:16 NAME b : int
+7:6 FUNC Main : void
+8:9 VAR n : int
+8:13 CALL Add : int
+8:17 INT 1 : int
+8:20 INT 2 : int
+9:8 VAR c : u8
+9:12 CHAR : u8
+10:9 VAR code : int
+10:16 CALL ToInt : int
+10:16 BINARY + : int
+10:22 NAME c : u8
+10:27 NAME n : int
+11:11 VAR f : float
+11:15 FLOAT 1.5 : float
+11:15 BINARY * : float
+11:21 CALL ToFloat : float
+11:29 NAME code : int
+12:10 VAR ok : bool
+12:15 NAME n : int
+12:15 BINARY < : bool
+12:15 BINARY && : bool
+12:19 INT 10 : int
+12:25 UNARY ! : bool
+12:27 NAME f : float
+12:27 BINARY == : bool
+12:32 FLOAT 2.0 : float
+13:8 VAR small : u8
+13:16 INT 200 : u8
+14:9 VAR neg : int
+14:15 UNARY - : int
+14:16 INT 5 : int
+15:9 VAR s : str
+15:13 STR : str
+16:9 NAME s : str
+16:9 BINARY == : bool
+16:14 STR : str
+17:9 METHOD_CALL PrintLn : void
+17:20 NAME s : str
+17:23 NAME n : int
+17:26 NAME c : u8
+17:29 NAME f : float
+17:32 NAME ok : bool
+17:36 NAME small : u8
+17:43 NAME neg : int
+19:19 RANGE_VAR i : u8
+19:23 INT 0 : u8
+19:31 NAME small : u8
+20:9 METHOD_CALL Print : void
+20:18 NAME i : u8
+exit: 0

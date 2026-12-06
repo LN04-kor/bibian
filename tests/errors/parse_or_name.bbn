@@ -1,0 +1,18 @@
+Point | Fail Load() {
+    return Point{x: 1}
+}
+
+struct Point {
+    int x
+}
+
+void Main() {
+    Point p = Point{x: 0}
+    p = try Load() or Point{x: 2}
+    p = try Load() or e {
+        p = Point{x: 3}
+    }
+    p = try Load() or {
+        p = Point{x: 3}
+    }
+}

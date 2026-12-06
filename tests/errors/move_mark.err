@@ -1,0 +1,5 @@
+move_mark.bbn:7:16: error[O0005]: 'int' does not own memory; remove '<-' from parameter 'n'
+move_mark.bbn:12:13: error[O0002]: parameter 's' takes ownership; write 'Consume(<-a)'
+move_mark.bbn:13:10: error[O0003]: parameter 's' only borrows; remove '<-'
+move_mark.bbn:14:15: error[O0006]: '<-' moves from a variable or a call result; store the value in a variable first
+exit: 1

@@ -1,0 +1,2 @@
+error: unknown stage 'foo'; use tokens, ast, resolve, types or ir
+exit: 2

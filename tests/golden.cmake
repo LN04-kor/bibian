@@ -3,6 +3,7 @@
 #   -DNAME=<이름> -DEXT=<기대 출력 확장자> -DACTUAL_DIR=<실제 출력 저장 폴더> [-DUPDATE=1]
 #
 # 입력: DIR/NAME.bbn. DIR/NAME.cmdline이 있으면 그 줄들을 bbnc 인자로 그대로 쓴다(.bbn 없이도 됨).
+#       DIR/NAME.env는 환경 변수(KEY=VALUE 줄).
 #       run 모드에서 DIR/NAME.in은 표준 입력, DIR/NAME.args는 프로그램 인자(한 줄에 하나).
 # 실행: DIR에서 파일 이름만으로 실행해 진단의 경로가 환경마다 같게 한다.
 # 출력: 표준 출력, 이어서 표준 오류, 마지막 줄 "exit: <종료 코드>". 줄바꿈은 \n으로 맞춘다.
@@ -32,7 +33,14 @@ if(MODE STREQUAL "run" AND EXISTS "${DIR}/${NAME}.in")
 endif()
 
 # ENCODING UTF8: Windows에서 CMake가 출력을 콘솔 코드 페이지(CP949 등)로 해석하지 않게 한다.
-execute_process(COMMAND ${BBNC} ${cmd_args}
+# DIR/NAME.env: 한 줄에 하나씩 KEY=VALUE. 그 환경 변수를 넣고 실행한다.
+set(env_prefix "")
+if(EXISTS "${DIR}/${NAME}.env")
+  file(STRINGS "${DIR}/${NAME}.env" env_vars ENCODING UTF-8)
+  set(env_prefix ${CMAKE_COMMAND} -E env ${env_vars})
+endif()
+
+execute_process(COMMAND ${env_prefix} ${BBNC} ${cmd_args}
   WORKING_DIRECTORY ${DIR} RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE err
   ${input_opt} ENCODING UTF8)
 

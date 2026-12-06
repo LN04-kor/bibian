@@ -15,6 +15,9 @@
 #if defined(_WIN32)
 
 #include <direct.h>
+#include <fcntl.h>
+#include <io.h>
+#include <sys/stat.h>
 #include <process.h>
 #include <windows.h>
 
@@ -51,7 +54,7 @@ static char *quote_arg(const char *a) {
     return q;
 }
 
-int proc_run(char *const argv[]) {
+static int spawn_wait(char *const argv[], int *os_error) {
     size_t n = 0;
     while (argv[n]) n++;
     char **q = calloc(n + 1, sizeof *q);
@@ -68,6 +71,7 @@ int proc_run(char *const argv[]) {
     fflush(stdout);
     fflush(stderr);
     intptr_t rc = _spawnvp(_P_WAIT, argv[0], (const char *const *)q);
+    if (rc < 0 && os_error) *os_error = (int)_doserrno;
     for (size_t i = 0; i < n; i++) free(own[i]);
     free(own);
     free(q);
@@ -119,17 +123,22 @@ const char *proc_default_cc(void) {
 #else
 
 #include <errno.h>
+#include <fcntl.h>
 #include <spawn.h>
 #include <sys/wait.h>
 #include <unistd.h>
 
 extern char **environ;
 
-int proc_run(char *const argv[]) {
+static int spawn_wait(char *const argv[], int *os_error) {
     fflush(stdout);
     fflush(stderr);
     pid_t pid;
-    if (posix_spawnp(&pid, argv[0], NULL, NULL, argv, environ) != 0) return -1;
+    int err = posix_spawnp(&pid, argv[0], NULL, NULL, argv, environ);
+    if (err != 0) {
+        if (os_error) *os_error = err;
+        return -1;
+    }
     int status;
     while (waitpid(pid, &status, 0) < 0) {
         if (errno != EINTR) return -1;
@@ -166,6 +175,37 @@ const char *proc_default_cc(void) {
 }
 
 #endif
+
+#if defined(_WIN32)
+#define P_DUP _dup
+#define P_DUP2 _dup2
+#define P_CLOSE _close
+#define P_OPEN_W(path) _open((path), _O_WRONLY | _O_CREAT | _O_TRUNC | _O_BINARY, _S_IREAD | _S_IWRITE)
+#else
+#define P_DUP dup
+#define P_DUP2 dup2
+#define P_CLOSE close
+#define P_OPEN_W(path) open((path), O_WRONLY | O_CREAT | O_TRUNC, 0644)
+#endif
+
+int proc_run_capture(char *const argv[], const char *stderr_path, int *os_error) {
+    if (os_error) *os_error = 0;
+    if (!stderr_path) return spawn_wait(argv, os_error);
+    fflush(stderr);
+    int fd = P_OPEN_W(stderr_path);
+    if (fd < 0) return spawn_wait(argv, os_error);
+    int saved = P_DUP(2);
+    P_DUP2(fd, 2);
+    P_CLOSE(fd);
+    int rc = spawn_wait(argv, os_error);
+    if (saved >= 0) {
+        P_DUP2(saved, 2);
+        P_CLOSE(saved);
+    }
+    return rc;
+}
+
+int proc_run(char *const argv[]) { return proc_run_capture(argv, NULL, NULL); }
 
 void proc_remove_file(const char *path) {
     remove(path);

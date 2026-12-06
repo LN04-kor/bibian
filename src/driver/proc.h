@@ -8,6 +8,10 @@
  * 종료 코드를 돌려준다. 시그널로 끝나면 128+번호, 실행 자체를 못 하면 -1. */
 int proc_run(char *const argv[]);
 
+/* proc_run과 같되 표준 오류를 stderr_path 파일로 받는다(NULL이면 물려준다).
+ * 시작하지 못하면 -1이고 *os_error에 OS 오류 번호(POSIX errno, Windows GetLastError 값). */
+int proc_run_capture(char *const argv[], const char *stderr_path, int *os_error);
+
 /* 새 임시 폴더를 만들어 경로를 out에 쓴다. 성공 0, 실패 -1. */
 int proc_temp_dir(char *out, size_t cap);
 

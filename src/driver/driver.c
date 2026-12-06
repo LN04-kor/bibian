@@ -12,6 +12,7 @@
 #include "own/own.h"
 #include "lower/lower.h"
 #include "emit_c/emit_c.h"
+#include "driver/cc.h"
 #include "driver/proc.h"
 #include "driver/sys.h"
 
@@ -260,14 +261,14 @@ static int build_and_run(const Ir *ir, const Options *o) {
     if (f && fclose(f) != 0) wrote = false;
     buf_free(&c);
     int result = 1;
+    char *cc_found = NULL;
     if (!wrote) {
         fprintf(stderr, "error: cannot write '%s'\n", cfile);
         goto done;
     }
 
-    const char *cc = getenv("BBN_CC");
-    if (!cc || !*cc) cc = proc_default_cc();
-    proc_use_tool_dir(cc);
+    cc_found = cc_find();
+    const char *cc = cc_found ? cc_found : proc_default_cc();
     const char *env_flags = getenv("BBN_CFLAGS");
     char *flags = NULL;
     if (env_flags) {
@@ -285,15 +286,34 @@ static int build_and_run(const Ir *ir, const Options *o) {
     argv[n++] = (char *)target;
     argv[n++] = cfile;
     argv[n] = NULL;
-    int rc = proc_run(argv);
+    char errfile[1100];
+    snprintf(errfile, sizeof errfile, "%s/cc.err", dir);
+    int os_error = 0;
+    int rc = proc_run_capture(argv, errfile, &os_error);
     free(flags);
+    char *errtext = NULL;
+    size_t errlen = 0;
+    FILE *ef = fopen(errfile, "rb");
+    if (ef) {
+        Buf eb = {0};
+        char chunk[4096];
+        size_t got;
+        while ((got = fread(chunk, 1, sizeof chunk, ef)) > 0) buf_push(&eb, chunk, got);
+        fclose(ef);
+        errtext = eb.data; /* NUL로 끝난다 (비었으면 NULL) */
+        errlen = eb.len;
+    }
+    proc_remove_file(errfile);
+    if (errlen) {
+        fwrite(errtext, 1, errlen, stderr);
+        fflush(stderr);
+    }
     if (rc != 0) {
-        if (rc < 0)
-            fprintf(stderr, "error: cannot run the C compiler '%s'; install one or set BBN_CC\n", cc);
-        else
-            fprintf(stderr, "error: the C compiler '%s' failed (exit %d); this is a bbnc bug\n", cc, rc);
+        cc_explain(cc_classify(rc, os_error, errtext, false, 0), cc, stderr);
+        free(errtext);
         goto done;
     }
+    free(errtext);
     if (o->action == ACT_BUILD) {
         result = 0;
         goto done;
@@ -302,15 +322,17 @@ static int build_and_run(const Ir *ir, const Options *o) {
     char **pargv = bbn_calloc((size_t)o->prog_argc + 2, sizeof *pargv);
     pargv[0] = exe;
     for (int i = 0; i < o->prog_argc; i++) pargv[i + 1] = o->prog_argv[i];
-    result = proc_run(pargv);
+    int run_error = 0;
+    result = proc_run_capture(pargv, NULL, &run_error);
     free(pargv);
     if (result < 0) {
-        fprintf(stderr, "error: cannot run '%s'\n", exe);
+        cc_explain(cc_classify(0, 0, NULL, true, run_error), cc, stderr);
         result = 1;
     }
     proc_remove_file(exe);
 
 done:
+    free(cc_found);
     proc_remove_file(cfile);
     proc_remove_dir(dir);
     return result;

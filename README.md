@@ -1,41 +1,46 @@
 # bibian
 
-예측 가능한 명시적인 비용만을, 매우 간단하고 명확한 문법으로 제시하는 언어입니다. `bbnc`가 `.bbn` 파일을 C로 바꿔 컴파일합니다.
+bibian은 비용이 코드에 그대로 드러나는 작은 시스템 프로그래밍 언어입니다.
+`bbnc`가 bibian 코드를 C로 바꾸고, 컴퓨터에 있는 C 컴파일러(gcc 또는 clang)로 실행 파일을 만듭니다.
 
-> 0.0.x는 실험 단계입니다. 문법과 동작이 예고 없이 바뀔 수 있습니다.
+> 아직 사전 출시(pre-release) 단계입니다. 문법과 명령은 바뀔 수 있습니다.
 
 ## 설치
 
-압축을 푼 폴더에서 운영체제에 맞게 하나만 하면 됩니다. 설치가 C 컴파일러를 확인하고, 없으면 설치할지 묻습니다. 그다음 `bbnc`를 사용자 폴더에 복사하고 PATH에 넣습니다.
+### Windows (10 버전 1903 이상, 11)
 
-**Windows**
+1. [Releases](https://github.com/LN04-kor/bibian/releases)에서 가장 위 버전의 `bibian-setup-<버전>.exe`를 받습니다.
+2. 실행합니다. "Windows의 PC 보호" 창이 뜨면 **추가 정보 → 실행**을 누릅니다.
+3. "Install a C compiler if missing"을 켠 채로 진행합니다. C 컴파일러가 없으면 MSYS2 gcc를 받아 설치합니다(수백 MB, 몇 분 걸리며 관리자 확인 창이 한 번 뜹니다).
 
-1. `bin\windows-x64\bbnc.exe`를 더블클릭합니다.
-2. "Install bibian for this user?"에 Enter를 누릅니다.
-3. 새 터미널을 엽니다.
+설치가 끝나면 `.bbn` 파일을 두 번 클릭해 실행할 수 있고, 새로 연 PowerShell에서 `bbnc`를 쓸 수 있습니다.
+시작 메뉴의 **bibian terminal**은 바로 `bbnc`를 쓸 수 있는 PowerShell 창을 엽니다.
 
-**Linux**
+설치기 없이 PowerShell로 설치하려면:
 
-```
-./bin/linux-x64/bbnc self install
-```
-
-**macOS**
-
-```
-xattr -d com.apple.quarantine bin/macos-arm64/bbnc
-./bin/macos-arm64/bbnc self install
+```powershell
+irm https://raw.githubusercontent.com/LN04-kor/bibian/release/install.ps1 | iex
 ```
 
-첫 줄은 macOS가 내려받은 파일에 붙이는 실행 차단 표시를 지웁니다.
+### macOS (11 이상, Intel과 Apple silicon)
 
-설치가 끝나면 **새 터미널**을 열고 확인합니다.
+1. 터미널을 엽니다.
+2. 다음을 붙여 넣습니다.
+   ```sh
+   curl -fsSL https://raw.githubusercontent.com/LN04-kor/bibian/release/install.sh | sh
+   ```
+3. C 컴파일러가 없으면 Apple의 Command Line Tools 설치 창이 뜹니다. **설치**를 누르고, 끝나면 `bbnc doctor`로 확인합니다.
 
-```
-bbnc doctor
-```
+### Linux (x86_64, aarch64)
 
-`everything works.`가 나오면 준비가 끝난 것입니다.
+1. 터미널을 엽니다.
+2. 다음을 붙여 넣습니다.
+   ```sh
+   curl -fsSL https://raw.githubusercontent.com/LN04-kor/bibian/release/install.sh | sh
+   ```
+3. C 컴파일러가 없으면 설치할지 묻습니다(apt, dnf 등, 관리자 암호가 필요합니다).
+
+묻지 않고 설치하려면 `| sh -s -- -y`를 씁니다. 설치 위치는 `~/.local/bin/bbnc`이고, `BIBIAN_PREFIX=<폴더>`로 바꿀 수 있습니다.
 
 ## 첫 프로그램
 
@@ -49,38 +54,31 @@ void Main() {
 }
 ```
 
-```
+```sh
 bbnc run hello.bbn
 ```
 
-더 많은 예제는 `examples/`에 있습니다. 예: `cd examples` 후 `bbnc run wordcount.bbn` (같은 폴더의 input.txt를 읽습니다)
-
 ## 자주 쓰는 명령
 
-```
-bbnc run hello.bbn        컴파일하고 실행
-bbnc build hello.bbn      실행 파일 만들기
-bbnc check hello.bbn      오류만 검사
-bbnc copies hello.bbn     깊은 복사와 이동 위치 보기
-bbnc help                 도움말 (bbnc help <명령>)
-```
+| 명령 | 하는 일 |
+|------|---------|
+| `bbnc run <파일.bbn> [인자...]` | 컴파일하고 바로 실행 |
+| `bbnc build <파일.bbn> [-o <이름>]` | 실행 파일 만들기 |
+| `bbnc check <파일.bbn>` | 오류만 검사 |
+| `bbnc doctor` | bbnc와 C 컴파일러가 동작하는지 확인 |
+| `bbnc doctor --fix` | 빠진 것(C 컴파일러) 설치 |
+| `bbnc help <명령>` | 명령별 도움말 |
 
 ## 문제 해결
 
-| 증상 | 해결 |
-|---|---|
-| `bbnc`를 찾을 수 없다 (command not found) | 설치 후 **새 터미널**을 열었는지 확인하세요. 그래도 안 되면 설치 폴더(Linux/macOS `~/.local/bin`, Windows `%LOCALAPPDATA%\Programs\bibian\bin`)의 `bbnc`로 `bbnc self install`을 다시 실행하세요 |
-| `the C compiler does not work` | `bbnc doctor --fix`를 실행하면 C 컴파일러 설치를 제안합니다 |
-| Windows에서 MSYS2를 막 설치했는데 gcc 설치가 실패한다 | 시작 메뉴의 "MSYS2 UCRT64"를 한 번 열어 `pacman -Syu`를 실행한 뒤, `bbnc doctor --fix`를 다시 실행하세요 |
-| macOS에서 "확인되지 않은 개발자" 경고 | 위 설치의 `xattr` 줄을 먼저 실행하세요 |
-| 새 버전으로 바꾸고 싶다 | 새 버전을 받아 같은 방법으로 설치하면 덮어씁니다 |
+- **`bbnc`를 찾을 수 없다고 나옴**: 설치 후 새 터미널(새 PowerShell 창)을 엽니다. 그래도 안 되면 `bbnc doctor`가 알려 주는 폴더를 PATH에 넣습니다. Linux/macOS는 `~/.local/bin`입니다.
+- **C 컴파일러 오류**: `bbnc doctor`로 무엇이 빠졌는지 보고 `bbnc doctor --fix`로 설치합니다.
+- **Windows "PC 보호" 창**: 서명되지 않은 프로그램이라 뜹니다. **추가 정보 → 실행**을 누릅니다.
+- **macOS에서 "확인되지 않은 개발자"**: 시스템 설정 → 개인정보 보호 및 보안에서 **그래도 열기**를 누릅니다.
+- **Smart App Control(스마트 앱 컨트롤)이 켜진 Windows**: 지금은 지원하지 않습니다. 서명되지 않은 bbnc와 bbnc가 만든 프로그램이 막힙니다.
+- **Windows ARM64**: x64 판이 에뮬레이션으로 실행됩니다.
 
 ## 제거
 
-```
-bbnc self uninstall
-```
-
-`bbnc`와, 설치가 바꾼 PATH 설정만 되돌립니다. C 컴파일러는 그대로 둡니다.
-
-모든 명령과 옵션: [명령 참조](https://github.com/LN04-kor/bibian/blob/dev/docs/reference/cli.md)
+- Windows: 설정 → 앱에서 **bibian**을 제거합니다. PowerShell 설치였다면 `bbnc uninstall`.
+- macOS, Linux: `bbnc uninstall`. 설치했던 C 컴파일러는 남겨 둡니다.

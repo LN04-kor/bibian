@@ -4,16 +4,13 @@
 
 - 설계: [docs/superpowers/specs/2026-12-05-bibian-v0.1-design.md](docs/superpowers/specs/2026-12-05-bibian-v0.1-design.md)
 - 구현 계획: [docs/superpowers/plans/2026-12-05-bibian-v0.1.md](docs/superpowers/plans/2026-12-05-bibian-v0.1.md)
-- 사용자 참조: [명령](docs/reference/cli.md), [오류 메시지 목록](docs/reference/errors.md), [언어 핵심](docs/reference/core.md), [표준 라이브러리](docs/reference/stdlib.md)
 - 거절한 기능: [docs/rejected.md](docs/rejected.md), 진단 코드 등록부(개발용): [docs/ERRORS.md](docs/ERRORS.md)
 - 확인 대기 중인 제안: [docs/pending-decisions.md](docs/pending-decisions.md)
-- 브랜치 규칙과 출시 절차: [docs/BRANCHES.md](docs/BRANCHES.md)
+- 브랜치 규칙: [docs/BRANCHES.md](docs/BRANCHES.md)
 
-## 사용자 안내
+## 현재 상태
 
-설치와 사용법은 [packaging/README.md](packaging/README.md)에 있습니다. 이 파일은 배포 폴더(`release` 브랜치)의 README가 됩니다. 모든 명령과 옵션은 [docs/reference/cli.md](docs/reference/cli.md)에 있습니다. 이 아래는 컴파일러 개발자용입니다.
-
-저장소에서 빌드한 bbnc를 이 컴퓨터에 설치하려면 `sh tools/dev.sh install` (Windows `tools\dev.ps1 install`)을 씁니다. 이 명령은 `bbnc self install`을 부릅니다. 제거는 `uninstall`, 배포 묶음은 `package`입니다.
+이 저장소에는 언어가 동작하는 데 필요한 코어(컴파일러, 런타임, 테스트, 언어 명세)만 있다. 설치, 배포, 사용자 문서 같은 사용자 쪽 사용 방식은 명세부터 새로 잡는 중이다. 지금은 저장소에서 빌드한 `build/debug/bbnc`를 직접 실행한다 (`bbnc help`).
 
 ## 개발 환경 준비 (한 번)
 

@@ -11,9 +11,6 @@
 #   sh tools/dev.sh test   [프리셋] [ctest 인자...]   빌드 후 테스트 (예: test debug -R lex)
 #   sh tools/dev.sh golden [프리셋]      골든 기대 출력 다시 만들기 (git diff로 확인 후 커밋)
 #   sh tools/dev.sh clean                build/ 지우기
-#   sh tools/dev.sh install [폴더]       release로 빌드해 bbnc self install (기본 폴더: ~/.local → ~/.local/bin/bbnc)
-#   sh tools/dev.sh uninstall [폴더]     bbnc self uninstall
-#   sh tools/dev.sh package              배포 묶음 dist/bibian-<버전>-<os>-<cpu>.tar.gz (이 OS용 bbnc만)
 #
 # 필요한 도구: C 컴파일러(gcc 또는 clang), CMake 3.21+, Ninja, Git, Node.js 18+와 npm(VS Code 확장)
 # 종료 코드: 0 성공, 1 실패 또는 빠진 도구, 2 잘못된 인자
@@ -167,44 +164,6 @@ cmd_test() {
   ctest --preset "$preset" "$@"
 }
 
-cmd_install() {
-  cmd_build release || die "release 빌드 실패"
-  if [ $# -gt 0 ]; then
-    "$ROOT/build/release/bbnc" self install --prefix "$1"
-  else
-    "$ROOT/build/release/bbnc" self install
-  fi
-}
-cmd_uninstall() {
-  bbnc_bin="$ROOT/build/release/bbnc"
-  [ -x "$bbnc_bin" ] || cmd_build release || die "release 빌드 실패"
-  if [ $# -gt 0 ]; then
-    "$bbnc_bin" self uninstall --prefix "$1"
-  else
-    "$bbnc_bin" self uninstall
-  fi
-}
-cmd_package() {
-  cmd_test release || die "release 빌드·테스트 실패"
-  ver=$("$ROOT/build/release/bbnc" version | sed 's/^bbnc //')
-  case "$ENV" in linux) os=linux ;; macos) os=macos ;; ucrt64) os=windows ;; esac
-  case "$(uname -m)" in x86_64|amd64) cpu=x64 ;; arm64|aarch64) cpu=arm64 ;; *) cpu=$(uname -m) ;; esac
-  plat="$os-$cpu"
-  name="bibian-$ver-$plat"
-  dist="$ROOT/dist"; dir="$dist/$name"
-  rm -rf "$dir"; mkdir -p "$dir/bin/$plat" "$dir/examples" || die "dist 폴더를 만들 수 없습니다"
-  exe=bbnc
-  if [ "$ENV" = ucrt64 ]; then exe=bbnc.exe; fi
-  binary="$dir/bin/$plat/$exe"
-  cp "$ROOT/build/release/$exe" "$binary" && strip "$binary" || die "배포 실행 파일 준비 실패"
-  if [ "$ENV" = macos ]; then
-    codesign --force --sign - "$binary" || die "macOS 실행 파일 서명 실패"
-  fi
-  cp "$ROOT/packaging/README.md" "$dir/" &&
-    cp "$ROOT/examples/"*.bbn "$ROOT/examples/input.txt" "$dir/examples/" || die "배포 파일 준비 실패"
-  (cd "$dist" && tar czf "$name.tar.gz" "$name") || die "묶기 실패"
-  echo "묶음: $dist/$name.tar.gz"
-}
 
 cmd_golden() {
   preset=${1:-debug}
@@ -220,10 +179,7 @@ case "$sub" in
   build) cmd_build "$@" ;;
   test) cmd_test "$@" ;;
   golden) cmd_golden "$@" ;;
-  install) cmd_install "$@" ;;
-  uninstall) cmd_uninstall "$@" ;;
-  package) cmd_package ;;
   clean) rm -rf "$ROOT/build" && echo "build/ 삭제" ;;
-  help|-h|--help) sed -n '2,19p' "$SELF" ;;
+  help|-h|--help) sed -n '2,16p' "$SELF" ;;
   *) echo "알 수 없는 명령: $sub ('help' 참고)"; exit 2 ;;
 esac

@@ -5,11 +5,7 @@ on:
     branches: [dev, devtest, release_dev]
   pull_request:
 
-# 비용: 비공개 저장소의 Actions 무료 한도는 월 $12어치이고, macOS는 분당 단가가 Linux의 약 10배,
-# Windows는 약 1.7배다. 그래서 push마다 도는 것은 Linux뿐이다. macOS와 Windows는
-#   - 커밋 메시지에 [full-ci]가 있을 때, 또는
-#   - 버전을 올려 release.yml이 세 OS 패키지를 만들 때(빌드, 테스트, 설치 확인 포함)
-# 에만 돈다.
+# push마다 도는 것은 Linux뿐이다. macOS와 Windows는 커밋 메시지에 [full-ci]가 있을 때만 돈다.
 jobs:
   linux:
     runs-on: ubuntu-latest
@@ -26,20 +22,6 @@ jobs:
         run: sh tools/dev.sh setup --yes --no-verify --with-clang
       - name: 빌드와 테스트
         run: sh tools/dev.sh test ${{ matrix.preset }}
-      - name: 배포 묶음으로 self install, 새 셸에서 실행, self uninstall
-        if: matrix.preset == 'debug' && matrix.cc == 'gcc'
-        shell: bash
-        run: |
-          sh tools/dev.sh package
-          tar xzf dist/*.tar.gz -C "$RUNNER_TEMP"
-          pkg=$(echo "$RUNNER_TEMP"/bibian-*)
-          prefix="$RUNNER_TEMP/내 폴더"
-          cd "$RUNNER_TEMP"   # 배포 폴더 밖에서
-          "$pkg/bin/linux-x64/bbnc" self install -y --prefix "$prefix"
-          sh -c '. "$HOME/.profile"; command -v bbnc; bbnc run "$1/examples/rename.bbn"' _ "$pkg"
-          "$prefix/bin/bbnc" self uninstall -y --prefix "$prefix"
-          if sh -c '. "$HOME/.profile"; command -v bbnc'; then echo "bbnc still on PATH"; exit 1; fi
-          test ! -e "$prefix/bin/bbnc"
 
   macos:
     if: contains(github.event.head_commit.message, '[full-ci]')
@@ -50,18 +32,6 @@ jobs:
         run: sh tools/dev.sh setup --yes --no-verify
       - name: 빌드와 테스트
         run: sh tools/dev.sh test debug
-      - name: 배포 묶음으로 self install, 새 셸에서 실행, self uninstall
-        shell: bash
-        run: |
-          sh tools/dev.sh package
-          tar xzf dist/*.tar.gz -C "$RUNNER_TEMP"
-          pkg=$(echo "$RUNNER_TEMP"/bibian-*)
-          prefix="$RUNNER_TEMP/내 폴더"
-          cd "$RUNNER_TEMP"
-          "$pkg/bin/macos-arm64/bbnc" self install -y --prefix "$prefix"
-          zsh -c 'source "$HOME/.zshrc"; command -v bbnc; bbnc run "$1/examples/rename.bbn"' _ "$pkg"
-          "$prefix/bin/bbnc" self uninstall -y --prefix "$prefix"
-          if zsh -c 'source "$HOME/.zshrc"; command -v bbnc'; then echo "bbnc still on PATH"; exit 1; fi
 
   windows-powershell:
     if: contains(github.event.head_commit.message, '[full-ci]')
@@ -74,28 +44,3 @@ jobs:
       - name: 빌드와 테스트
         shell: powershell
         run: powershell -ExecutionPolicy Bypass -File tools\dev.ps1 test debug
-      - name: 배포 묶음으로 self install, 새 셸에서 실행, self uninstall (사용자 PATH, BBN_CC)
-        shell: pwsh
-        run: |
-          powershell -ExecutionPolicy Bypass -File tools\dev.ps1 package
-          if ($LASTEXITCODE -ne 0) { exit 1 }
-          Expand-Archive (Get-Item dist\*.zip).FullName -DestinationPath $env:RUNNER_TEMP
-          $pkg = (Get-Item "$env:RUNNER_TEMP\bibian-*").FullName
-          $prefix = Join-Path $env:RUNNER_TEMP '내 폴더'
-          Push-Location $env:RUNNER_TEMP   # 배포 폴더 밖에서
-          & "$pkg\bin\windows-x64\bbnc.exe" self install -y --prefix $prefix
-          if ($LASTEXITCODE -ne 0) { exit 1 }
-          Pop-Location
-          # 새 터미널이 보는 환경: 레지스트리의 사용자 PATH와 BBN_CC
-          $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
-          $env:BBN_CC = [Environment]::GetEnvironmentVariable('BBN_CC', 'User')
-          Write-Host "BBN_CC=$env:BBN_CC"
-          bbnc run "$pkg\examples\rename.bbn"
-          if ($LASTEXITCODE -ne 0) { exit 1 }
-          bbnc self uninstall -y --prefix $prefix
-          if ($LASTEXITCODE -ne 0) { exit 1 }
-          $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
-          if ($userPath -and ($userPath -split ';' | Where-Object { $_.TrimEnd('\') -ieq (Join-Path $prefix 'bin') })) {
-            Write-Host "bin folder still on the user PATH"; exit 1
-          }
-          if (Test-Path (Join-Path $prefix 'bin\bbnc.exe')) { Write-Host 'bbnc.exe still there'; exit 1 }

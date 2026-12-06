@@ -3,8 +3,8 @@ name: follow
 # 브랜치 규칙 (docs/BRANCHES.md):
 #   dev         작업 브랜치. 여기에 push하면
 #   devtest     dev를 따라간다 → 따라간 뒤 스트레스·확장성 측정 (bench.yml)
-#   release_dev dev를 따라간다 (완충) → 버전이 아직 배포 전이면 release.yml이 배포 커밋을 만든다
-#   release     출시용 배포 폴더만 담긴다 (release.yml이 만든다)
+#   release_dev dev를 따라간다 (완충). 배포 과정은 사용자 명세를 새로 잡은 뒤 다시 만든다
+#   release     배포 전용 (현재 비어 있음)
 on:
   push:
     branches: [dev]
@@ -45,7 +45,3 @@ jobs:
     uses: ./.github/workflows/bench.yml
     with:
       ref: devtest
-
-  release:
-    needs: follow
-    uses: ./.github/workflows/release.yml

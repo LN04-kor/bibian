@@ -13,10 +13,10 @@
 #include "lower/lower.h"
 #include "emit_c/emit_c.h"
 #include "driver/proc.h"
-#include "driver/sys.h"
-#include "driver/install.h"
-#include "driver/cc_fix.h"
-#include "driver/install_text.h"
+
+#if defined(_WIN32)
+#include <windows.h> /* SetConsoleOutputCP */
+#endif
 
 typedef enum {
     ACT_CHECK,
@@ -29,9 +29,6 @@ typedef enum {
     ACT_DUMP_TYPES,
     ACT_DUMP_IR,
     ACT_REPORT_COPIES,
-    ACT_DOCTOR,
-    ACT_SELF_INSTALL,
-    ACT_SELF_UNINSTALL,
 } Action;
 
 typedef struct {
@@ -41,11 +38,6 @@ typedef struct {
     char *default_output; /* build: -o가 없을 때 파일 이름에서 만든 것 */
     int prog_argc;      /* run 파일 인자... */
     char **prog_argv;
-    /* self, doctor */
-    bool yes;            /* -y: 확인 질문에 모두 예 */
-    bool no_modify_path; /* self install --no-modify-path */
-    bool fix;            /* doctor --fix */
-    const char *prefix;  /* self --prefix */
 } Options;
 
 /* ---------- 도움말 ---------- */
@@ -60,8 +52,6 @@ static const char HELP_MAIN[] =
     "  build <file.bbn> [-o <out>]  make an executable (default name: the file name)\n"
     "  check <file.bbn>             check for errors only, make nothing\n"
     "  copies <file.bbn>            list every deep copy and move in the file\n"
-    "  doctor [--fix]               check that the C compiler works (--fix: offer to install one)\n"
-    "  self install|uninstall       install or remove bbnc for this user\n"
     "  help [command]               show help for a command ('help dev' for compiler developers)\n"
     "  version                      print the version\n"
     "\n"
@@ -85,8 +75,8 @@ static const char HELP_DEV[] =
     "  bbnc: 0 ok, 1 errors in the program, 2 bad command line, 3 out of memory\n"
     "  run:  the program's own code; a bibian program exits 1 when Main fails, 101 on a runtime error\n"
     "\n"
-    "diagnostics: <file>:<line>:<col>: error[CODE]: message (codes: docs/reference/errors.md)\n"
-    "tests, build, install: tools/dev.sh help (Windows: tools\\dev.ps1 help)\n";
+    "diagnostics: <file>:<line>:<col>: error[CODE]: message (codes: docs/ERRORS.md)\n"
+    "tests, build: tools/dev.sh help (Windows: tools\\dev.ps1 help)\n";
 
 typedef struct {
     const char *name;
@@ -108,20 +98,6 @@ static const Command COMMANDS[] = {
      "Lists every deep copy ('=' on str, arrays, structs that own them) and move ('<-', returning a local):\n"
      "  hello.bbn:5:17: copy 'a' (Student)\n"
      "  hello.bbn:8:12: move 'a'\n"},
-    {"doctor", ACT_DOCTOR, "bbnc doctor [--fix] [-y]",
-     "Compiles and runs a small program to check that the C compiler works, and says how to fix it if not.\n"
-     "  --fix   if no C compiler works, show an install plan and run it after asking once\n"
-     "  -y      answer yes to that question\n"},
-    {"self", ACT_SELF_INSTALL,
-     "bbnc self install [-y] [--prefix <dir>] [--no-modify-path]\n"
-     "       bbnc self uninstall [-y] [--prefix <dir>]",
-     "install copies this bbnc to <dir>/bin, adds that folder to your PATH, and checks the C compiler\n"
-     "(offering to install one). Running it again with a newer bbnc updates the installation.\n"
-     "uninstall removes bbnc and undoes exactly the PATH and settings changes that install made.\n"
-     "  -y                 answer yes to every question (needed when not run from a terminal)\n"
-     "  --prefix <dir>     install under <dir>/bin (default: ~/.local on Linux and macOS,\n"
-     "                     %LOCALAPPDATA%\\Programs\\bibian on Windows)\n"
-     "  --no-modify-path   do not change PATH or shell files; print what to add instead\n"},
     {"emit-c", ACT_EMIT_C, "bbnc emit-c <file.bbn>", "Prints the generated C to standard output.\n"},
 };
 
@@ -220,48 +196,6 @@ static int parse_options(int argc, char **argv, Options *o) {
             return 2;
         }
         o->action = c->action;
-    }
-    if (o->action == ACT_SELF_INSTALL) {
-        if (argc < 3) {
-            fputs("error: 'self' needs a command: install or uninstall\n", stderr);
-            return 2;
-        }
-        if (strcmp(argv[2], "install") == 0) o->action = ACT_SELF_INSTALL;
-        else if (strcmp(argv[2], "uninstall") == 0) o->action = ACT_SELF_UNINSTALL;
-        else {
-            fprintf(stderr, "error: unknown 'self' command '%s'; use install or uninstall\n", argv[2]);
-            return 2;
-        }
-        i = 3;
-    }
-    if (o->action == ACT_DOCTOR || o->action == ACT_SELF_INSTALL || o->action == ACT_SELF_UNINSTALL) {
-        const char *topic = o->action == ACT_DOCTOR ? "doctor" : "self";
-        for (; i < argc; i++) {
-            const char *a = argv[i];
-            if (strcmp(a, "-y") == 0 || strcmp(a, "--yes") == 0) {
-                o->yes = true;
-            } else if (o->action == ACT_DOCTOR && strcmp(a, "--fix") == 0) {
-                o->fix = true;
-            } else if (o->action != ACT_DOCTOR && strcmp(a, "--prefix") == 0) {
-                if (i + 1 >= argc) {
-                    fputs("error: '--prefix' needs a folder\n", stderr);
-                    return 2;
-                }
-                o->prefix = argv[++i];
-            } else if (o->action == ACT_SELF_INSTALL && strcmp(a, "--no-modify-path") == 0) {
-                o->no_modify_path = true;
-            } else if (a[0] == '-' && a[1] != '\0') {
-                fprintf(stderr, "error: unknown option '%s'; run 'bbnc help %s'\n", a, topic);
-                return 2;
-            } else if (o->action == ACT_DOCTOR) {
-                fprintf(stderr, "error: 'doctor' takes no arguments; remove '%s'\n", a);
-                return 2;
-            } else {
-                fprintf(stderr, "error: unexpected argument '%s'; run 'bbnc help self'\n", a);
-                return 2;
-            }
-        }
-        return 0;
     }
     for (; i < argc; i++) {
         const char *a = argv[i];
@@ -441,9 +375,6 @@ static int compile(const Options *op, SourceMap *sm, uint32_t file) {
         break;
     case ACT_RUN:
     case ACT_BUILD:
-    case ACT_DOCTOR:
-    case ACT_SELF_INSTALL:
-    case ACT_SELF_UNINSTALL:
         break;
     }
 
@@ -462,93 +393,13 @@ static int compile(const Options *op, SourceMap *sm, uint32_t file) {
     return result;
 }
 
-static const char DOCTOR_PROGRAM[] = "use std.io\n\nvoid Main() {\n    io.PrintLn(\"bibian ok\")\n}\n";
-
-/* C 컴파일러로 작은 프로그램을 만들어 실행해 본다. 동작하면 0 */
-static int doctor_check(void) {
-    const char *cc = getenv("BBN_CC");
-    bool from_env = cc && *cc;
-    if (!from_env) cc = proc_default_cc();
-    printf("bbnc %s\n", BBN_VERSION);
-    printf("C compiler: %s%s\n", cc, from_env ? " (from BBN_CC)" : " (default; set BBN_CC to change)");
-    printf("test program: ");
-    fflush(stdout);
-    SourceMap sm;
-    sourcemap_init(&sm);
-    uint32_t file = source_add(&sm, "doctor.bbn", DOCTOR_PROGRAM, sizeof DOCTOR_PROGRAM - 1);
-    Options o = {0};
-    o.action = ACT_RUN;
-    o.input = "doctor.bbn";
-    int rc = compile(&o, &sm, file);
-    sourcemap_free(&sm);
-    if (rc == 0) puts("everything works.");
-    return rc == 0 ? 0 : 1;
-}
-
-static int doctor(bool fix, bool yes) {
-    if (doctor_check() == 0) return 0;
-    if (!fix) {
-        fputs("\nthe C compiler does not work. To fix it:\n"
-              "  - run 'bbnc doctor --fix' to install one\n"
-              "  - or set BBN_CC to a working C compiler (gcc or clang, or the full path to one)\n",
-              stderr);
-        return 1;
-    }
-    putchar('\n');
-    bool persist;
-    char *cc = cc_find(&persist);
-    if (!cc) {
-        const char *env = getenv("BBN_CC");
-        if (env && *env) {
-            printf("BBN_CC is set to '%s', but it cannot be found; fix or unset BBN_CC\n", env);
-            return 1;
-        }
-        if (cc_fix_run(yes) != 0) return 1;
-        cc = cc_find(&persist);
-        if (!cc) return 1;
-    }
-    if (persist) {
-        /* 기본 이름으로는 찾을 수 없는 곳에 있다: 이번 실행과 다음 터미널을 위해 BBN_CC로 */
-        sys_setenv("BBN_CC", cc);
-#if defined(_WIN32)
-        if (sys_user_env_set("BBN_CC", cc) == 0) printf("set your user BBN_CC to %s (new terminals)\n", cc);
-#else
-        printf("found %s; add 'export BBN_CC=%s' to your shell's startup file (or run 'bbnc self install')\n", cc, cc);
-#endif
-    }
-    free(cc);
-    return doctor_check();
-}
-
-/* Windows에서 bbnc.exe를 더블클릭하면: 이 사용자에게 설치할지 묻고, 창이 바로 닫히지 않게 멈춘다 */
-static int double_click(void) {
-    int rc = 0;
-    printf("bbnc %s - the bibian compiler\n\n", BBN_VERSION);
-    if (sys_ask("Install bibian for this user?", false, true)) {
-        InstallOptions io = {NULL, false, true}; /* 컴파일러 설치, PATH 변경은 따로 묻는다 */
-        rc = install_run(&io);
-    } else {
-        fputs(HELP_MAIN, stdout);
-    }
-    fputs("\nPress Enter to close.", stdout);
-    fflush(stdout);
-    char line[16];
-    if (!fgets(line, sizeof line, stdin)) { /* 입력이 닫혔으면 그냥 끝낸다 */
-    }
-    return rc;
-}
-
 int driver_run(int argc, char **argv) {
-    sys_console_init();
-    if (should_offer_install(argc, sys_launched_from_explorer())) return double_click();
+#if defined(_WIN32)
+    SetConsoleOutputCP(CP_UTF8);
+#endif
     Options o;
     int rc = parse_options(argc, argv, &o);
     if (rc != 0) return rc < 0 ? 0 : rc;
-    if (o.action == ACT_DOCTOR) return doctor(o.fix, o.yes);
-    if (o.action == ACT_SELF_INSTALL || o.action == ACT_SELF_UNINSTALL) {
-        InstallOptions io = {o.prefix, o.yes, !o.no_modify_path};
-        return o.action == ACT_SELF_INSTALL ? install_run(&io) : uninstall_run(&io);
-    }
 
     SourceMap sm;
     sourcemap_init(&sm);

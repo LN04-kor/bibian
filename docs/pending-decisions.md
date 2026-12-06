@@ -37,7 +37,7 @@
 - C11, GCC/Clang만 지원 (MSVC 제외, Windows는 MSYS2 UCRT64).
 - CMake + ctest 골든 테스트, 아레나 할당, ASan 프리셋.
 - 컴파일러 구조: `lex → parse → resolve → types → own → lower → emit_c`, 라이브러리 + 얇은 실행 파일.
-- CLI: 하위 명령 `run`, `build`, `check`, `copies`, `doctor`, `help`, `version` (개발자용 `emit-c`, `dump`). 종료 코드 0/1/2/3.
+- CLI: 하위 명령 `run`, `build`, `check`, `copies`, `help`, `version` (2026-12-06: `doctor`, `self`는 사용자 명세를 새로 잡으며 제거) (개발자용 `emit-c`, `dump`). 종료 코드 0/1/2/3.
 - 진단 메시지는 영어, 형식 `file:line:col: error[CODE]: message`.
 - VS Code 확장 범위: 언어 등록, 색칠, 실행 버튼, 저장 시 진단 밑줄, `bbnc` 경로 설정.
 - v0.1 목표 예제: 파일을 읽어 단어 수 세기 (명세 부록 A).

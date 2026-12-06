@@ -56,8 +56,6 @@ target_link_libraries(bbnc PRIVATE bbn)
 if(MINGW)
   target_link_options(bbnc PRIVATE -Wl,--stack,8388608)
 endif()
-# 설치: bbnc 하나뿐이다 (런타임은 bbnc 안에 들어 있다). tools/dev.sh install, tools/dev.ps1 install
-install(TARGETS bbnc RUNTIME DESTINATION bin)
 
 enable_testing()
 include(${CMAKE_SOURCE_DIR}/tests/tests.cmake)

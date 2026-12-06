@@ -7,10 +7,6 @@ add_executable(base_test ${CMAKE_SOURCE_DIR}/tests/unit/base_test.c)
 target_link_libraries(base_test PRIVATE bbn)
 add_test(NAME unit/base COMMAND base_test)
 set_tests_properties(unit/base PROPERTIES LABELS unit)
-add_executable(install_test ${CMAKE_SOURCE_DIR}/tests/unit/install_test.c)
-target_link_libraries(install_test PRIVATE bbn)
-add_test(NAME unit/install COMMAND install_test)
-set_tests_properties(unit/install PROPERTIES LABELS unit)
 
 # tests/<dir>/*.bbn 과 *.cmdline 마다 골든 테스트 하나
 function(bbn_golden dir mode ext)
@@ -68,15 +64,3 @@ add_test(NAME lex/crlf_same_as_lf
   COMMAND ${CMAKE_COMMAND} -E compare_files
     ${CMAKE_SOURCE_DIR}/tests/lex/newline.tokens ${CMAKE_SOURCE_DIR}/tests/lex/crlf.tokens)
 set_tests_properties(lex/crlf_same_as_lf PROPERTIES LABELS lex)
-
-# self install / self uninstall (임시 HOME에서)
-add_test(NAME install/self
-  COMMAND ${CMAKE_COMMAND} -DBBNC=$<TARGET_FILE:bbnc> -DWORK=${CMAKE_BINARY_DIR}/install-test
-          -P ${CMAKE_SOURCE_DIR}/tests/install.cmake)
-set_tests_properties(install/self PROPERTIES LABELS install)
-
-# 문서: bbnc help와 docs/reference/cli.md가 어긋나지 않는지
-add_test(NAME docs/cli
-  COMMAND ${CMAKE_COMMAND} -DBBNC=$<TARGET_FILE:bbnc> -DDOC=${CMAKE_SOURCE_DIR}/docs/reference/cli.md
-          -P ${CMAKE_SOURCE_DIR}/tests/docs.cmake)
-set_tests_properties(docs/cli PROPERTIES LABELS docs)

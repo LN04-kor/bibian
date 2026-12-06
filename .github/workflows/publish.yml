@@ -5,9 +5,9 @@ name: publish
 #   2. prepare-release 워크플로(수동 실행)가 release 브랜치를 README.md, install.sh, install.ps1, LATEST로 바꾼다.
 #      그 커밋 메시지의 'Source-Commit: <sha>'가 빌드할 dev 커밋이다.
 #   3. 소유자가 GitHub에서 release 브랜치를 대상으로, 태그 <전체 버전>(v 없이, 예: 0.0.1-alpha.4)으로 Release를 게시한다.
-#   4. 소유자가 Actions → publish → Run workflow (Use workflow from: dev)에 태그를 넣는다.
-#      이 워크플로가 그 소스를 OS마다 테스트·빌드해 Release에 파일과 SHA256SUMS를 붙인다(다시 돌리면 덮어쓴다).
-# release 이벤트는 태그 커밋(release 브랜치)의 워크플로를 읽으므로, release에 이 파일이 없는 지금은 수동 실행만 돈다.
+#   4. 게시하면 이 워크플로가 자동으로 돈다: 그 소스를 OS마다 테스트·빌드해 Release에 파일과 SHA256SUMS를 붙인다.
+#      다시 돌리려면 Actions → publish → Run workflow에 태그를 넣는다(파일은 덮어쓴다).
+# 이 파일은 dev가 원본이고 release 브랜치에 복사된다 (release 이벤트와 수동 실행은 release에 있는 사본을 읽는다).
 # 자동화는 태그를 만들지 않는다.
 on:
   release:

@@ -85,6 +85,10 @@ if(NOT WIN32)
     COMMAND ${CMAKE_COMMAND} -DBBNC=$<TARGET_FILE:bbnc> -DWORK=${CMAKE_BINARY_DIR}/doctor-test
             -P ${CMAKE_SOURCE_DIR}/tests/doctor.cmake)
   set_tests_properties(doctor/fix_no_tty PROPERTIES LABELS doctor)
+  add_test(NAME packaging/install_sh
+    COMMAND sh ${CMAKE_SOURCE_DIR}/tests/packaging/install_sh_test.sh
+            ${CMAKE_SOURCE_DIR}/packaging/install.sh $<TARGET_FILE:bbnc> ${CMAKE_BINARY_DIR}/install-sh-test)
+  set_tests_properties(packaging/install_sh PROPERTIES LABELS install)
 endif()
 
 # 생성된 main이 콘솔 준비로 시작하는지

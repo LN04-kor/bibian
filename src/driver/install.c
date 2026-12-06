@@ -479,6 +479,17 @@ int uninstall_run(const InstallOptions *o) {
 #else
     changes = posix_remove_path(&rec);
 #endif
+    if (o->installer) {
+        /* 파일은 설치기(Inno)가 지운다: 여기서는 설정과 기록만 되돌린다 */
+        if (changes != 0) {
+            fputs("error: some settings could not be undone (see above); the install record is kept\n", stderr);
+            goto out;
+        }
+        sys_remove(p.record);
+        puts("undid bbnc's settings; the installer removes the files");
+        rc = 0;
+        goto out;
+    }
     bool deferred = false;
     const char *dirs[] = {p.bin, p.prefix, NULL};
     if (changes == 0) sys_remove(p.record); /* 바로 지울 수 없는 exe와 함께 폴더도 비게 */

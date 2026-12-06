@@ -28,6 +28,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: 셸 스크립트 검사
+        run: shellcheck packaging/install.sh tools/dist.sh tests/packaging/install_sh_test.sh
       - name: Alpine에서 정적 빌드와 테스트
         run: docker run --rm -v "$PWD":/w -w /w alpine:3.20 sh -c 'apk add -q build-base cmake ninja && sh tools/dist.sh out'
       - name: 다른 배포판에서 실행
@@ -58,3 +60,49 @@ jobs:
       - name: 빌드와 테스트
         shell: powershell
         run: powershell -ExecutionPolicy Bypass -File tools\dev.ps1 test debug
+      - name: Windows 설치기 (Inno Setup) 만들기, 설치, 제거
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress | Out-Null }
+          & $iscc /Q /DAppVersion=0.0.0-test "/DBbncExe=$PWD\build\debug\bbnc.exe" packaging\windows\bibian.iss
+          if ($LASTEXITCODE) { throw "iscc failed: $LASTEXITCODE" }
+          $setup = Resolve-Path packaging\windows\Output\bibian-setup-0.0.0-test.exe
+          Start-Process $setup -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/TASKS=installcc' -Wait
+          $app = Join-Path $env:LOCALAPPDATA 'Programs\bibian'
+          & "$app\bin\bbnc.exe" doctor
+          if ($LASTEXITCODE) { throw "doctor after install: $LASTEXITCODE" }
+          $assoc = (Get-ItemProperty 'HKCU:\Software\Classes\bibian.file\shell\open\command').'(default)'
+          if ($assoc -notmatch 'run --pause') { throw ".bbn association: $assoc" }
+          $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
+          if ($userPath -notlike "*$app\bin*") { throw "user PATH lacks $app\bin: $userPath" }
+          if (-not (Test-Path "$app\bibian-terminal.ps1")) { throw 'bibian-terminal.ps1 missing' }
+          Start-Process "$app\unins000.exe" -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES' -Wait
+          Start-Sleep -Seconds 5
+          if (Test-Path "$app\bin\bbnc.exe") { throw 'bbnc.exe left after uninstall' }
+          if (Test-Path 'HKCU:\Software\Classes\bibian.file') { throw 'association left after uninstall' }
+          $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
+          if ($userPath -like "*$app\bin*") { throw "user PATH still has $app\bin" }
+          Write-Host 'installer: install, doctor, uninstall ok'
+      - name: install.ps1 (로컬 파일을 릴리스처럼)
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $w = Join-Path $env:RUNNER_TEMP 'ps1-test'
+          New-Item -ItemType Directory -Force "$w\rel\0.0.0-test" | Out-Null
+          Copy-Item build\debug\bbnc.exe "$w\rel\0.0.0-test\bbnc-windows-x64.exe"
+          Set-Content -NoNewline "$w\LATEST" '0.0.0-test'
+          $h = (Get-FileHash -Algorithm SHA256 "$w\rel\0.0.0-test\bbnc-windows-x64.exe").Hash.ToLower()
+          Set-Content "$w\rel\0.0.0-test\SHA256SUMS" "$h  bbnc-windows-x64.exe"
+          $env:BIBIAN_BASE_URL = ([Uri]"$w\rel").AbsoluteUri
+          $env:BIBIAN_LATEST_URL = ([Uri]"$w\LATEST").AbsoluteUri
+          powershell -ExecutionPolicy Bypass -File packaging\install.ps1 -Prefix "$w\prefix" -Yes
+          if ($LASTEXITCODE) { throw "install.ps1: $LASTEXITCODE" }
+          & "$w\prefix\bin\bbnc.exe" version
+          & "$w\prefix\bin\bbnc.exe" uninstall -y --prefix "$w\prefix"
+          Set-Content "$w\rel\0.0.0-test\SHA256SUMS" "0000000000000000000000000000000000000000000000000000000000000000  bbnc-windows-x64.exe"
+          $out = powershell -ExecutionPolicy Bypass -File packaging\install.ps1 -Prefix "$w\p2" -Yes 2>&1 | Out-String
+          if ($LASTEXITCODE -ne 1 -or $out -notmatch 'checksum') { throw "bad checksum not refused ($LASTEXITCODE): $out" }
+          if (Test-Path "$w\p2\bin\bbnc.exe") { throw 'installed despite bad checksum' }
+          Write-Host 'install.ps1 ok'

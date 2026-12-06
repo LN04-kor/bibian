@@ -15,6 +15,13 @@ param(
     [switch]$Yes
 )
 
+# Download $url to $out. file:// URLs (local mirrors, tests) are copied: PS 5.1 Invoke-WebRequest cannot read them.
+function Get-BibianFile([string]$url, [string]$out) {
+    $uri = [Uri]$url
+    if ($uri.IsFile) { Copy-Item -LiteralPath $uri.LocalPath -Destination $out -ErrorAction Stop }
+    else { Invoke-WebRequest -UseBasicParsing $url -OutFile $out }
+}
+
 function Install-Bibian([string]$Prefix, [bool]$Yes) {
     $ErrorActionPreference = 'Stop'
     $ProgressPreference = 'SilentlyContinue'   # the progress bar makes Invoke-WebRequest very slow on PS 5.1
@@ -33,19 +40,19 @@ function Install-Bibian([string]$Prefix, [bool]$Yes) {
     try {
         $version = $env:BIBIAN_VERSION
         if (-not $version) {
-            try { $version = (Invoke-WebRequest -UseBasicParsing $latestUrl).Content }
+            $latestTmp = Join-Path $tmp 'LATEST'
+            try { Get-BibianFile $latestUrl $latestTmp }
             catch { Write-Host "error: cannot read the latest version from $latestUrl ($($_.Exception.Message))"; return 1 }
-            if ($version -is [byte[]]) { $version = [Text.Encoding]::UTF8.GetString($version) }
-            $version = $version.Trim()
+            $version = ([IO.File]::ReadAllText($latestTmp)).Trim()
             if (-not $version) { Write-Host "error: the latest version file is empty ($latestUrl)"; return 1 }
         }
 
         Write-Host "downloading bibian $version ($asset)"
         $exeTmp = Join-Path $tmp 'bbnc.exe'
         $sumsTmp = Join-Path $tmp 'SHA256SUMS'
-        try { Invoke-WebRequest -UseBasicParsing "$baseUrl/$version/$asset" -OutFile $exeTmp }
+        try { Get-BibianFile "$baseUrl/$version/$asset" $exeTmp }
         catch { Write-Host "error: cannot download $baseUrl/$version/$asset (is '$version' a released version? $($_.Exception.Message))"; return 1 }
-        try { Invoke-WebRequest -UseBasicParsing "$baseUrl/$version/SHA256SUMS" -OutFile $sumsTmp }
+        try { Get-BibianFile "$baseUrl/$version/SHA256SUMS" $sumsTmp }
         catch { Write-Host "error: cannot download $baseUrl/$version/SHA256SUMS ($($_.Exception.Message))"; return 1 }
 
         $want = $null

@@ -1,0 +1,31 @@
+name: prepare-release
+
+# release 브랜치를 dev의 사용자용 파일로 바꾼다 (수동 실행: Actions → prepare-release → Run workflow).
+# release에는 README.md, install.sh, install.ps1, LATEST(버전 한 줄) 네 파일만 둔다.
+# 커밋 메시지의 'Source-Commit: <sha>'를 publish 워크플로가 읽어 그 소스로 빌드한다.
+# 그다음 소유자가 GitHub에서 release 브랜치를 대상으로 태그 <버전>의 Release를 게시한다.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-branch
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: dev
+          fetch-depth: 0
+      - name: release 브랜치 갱신
+        run: sh tools/release-branch.sh
+        env:
+          GIT_AUTHOR_NAME: github-actions[bot]
+          GIT_AUTHOR_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+          GIT_COMMITTER_NAME: github-actions[bot]
+          GIT_COMMITTER_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com

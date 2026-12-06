@@ -1,47 +1,68 @@
 name: publish
 
-# 소유자가 태그(v 없이 전체 버전, 예: 0.0.1-alpha.4)를 push하면 돈다. 자동화는 태그를 만들지 않는다.
-#   1. 태그가 CMakeLists.txt의 전체 버전과 같은지 확인
-#   2. OS마다 테스트 후 tools/dist.sh로 bbnc 하나 (Windows는 이어서 Inno Setup 설치기)
-#   3. SHA256SUMS를 만들고 GitHub Release에 올린다 (버전에 '-'가 있으면 사전 출시)
-#   4. release 브랜치를 README.md, install.sh, install.ps1, LATEST 네 파일로 바꾼다
+# 출시 절차 (docs/BRANCHES.md "출시"):
+#   1. dev에서 CMakeLists.txt 버전을 올린다.
+#   2. prepare-release 워크플로(수동 실행)가 release 브랜치를 README.md, install.sh, install.ps1, LATEST로 바꾼다.
+#      그 커밋 메시지의 'Source-Commit: <sha>'가 빌드할 dev 커밋이다.
+#   3. 소유자가 GitHub에서 release 브랜치를 대상으로, 태그 <전체 버전>(v 없이, 예: 0.0.1-alpha.4)으로 Release를 게시한다.
+#   4. 이 워크플로가 그 소스를 OS마다 테스트·빌드해 Release에 파일과 SHA256SUMS를 붙인다.
+# 자동화는 태그를 만들지 않는다. 다시 돌리려면 Actions에서 workflow_dispatch로 태그를 넣는다(파일은 덮어쓴다).
 on:
-  push:
-    tags: ['[0-9]*']
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag (e.g. 0.0.1-alpha.4)'
+        required: true
 
 permissions:
   contents: write
 
 concurrency:
-  group: publish
+  group: publish-${{ github.event.release.tag_name || inputs.tag }}
   cancel-in-progress: false
 
 jobs:
-  version:
+  source:
     runs-on: ubuntu-latest
     outputs:
-      version: ${{ steps.v.outputs.version }}
-      prerelease: ${{ steps.v.outputs.prerelease }}
+      sha: ${{ steps.s.outputs.sha }}
+      version: ${{ steps.s.outputs.version }}
+      prerelease: ${{ steps.s.outputs.prerelease }}
     steps:
       - uses: actions/checkout@v4
-      - id: v
-        name: 태그와 CMakeLists.txt 버전 비교
+        with:
+          fetch-depth: 0
+      - id: s
+        name: 빌드할 소스 찾기, 태그와 버전 비교
         env:
-          TAG: ${{ github.ref_name }}
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
         run: |
-          base=$(sed -n 's/^project(bibian VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)
-          pre=$(sed -n 's/^ *set(BIBIAN_PRERELEASE "\([^"]*\)").*/\1/p' CMakeLists.txt | head -1)
+          git fetch -q --tags origin
+          tagged=$(git rev-list -n 1 "refs/tags/$TAG") || { echo "::error::tag '$TAG' not found"; exit 1; }
+          # release 브랜치 커밋이면 그 커밋이 가리키는 dev 소스를, 아니면 태그 커밋 자체를 빌드한다
+          src=$(git log -1 --format=%B "$tagged" | sed -n 's/^Source-Commit: *\([0-9a-f]\{7,40\}\).*/\1/p' | tail -1)
+          [ -n "$src" ] || src=$tagged
+          git cat-file -e "$src^{commit}" || { echo "::error::source commit $src not found"; exit 1; }
+          git show "$src:CMakeLists.txt" >/tmp/cml || { echo "::error::$src has no CMakeLists.txt"; exit 1; }
+          base=$(sed -n 's/^project(bibian VERSION \([0-9.]*\).*/\1/p' /tmp/cml)
+          pre=$(sed -n 's/^ *set(BIBIAN_PRERELEASE "\([^"]*\)").*/\1/p' /tmp/cml | head -1)
           full=$base
           [ -n "$pre" ] && full="$base-$pre"
           if [ "$TAG" != "$full" ]; then
-            echo "::error::tag '$TAG' does not match the version in CMakeLists.txt ('$full')"
+            echo "::error::tag '$TAG' does not match the version '$full' in CMakeLists.txt of $src"
             exit 1
           fi
-          echo "version=$full" >>"$GITHUB_OUTPUT"
-          case "$full" in *-*) echo "prerelease=true" ;; *) echo "prerelease=false" ;; esac >>"$GITHUB_OUTPUT"
+          echo "building $full from $src"
+          {
+            echo "sha=$(git rev-parse "$src")"
+            echo "version=$full"
+            case "$full" in *-*) echo "prerelease=true" ;; *) echo "prerelease=false" ;; esac
+          } >>"$GITHUB_OUTPUT"
 
   linux:
-    needs: version
+    needs: source
     strategy:
       matrix:
         include:
@@ -52,6 +73,8 @@ jobs:
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.source.outputs.sha }}
       - name: Alpine에서 정적 빌드와 테스트
         run: docker run --rm -v "$PWD":/w -w /w alpine:3.20 sh -c 'apk add -q build-base cmake ninja curl && sh tools/dist.sh out'
       - name: 다른 배포판에서 실행
@@ -67,10 +90,12 @@ jobs:
           if-no-files-found: error
 
   macos:
-    needs: version
+    needs: source
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.source.outputs.sha }}
       - name: 도구 설치
         run: sh tools/dev.sh setup --yes --no-verify
       - name: universal 빌드와 테스트
@@ -82,10 +107,12 @@ jobs:
           if-no-files-found: error
 
   windows:
-    needs: version
+    needs: source
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.source.outputs.sha }}
       - name: 도구 설치 (MSYS2 UCRT64)
         shell: powershell
         run: powershell -ExecutionPolicy Bypass -File tools\dev.ps1 setup -Yes -NoVerify
@@ -100,7 +127,7 @@ jobs:
       - name: 설치기 (Inno Setup)
         shell: powershell
         env:
-          VERSION: ${{ needs.version.outputs.version }}
+          VERSION: ${{ needs.source.outputs.version }}
         run: |
           $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
           if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress | Out-Null }
@@ -115,15 +142,14 @@ jobs:
             out/bibian-setup-*.exe
           if-no-files-found: error
 
-  release:
-    needs: [version, linux, macos, windows]
+  upload:
+    needs: [source, linux, macos, windows]
     runs-on: ubuntu-latest
     env:
       GH_TOKEN: ${{ github.token }}
-      VERSION: ${{ needs.version.outputs.version }}
-      PRERELEASE: ${{ needs.version.outputs.prerelease }}
+      VERSION: ${{ needs.source.outputs.version }}
+      PRERELEASE: ${{ needs.source.outputs.prerelease }}
     steps:
-      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           path: assets
@@ -131,28 +157,10 @@ jobs:
       - name: SHA256SUMS
         working-directory: assets
         run: |
-          ls -l
           sha256sum -- * >SHA256SUMS
           cat SHA256SUMS
-      - name: GitHub Release
+      - name: Release에 파일 붙이기
         run: |
-          flag=""
-          [ "$PRERELEASE" = true ] && flag="--prerelease"
-          # shellcheck disable=SC2086
-          gh release create "$VERSION" assets/* --repo "$GITHUB_REPOSITORY" --title "bibian $VERSION" $flag \
-            --notes "Install: see the README on the release branch (https://github.com/$GITHUB_REPOSITORY/tree/release)."
-      - name: release 브랜치 갱신 (README.md, install.sh, install.ps1, LATEST만)
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git fetch -q origin release
-          git worktree add -q rel FETCH_HEAD
-          cd rel
-          git rm -rq --ignore-unmatch .
-          cp ../packaging/README.md README.md
-          cp ../packaging/install.sh install.sh
-          cp ../packaging/install.ps1 install.ps1
-          echo "$VERSION" >LATEST
-          git add README.md install.sh install.ps1 LATEST
-          git commit -q -m "bibian $VERSION"
-          git push -q origin HEAD:release
+          gh release upload "$VERSION" assets/* --clobber --repo "$GITHUB_REPOSITORY"
+          if [ "$PRERELEASE" = true ]; then gh release edit "$VERSION" --prerelease --repo "$GITHUB_REPOSITORY"; fi
+          echo "uploaded to https://github.com/$GITHUB_REPOSITORY/releases/tag/$VERSION"

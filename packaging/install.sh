@@ -44,7 +44,7 @@ case "$(uname -s)" in
   Darwin) asset=bbnc-macos-universal ;;
   *) say "bibian has no build for $(uname -s)."
      say "supported: Linux x86_64, Linux aarch64, macOS 11+ (Intel and Apple silicon), Windows x64/ARM64"
-     say "on Windows, use the installer (bibian-setup.exe) or install.ps1 instead."
+     say "on Windows, use the installer (bibian-setup-<version>.exe) or install.ps1 instead."
      exit 1 ;;
 esac
 
@@ -88,6 +88,9 @@ chmod +x "$tmp/bbnc"
 mv -f "$tmp/bbnc" "$prefix/bin/bbnc" || die "cannot write $prefix/bin/bbnc"
 say "installed $prefix/bin/bbnc"
 
+# exec 하면 EXIT trap이 돌지 않으므로 임시 폴더를 먼저 지운다
+rm -rf "$tmp"
+trap - EXIT INT TERM
 if [ $yes -eq 1 ]; then
   exec "$prefix/bin/bbnc" setup -y --prefix "$prefix"
 fi
@@ -97,5 +100,5 @@ if (exec </dev/tty) 2>/dev/null; then
 fi
 say "no terminal to ask questions; finish the setup with:"
 say "  curl -fsSL $repo_raw/install.sh | sh -s -- -y"
-say "or run: $prefix/bin/bbnc setup -y --prefix $prefix"
+say "or run: \"$prefix/bin/bbnc\" setup -y --prefix \"$prefix\""
 exit 1

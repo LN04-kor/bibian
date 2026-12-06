@@ -7,7 +7,7 @@ bibian은 비용이 코드에 그대로 드러나는 작은 시스템 프로그�
 
 ## 설치
 
-### Windows (10, 11)
+### Windows (10 버전 1903 이상, 11)
 
 1. [Releases](https://github.com/LN04-kor/bibian/releases)에서 가장 위 버전의 `bibian-setup-<버전>.exe`를 받습니다.
 2. 실행합니다. "Windows의 PC 보호" 창이 뜨면 **추가 정보 → 실행**을 누릅니다.

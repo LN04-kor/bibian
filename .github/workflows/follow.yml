@@ -4,7 +4,7 @@ name: follow
 #   dev         작업 브랜치. 여기에 push하면
 #   devtest     dev를 따라간다 → 따라간 뒤 스트레스·확장성 측정 (bench.yml)
 #   release_dev dev를 따라간다 (완충)
-#   release     사용자 첫 화면. publish.yml(태그)만 바꾼다
+#   release     사용자 첫 화면. prepare-release.yml만 바꾼다
 on:
   push:
     branches: [dev]

@@ -18,8 +18,8 @@
 1. `dev`에서 `CMakeLists.txt`의 버전을 올리고 push한다 (CI 통과 확인, 가능하면 `[full-ci]`).
 2. Actions → **prepare-release** → Run workflow. `release` 브랜치가 `packaging/README.md`, `packaging/install.sh`, `packaging/install.ps1`과 `LATEST`(버전 한 줄)로 바뀐다. 커밋 `bibian <버전>`의 `Source-Commit: <sha>`가 빌드할 `dev` 커밋이다.
 3. GitHub → Releases → Draft a new release: 대상(Target) **release**, 태그는 새로 **`<전체 버전>`**(예: `0.0.1-alpha.4`, `v`·접두어 없이, 대소문자 그대로). 버전에 `-`가 있으면 "Set as a pre-release"를 켠다. Publish.
-4. **publish** 워크플로가 `Source-Commit`의 소스를 Linux x64·arm64(Alpine 정적), macOS universal, Windows x64에서 테스트·빌드하고, Windows 설치기 `bibian-setup-<버전>.exe`와 `SHA256SUMS`까지 그 Release에 붙인다. 태그와 소스의 버전이 다르면 아무것도 붙이지 않고 실패한다.
-5. 실패했으면 원인을 고친 뒤 Actions → publish → Run workflow에 태그를 넣어 다시 돌린다(파일은 덮어쓴다).
+4. Actions → **publish** → Run workflow에서 **Use workflow from: `dev`**를 고르고 태그를 넣어 실행한다. (Release 게시 이벤트는 태그가 가리키는 `release` 커밋의 워크플로를 읽는데, `release`에는 워크플로 파일이 없어서 자동으로 돌지 않는다.) publish 워크플로가 `Source-Commit`의 소스를 Linux x64·arm64(Alpine 정적), macOS universal, Windows x64에서 테스트·빌드하고, Windows 설치기 `bibian-setup-<버전>.exe`와 `SHA256SUMS`까지 그 Release에 붙인다. 태그와 소스의 버전이 다르면 아무것도 붙이지 않고 실패한다.
+5. 실패했으면 원인을 고친 뒤 4번을 다시 한다(파일은 덮어쓴다).
 
 설치 스크립트는 `release` 브랜치의 `LATEST`로 최신 버전을 찾으므로, 2번 뒤 4번이 끝나기 전에는 설치가 잠깐 실패할 수 있다. 사용자 문서와 설치 스크립트의 원본은 `dev`의 `packaging/`이다. `release`를 직접 고치지 않는다.
 

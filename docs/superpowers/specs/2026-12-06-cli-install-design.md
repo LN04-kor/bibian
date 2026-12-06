@@ -31,6 +31,17 @@
 - 패키지 관리자 배포(winget, Homebrew, apt). alpha 단계에선 등록이 어렵다. 공개 배포 이후 [Claude 판단].
 - 컴파일러 동봉. 단, Windows Smart App Control(SAC) 실기 확인 결과에 따라 Windows만 다시 검토한다 (8절).
 - 여러 버전 공존.
+- 여러 파일 프로젝트, 패키지 관리자. 아래 "로드맵"의 별도 프로젝트다.
+
+## 3.1 로드맵 [결정 2026-12-06 21:00 KST]
+
+목표는 간단한 프로그램부터 대형 작업물까지 표준적인 언어 수준으로 쓰는 것이다. 이는 서로 독립된 세 프로젝트이며 이 순서로 한다.
+
+1. 설치·실행 환경 (이 문서). 단일 파일 `bbnc run|build|check x.bbn`을 완성도 있게.
+2. 모듈과 프로젝트 구조 (언어 v0.2): 여러 파일 `use`, 폴더 구조, `bbnc new`.
+3. 패키지 관리자: 의존성 선언, 버전, 내려받기, 잠금 파일. 방식(중앙 저장소 vs Git 주소+해시)은 그때 정한다. Claude는 bibian의 "숨은 비용 없음"에 맞는 Git 주소+해시(Go, Zig 방식)를 추천했다.
+
+이 문서는 2, 3을 위해 명령 이름 `new`, `add`, `remove`, `update`, `fetch`, `test`, `fmt`를 예약한다. 지금 이 이름을 입력하면 "not available yet" 오류(종료 코드 2)를 낸다 [Claude 판단].
 
 ## 4. 대안과 선택
 
@@ -149,7 +160,36 @@ release는 보류지만 설치기는 받을 파일이 있어야 동작한다. �
 - CI: Linux(Ubuntu 최신, 20.04 컨테이너, Alpine)에서 정적 바이너리 실행, gcc 없는 컨테이너에서 doctor 안내 문구. macOS와 Windows는 `[full-ci]`와 태그 배포 때 설치·실행·제거 전체.
 - 실기 확인 (소유자): Windows 11 SAC 켠 상태, 한국어 Windows에서 더블클릭 한글 출력, CLT 없는 macOS.
 
-## 12. 빌더에게 남기는 것
+## 12. 검토 반영: 세부 규칙 [모두 Claude 판단]
+
+빌더 검토에서 나온 질문을 아래처럼 정했다.
+
+1. setup.exe는 bbnc.exe를 담고 있다. 설치기가 내려받는 "나머지"는 C 컴파일러다.
+2. Windows에서 `BBN_CC`를 저장하지 않는다. 실행할 때마다 MSYS2 UCRT64 gcc를 찾고, 자식 프로세스 PATH 앞에 `ucrt64\bin`을 붙인다(DLL 로드).
+3. 실패 분류를 위해 컴파일러 stderr를 임시 파일로 받아 한 번 출력한 뒤 분류한다. `proc_run`은 Windows 오류 코드(GetLastError)를 돌려주도록 바꾼다.
+4. "차단됨" 판정 Windows 코드: 4551(시스템 무결성 정책), 225(바이러스), 1260(정책으로 차단), 5(접근 거부). 실기로 확인한다.
+5. setup 중 smoke가 실패하면 설치는 남기고, 분류된 이유를 출력하고, 종료 코드 1. 되돌리지 않는다.
+6. GUI의 "한 번 묻기"는 Inno 화면의 체크박스("C 컴파일러 설치", 기본 켬)다. 그 뒤 `bbnc setup --installer -y`.
+7. uninstall은 MSYS2와 gcc를 지우지 않는다. "MSYS2는 남겨 두었습니다"와 지우는 방법을 출력한다.
+8. 설치 기록에 `installer=inno`가 있으면 `bbnc uninstall`은 `{app}\unins000.exe`를 띄운다. `--installer`는 이 넘김을 건너뛴다.
+9. 스크립트와 setup.exe를 섞어 쓰면 같은 위치를 쓰고 마지막 설치가 기록을 갖는다. Inno는 exe를 `{app}\bin`에 둔다.
+10. macOS 셸 설정 파일 처리는 Linux와 같다(bash, zsh, fish, profile, 없으면 `.zshrc`). `-y`가 없으면 한 번 묻는다.
+11. 위치 지정: install.sh는 `BIBIAN_PREFIX`, install.ps1은 `-Prefix`.
+12. Release에 `SHA256SUMS`를 함께 올리고 설치 스크립트가 확인한다.
+13. `run --pause`는 .bbn 파일의 폴더를 현재 폴더로 바꾼 뒤 실행한다.
+14. Linux는 x64·arm64 GitHub 러너에서 Alpine 컨테이너로 `-static` 빌드. macOS는 `CMAKE_OSX_ARCHITECTURES="arm64;x86_64"`, `MACOSX_DEPLOYMENT_TARGET=11.0`, 마지막에 `codesign -s -`.
+15. 태그 워크플로가 `release` 브랜치의 README, install.sh, install.ps1, `LATEST`(버전 한 줄)를 갱신한다. 원본은 `dev`의 `packaging/`에 둔다. 설치 스크립트는 GitHub API 대신 `LATEST`를 읽는다(API 시간당 60회 제한, sh에 JSON 파서 없음).
+16. `doctor` 종료 코드: 모두 정상 0, 빠진 것 있으면 1. 출력은 골든 테스트로 고정.
+17. `curl | sh`는 표준 입력이 파이프다. install.sh는 `/dev/tty`가 있으면 `bbnc setup </dev/tty`, 없으면 "-y로 다시 실행" 안내.
+18. apt는 `apt-get update` 후 `--no-install-recommends`. Alpine은 sudo 대신 doas도 찾는다. 모르는 패키지 관리자면 "gcc와 C 표준 라이브러리 헤더를 설치하세요"로 끝낸다.
+19. macOS `xcode-select --install`은 GUI 창만 띄운다. setup은 "창에서 설치를 마친 뒤 다시 실행"으로 멈춘다. SSH에서는 안내만.
+20. MSYS2: `winget install --id MSYS2.MSYS2 -e --accept-source-agreements --accept-package-agreements`, 그다음 `<root>\usr\bin\bash -lc "pacman -S --needed --noconfirm mingw-w64-ucrt-x86_64-gcc"`. winget이 없으면 MSYS2 설치 페이지 안내. MSYS2 설치가 UAC 창을 띄울 수 있다고 미리 알린다(관리자 권한이 필요 없는 범위는 bibian 자신까지다).
+21. 런타임 콘솔: 출력과 입력 코드페이지를 둘 다 UTF-8로, atexit와 Ctrl+C 처리기로 복구. 비정상 종료 때 남는 것은 받아들인다.
+22. Windows ARM: x64 에뮬레이션으로 동작한다고 README에 적는다.
+23. macOS에서 브라우저로 받은 bbnc는 Gatekeeper가 먼저 막는다. 설명서 1순위는 curl 한 줄, 브라우저로 받았으면 "설정 → 개인정보 보호 및 보안 → 그래도 열기"를 안내.
+24. Inno Setup이 러너에 없으면 `choco install innosetup`.
+
+## 13. 빌더에게 남기는 것
 
 - C 파일 분리(이전 install.c, sys_posix.c, sys_win.c 재사용 범위 포함).
 - Inno Setup 스크립트 세부, Windows 러너에서 Inno Setup 확보 방법.

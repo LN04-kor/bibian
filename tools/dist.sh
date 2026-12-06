@@ -34,7 +34,7 @@ case "$os" in
   linux)
     if [ ! -e /etc/alpine-release ]; then
       echo "build the Linux release inside Alpine (musl), e.g.:"
-      echo "  docker run --rm -v \"\$PWD\":/w -w /w alpine:3.20 sh -c 'apk add build-base cmake ninja && sh tools/dist.sh out'"
+      echo "  docker run --rm -v \"\$PWD\":/w -w /w alpine:3.20 sh -c 'apk add build-base cmake ninja curl && sh tools/dist.sh out'"
       exit 1
     fi
     set -- -DCMAKE_EXE_LINKER_FLAGS=-static ;;

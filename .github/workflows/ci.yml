@@ -34,7 +34,7 @@ jobs:
           bash <(curl -fsSL https://raw.githubusercontent.com/rhysd/actionlint/main/scripts/download-actionlint.bash)
           ./actionlint -color
       - name: Alpine에서 정적 빌드와 테스트
-        run: docker run --rm -v "$PWD":/w -w /w alpine:3.20 sh -c 'apk add -q build-base cmake ninja && sh tools/dist.sh out'
+        run: docker run --rm -v "$PWD":/w -w /w alpine:3.20 sh -c 'apk add -q build-base cmake ninja curl && sh tools/dist.sh out'
       - name: 다른 배포판에서 실행
         run: |
           file out/bbnc-linux-x64 | grep -q 'statically linked'

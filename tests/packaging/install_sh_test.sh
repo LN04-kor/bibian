@@ -5,6 +5,8 @@ set -u
 INSTALL_SH=$1
 BBNC=$2
 WORK=$3
+# file:// 주소는 curl만 읽는다 (busybox wget은 못 읽는다)
+command -v curl >/dev/null 2>&1 || { echo "skip: curl is needed to test file:// downloads"; exit 0; }
 rm -rf "$WORK"
 mkdir -p "$WORK/rel/0.0.0-test" "$WORK/home"
 fail=0

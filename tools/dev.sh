@@ -12,7 +12,7 @@
 #   sh tools/dev.sh golden [프리셋]      골든 기대 출력 다시 만들기 (git diff로 확인 후 커밋)
 #   sh tools/dev.sh clean                build/ 지우기
 #
-# 필요한 도구: C 컴파일러(gcc 또는 clang), CMake 3.21+, Ninja, Git, Node.js 18+와 npm(VS Code 확장)
+# 필요한 도구: C 컴파일러(gcc 또는 clang), CMake 3.21+, Ninja, Git (VS Code 확장 보류 중이라 Node.js는 받지 않는다)
 # 종료 코드: 0 성공, 1 실패 또는 빠진 도구, 2 잘못된 인자
 
 set -u
@@ -66,7 +66,6 @@ pkg_for() {
     ucrt64:cmake) echo mingw-w64-ucrt-x86_64-cmake ;;
     ucrt64:ninja) echo mingw-w64-ucrt-x86_64-ninja ;;
     ucrt64:git) echo git ;;
-    ucrt64:node) echo mingw-w64-ucrt-x86_64-nodejs ;;
     apt:cc) echo build-essential ;;
     brew:cc) echo "" ;;
     *:cc) echo gcc ;;
@@ -75,8 +74,6 @@ pkg_for() {
     apt:ninja|dnf:ninja) echo ninja-build ;;
     *:ninja) echo ninja ;;
     *:git) echo git ;;
-    brew:node) echo node ;;
-    *:node) echo "nodejs npm" ;;
   esac
 }
 
@@ -97,11 +94,6 @@ check_tools() {
   else report "없음" "CMake 3.21 이상"; MISSING="$MISSING cmake"; fi
   if have ninja; then report "있음" "Ninja $(ninja --version)"; else report "없음" "Ninja"; MISSING="$MISSING ninja"; fi
   if have git; then report "있음" "$(git --version)"; else report "없음" "Git"; MISSING="$MISSING git"; fi
-  if have node && have npm; then
-    v=$(node --version | sed 's/^v//')
-    if ver_ge "$v" 18; then report "있음" "Node.js $v, npm $(npm --version)"
-    else report "낡음" "Node.js $v (18 이상 필요)"; MISSING="$MISSING node"; fi
-  else report "없음" "Node.js 18 이상과 npm (VS Code 확장)"; MISSING="$MISSING node"; fi
   if [ "${WITH_CLANG:-0}" = 1 ] && ! have clang; then MISSING="$MISSING clang"; fi
 }
 

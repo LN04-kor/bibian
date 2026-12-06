@@ -8,7 +8,7 @@
 #   powershell -ExecutionPolicy Bypass -File tools\dev.ps1 golden [프리셋]
 #   powershell -ExecutionPolicy Bypass -File tools\dev.ps1 clean
 #
-# 도구 체인: MSYS2 UCRT64의 gcc, CMake, Ninja (+ 선택 clang). Git, Node.js 18+는 winget으로.
+# 도구 체인: MSYS2 UCRT64의 gcc, CMake, Ninja (+ 선택 clang). Git은 winget으로. (VS Code 확장 보류 중이라 Node.js는 받지 않는다)
 # setup은 빠진 것을 모두 모아 한 번 확인받고 설치한다. 이미 있는 것은 건드리지 않는다.
 # 이 스크립트를 쓰는 동안에는 UCRT64 bin을 현재 창의 PATH 앞에 자동으로 붙인다.
 # 종료 코드: 0 성공, 1 실패 또는 빠진 도구, 2 잘못된 인자
@@ -105,14 +105,6 @@ function Invoke-Inspect {
     if (Test-Cmd git) { Write-Item '있음' (git --version) }
     else { Write-Item '없음' 'Git'; $script:Missing += 'git'; $script:WingetIds += 'Git.Git' }
 
-    if ((Test-Cmd node) -and (Test-Cmd npm)) {
-        $nv = (node --version)
-        if (Test-VersionAtLeast $nv '18.0') { Write-Item '있음' "Node.js $nv" }
-        else { Write-Item '낡음' "Node.js $nv (18 이상 필요)"; $script:Missing += 'node'; $script:WingetIds += 'OpenJS.NodeJS.LTS' }
-    } else {
-        Write-Item '없음' 'Node.js 18 이상과 npm (VS Code 확장)'; $script:Missing += 'node'; $script:WingetIds += 'OpenJS.NodeJS.LTS'
-    }
-
     $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
     $inUserPath = ($userPath -split ';') | Where-Object { $_.TrimEnd('\') -ieq $UcrtBin }
     if ($inUserPath) { Write-Item '있음' "사용자 PATH에 $UcrtBin" }
@@ -133,7 +125,7 @@ function Invoke-Setup {
         Write-Host '설치 계획:'
         foreach ($id in $script:WingetIds) {
             if ($hasWinget) { Write-Host "  winget install --id $id -e" }
-            else { Write-Host "  (winget 없음) $id 를 직접 설치하세요: MSYS2 https://www.msys2.org, Git https://git-scm.com, Node.js https://nodejs.org" }
+            else { Write-Host "  (winget 없음) $id 를 직접 설치하세요: MSYS2 https://www.msys2.org, Git https://git-scm.com" }
         }
         if ($script:PacmanPkgs.Count -gt 0) { Write-Host "  UCRT64: pacman -S --needed --noconfirm $($script:PacmanPkgs -join ' ')" }
         if ($script:AddUserPath) { Write-Host "  사용자 PATH 앞에 $UcrtBin 추가" }

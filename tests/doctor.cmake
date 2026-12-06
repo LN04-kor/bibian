@@ -1,6 +1,6 @@
 # doctor --fix: C 컴파일러가 없고 터미널도 없을 때 (POSIX 전용)
 #   -DBBNC=<bbnc 경로> -DWORK=<임시 폴더>
-# PATH에는 가짜 apt-get만 있다. 기대: 설치 명령을 보여 주고, 묻지 못하니 -y 안내와 함께 종료 코드 1.
+# PATH에는 가짜 apt-get만 있다 (macOS는 xcode-select 계획). 기대: 설치 명령을 보여 주고, 묻지 못하니 -y 안내와 함께 종료 코드 1.
 cmake_minimum_required(VERSION 3.21)
 file(REMOVE_RECURSE "${WORK}")
 file(MAKE_DIRECTORY "${WORK}/bin")
@@ -13,7 +13,12 @@ set(all "${out}${err}")
 if(NOT rc EQUAL 1)
   message(FATAL_ERROR "exit ${rc}, want 1\n${all}")
 endif()
-foreach(want "C compiler: not found" "apt-get install -y --no-install-recommends gcc libc6-dev")
+if(APPLE)
+  set(want_plan "xcode-select --install")
+else()
+  set(want_plan "apt-get install -y --no-install-recommends gcc libc6-dev")
+endif()
+foreach(want "C compiler: not found" "${want_plan}")
   string(FIND "${all}" "${want}" at)
   if(at EQUAL -1)
     message(FATAL_ERROR "missing '${want}' in:\n${all}")

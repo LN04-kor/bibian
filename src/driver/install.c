@@ -85,13 +85,14 @@ static int record_save(const char *path, const InstallRecord *r) {
     return rc;
 }
 
-
+#if !defined(_WIN32)
 static char *sdup(const char *s) {
     size_t n = strlen(s);
     char *r = bbn_malloc(n + 1);
     memcpy(r, s, n + 1);
     return r;
 }
+#endif
 
 static bool same_prefix(const char *a, const char *b, size_t n) {
     if (sys_sep() == '/') return strncmp(a, b, n) == 0;

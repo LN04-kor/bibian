@@ -23,6 +23,20 @@ jobs:
       - name: 빌드와 테스트
         run: sh tools/dev.sh test ${{ matrix.preset }}
 
+  linux-static:
+    # 배포용 정적 bbnc (Alpine/musl)가 오래된 glibc(Ubuntu 20.04)와 Alpine에서 실행되는지
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Alpine에서 정적 빌드와 테스트
+        run: docker run --rm -v "$PWD":/w -w /w alpine:3.20 sh -c 'apk add -q build-base cmake ninja && sh tools/dist.sh out'
+      - name: 다른 배포판에서 실행
+        run: |
+          file out/bbnc-linux-x64 | grep -q 'statically linked'
+          docker run --rm -v "$PWD/out":/o ubuntu:20.04 /o/bbnc-linux-x64 version
+          docker run --rm -v "$PWD/out":/o alpine:3.20 /o/bbnc-linux-x64 version
+          docker run --rm -v "$PWD/out":/o ubuntu:20.04 sh -c '/o/bbnc-linux-x64 doctor; test $? -eq 1'
+
   macos:
     if: contains(github.event.head_commit.message, '[full-ci]')
     runs-on: macos-latest

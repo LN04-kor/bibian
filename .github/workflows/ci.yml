@@ -101,7 +101,7 @@ jobs:
           $h = (Get-FileHash -Algorithm SHA256 "$w\rel\0.0.0-test\bbnc-windows-x64.exe").Hash.ToLower()
           Set-Content "$w\rel\0.0.0-test\SHA256SUMS" "$h  bbnc-windows-x64.exe"
           # Windows PowerShell 5.1의 Invoke-WebRequest는 file://을 못 읽으므로 로컬 HTTP 서버로 낸다
-          $srv = Start-Process python -ArgumentList '-m', 'http.server', '8765', '--bind', '127.0.0.1', '--directory', $w -PassThru -WindowStyle Hidden
+          $srv = Start-Process python -ArgumentList '-m', 'http.server', '8765', '--bind', '127.0.0.1' -WorkingDirectory $w -PassThru -WindowStyle Hidden
           $up = $false
           foreach ($i in 1..30) {
             try { Invoke-WebRequest -UseBasicParsing http://127.0.0.1:8765/LATEST | Out-Null; $up = $true; break } catch { Start-Sleep -Seconds 1 }

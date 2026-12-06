@@ -28,8 +28,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: 셸 스크립트 검사
-        run: shellcheck packaging/install.sh tools/dist.sh tests/packaging/install_sh_test.sh
+      - name: 셸 스크립트와 워크플로 검사
+        run: |
+          shellcheck packaging/install.sh tools/dist.sh tests/packaging/install_sh_test.sh
+          bash <(curl -fsSL https://raw.githubusercontent.com/rhysd/actionlint/main/scripts/download-actionlint.bash)
+          ./actionlint -color
       - name: Alpine에서 정적 빌드와 테스트
         run: docker run --rm -v "$PWD":/w -w /w alpine:3.20 sh -c 'apk add -q build-base cmake ninja && sh tools/dist.sh out'
       - name: 다른 배포판에서 실행

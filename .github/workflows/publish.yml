@@ -1,0 +1,158 @@
+name: publish
+
+# 소유자가 태그(v 없이 전체 버전, 예: 0.0.1-alpha.4)를 push하면 돈다. 자동화는 태그를 만들지 않는다.
+#   1. 태그가 CMakeLists.txt의 전체 버전과 같은지 확인
+#   2. OS마다 테스트 후 tools/dist.sh로 bbnc 하나 (Windows는 이어서 Inno Setup 설치기)
+#   3. SHA256SUMS를 만들고 GitHub Release에 올린다 (버전에 '-'가 있으면 사전 출시)
+#   4. release 브랜치를 README.md, install.sh, install.ps1, LATEST 네 파일로 바꾼다
+on:
+  push:
+    tags: ['[0-9]*']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      prerelease: ${{ steps.v.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: v
+        name: 태그와 CMakeLists.txt 버전 비교
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          base=$(sed -n 's/^project(bibian VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)
+          pre=$(sed -n 's/^ *set(BIBIAN_PRERELEASE "\([^"]*\)").*/\1/p' CMakeLists.txt | head -1)
+          full=$base
+          [ -n "$pre" ] && full="$base-$pre"
+          if [ "$TAG" != "$full" ]; then
+            echo "::error::tag '$TAG' does not match the version in CMakeLists.txt ('$full')"
+            exit 1
+          fi
+          echo "version=$full" >>"$GITHUB_OUTPUT"
+          case "$full" in *-*) echo "prerelease=true" ;; *) echo "prerelease=false" ;; esac >>"$GITHUB_OUTPUT"
+
+  linux:
+    needs: version
+    strategy:
+      matrix:
+        include:
+          - runner: ubuntu-latest
+            asset: bbnc-linux-x64
+          - runner: ubuntu-24.04-arm
+            asset: bbnc-linux-arm64
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Alpine에서 정적 빌드와 테스트
+        run: docker run --rm -v "$PWD":/w -w /w alpine:3.20 sh -c 'apk add -q build-base cmake ninja && sh tools/dist.sh out'
+      - name: 다른 배포판에서 실행
+        env:
+          ASSET: ${{ matrix.asset }}
+        run: |
+          file "out/$ASSET" | grep -q 'statically linked'
+          docker run --rm -v "$PWD/out":/o ubuntu:20.04 "/o/$ASSET" version
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.asset }}
+          path: out/${{ matrix.asset }}
+          if-no-files-found: error
+
+  macos:
+    needs: version
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: 도구 설치
+        run: sh tools/dev.sh setup --yes --no-verify
+      - name: universal 빌드와 테스트
+        run: sh tools/dist.sh out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bbnc-macos-universal
+          path: out/bbnc-macos-universal
+          if-no-files-found: error
+
+  windows:
+    needs: version
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: 도구 설치 (MSYS2 UCRT64)
+        shell: powershell
+        run: powershell -ExecutionPolicy Bypass -File tools\dev.ps1 setup -Yes -NoVerify
+      - name: 정적 빌드와 테스트
+        shell: powershell
+        env:
+          MSYSTEM: UCRT64
+          CHERE_INVOKING: '1'
+        run: |
+          C:\msys64\usr\bin\bash.exe -lc "sh tools/dist.sh out"
+          if ($LASTEXITCODE) { throw "dist.sh failed: $LASTEXITCODE" }
+      - name: 설치기 (Inno Setup)
+        shell: powershell
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress | Out-Null }
+          & $iscc /Q "/DAppVersion=$env:VERSION" "/DBbncExe=$PWD\out\bbnc-windows-x64.exe" packaging\windows\bibian.iss
+          if ($LASTEXITCODE) { throw "iscc failed: $LASTEXITCODE" }
+          Copy-Item "packaging\windows\Output\bibian-setup-$env:VERSION.exe" out\
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: |
+            out/bbnc-windows-x64.exe
+            out/bibian-setup-*.exe
+          if-no-files-found: error
+
+  release:
+    needs: [version, linux, macos, windows]
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ needs.version.outputs.version }}
+      PRERELEASE: ${{ needs.version.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: assets
+          merge-multiple: true
+      - name: SHA256SUMS
+        working-directory: assets
+        run: |
+          ls -l
+          sha256sum -- * >SHA256SUMS
+          cat SHA256SUMS
+      - name: GitHub Release
+        run: |
+          flag=""
+          [ "$PRERELEASE" = true ] && flag="--prerelease"
+          # shellcheck disable=SC2086
+          gh release create "$VERSION" assets/* --repo "$GITHUB_REPOSITORY" --title "bibian $VERSION" $flag \
+            --notes "Install: see the README on the release branch (https://github.com/$GITHUB_REPOSITORY/tree/release)."
+      - name: release 브랜치 갱신 (README.md, install.sh, install.ps1, LATEST만)
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch -q origin release
+          git worktree add -q rel FETCH_HEAD
+          cd rel
+          git rm -rq --ignore-unmatch .
+          cp ../packaging/README.md README.md
+          cp ../packaging/install.sh install.sh
+          cp ../packaging/install.ps1 install.ps1
+          echo "$VERSION" >LATEST
+          git add README.md install.sh install.ps1 LATEST
+          git commit -q -m "bibian $VERSION"
+          git push -q origin HEAD:release

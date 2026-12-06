@@ -10,7 +10,9 @@
 
 ## 현재 상태
 
-이 저장소에는 언어가 동작하는 데 필요한 코어(컴파일러, 런타임, 테스트, 언어 명세)만 있다. 설치, 배포, 사용자 문서 같은 사용자 쪽 사용 방식은 명세부터 새로 잡는 중이다. 지금은 저장소에서 빌드한 `build/debug/bbnc`를 직접 실행한다 (`bbnc help`).
+사용자 설치와 사용법은 [packaging/README.md](packaging/README.md)(출시 때 `release` 브랜치 README가 된다)에 있다. 설치 방식의 설계: [docs/superpowers/specs/2026-12-06-cli-install-design.md](docs/superpowers/specs/2026-12-06-cli-install-design.md). 출시 절차: [docs/BRANCHES.md](docs/BRANCHES.md#출시).
+
+개발 중에는 저장소에서 빌드한 `build/debug/bbnc`를 직접 실행한다 (`bbnc help`). 설치해서 쓰려면 `build/debug/bbnc setup`.
 
 ## 개발 환경 준비 (한 번)
 
@@ -23,7 +25,7 @@
 | Linux | `sh tools/dev.sh setup` |
 | macOS | `sh tools/dev.sh setup` |
 
-`setup -Check`(PowerShell) / `setup --check`는 설치 없이 검사만 한다. Windows에서는 MSYS2 UCRT64의 gcc, CMake, Ninja를 쓰고, Git과 Node.js는 winget으로 설치한다.
+`setup -Check`(PowerShell) / `setup --check`는 설치 없이 검사만 한다. Windows에서는 MSYS2 UCRT64의 gcc, CMake, Ninja를 쓰고, Git은 winget으로 설치한다.
 
 ## 빌드와 테스트
 

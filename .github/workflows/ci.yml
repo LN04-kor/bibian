@@ -100,11 +100,12 @@ jobs:
           [IO.File]::WriteAllText("$w\LATEST", "0.0.0-test`n")
           $h = (Get-FileHash -Algorithm SHA256 "$w\rel\0.0.0-test\bbnc-windows-x64.exe").Hash.ToLower()
           [IO.File]::WriteAllText("$w\rel\0.0.0-test\SHA256SUMS", "$h  bbnc-windows-x64.exe`n")
-          Get-ChildItem -Recurse $w | Select-Object -ExpandProperty FullName
           $env:BIBIAN_BASE_URL = ([Uri]"$w\rel").AbsoluteUri
           $env:BIBIAN_LATEST_URL = ([Uri]"$w\LATEST").AbsoluteUri
-          powershell -ExecutionPolicy Bypass -File packaging\install.ps1 -Prefix "$w\prefix" -Yes
+          $out = powershell -ExecutionPolicy Bypass -File packaging\install.ps1 -Prefix "$w\prefix" -Yes | Out-String
+          Write-Host $out
           if ($LASTEXITCODE) { throw "install.ps1: $LASTEXITCODE" }
+          if ($out -notmatch 'test program: ok') { throw 'setup output (doctor) not shown' }
           & "$w\prefix\bin\bbnc.exe" version
           & "$w\prefix\bin\bbnc.exe" uninstall -y --prefix "$w\prefix"
           [IO.File]::WriteAllText("$w\rel\0.0.0-test\SHA256SUMS", "0000000000000000000000000000000000000000000000000000000000000000  bbnc-windows-x64.exe`n")
@@ -112,3 +113,4 @@ jobs:
           if ($LASTEXITCODE -ne 1 -or $out -notmatch 'checksum') { throw "bad checksum not refused ($LASTEXITCODE): $out" }
           if (Test-Path "$w\p2\bin\bbnc.exe") { throw 'installed despite bad checksum' }
           Write-Host 'install.ps1 ok'
+          exit 0

@@ -75,7 +75,8 @@ function Install-Bibian([string]$Prefix, [bool]$Yes) {
 
         $setupArgs = @('setup', '--prefix', $Prefix)
         if ($Yes) { $setupArgs += '-y' }
-        & $exe @setupArgs
+        # Out-Host: setup's output must reach the screen, not become this function's return value
+        & $exe @setupArgs | Out-Host
         return $LASTEXITCODE
     }
     finally {

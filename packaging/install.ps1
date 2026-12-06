@@ -1,14 +1,15 @@
-# bibian 설치 스크립트 (Windows PowerShell 5.1 이상)
+# bibian installer script (Windows PowerShell 5.1 or later)
 #
 #   irm https://raw.githubusercontent.com/LN04-kor/bibian/release/install.ps1 | iex
 #
-# 하는 일: bbnc-windows-x64.exe를 받아 SHA256SUMS로 확인하고 <Prefix>\bin\bbnc.exe에 둔 뒤
-# 'bbnc setup'에 나머지(사용자 PATH, C 컴파일러 확인, 동작 확인)를 맡긴다.
-# ARM64 Windows도 x64 판을 받는다 (에뮬레이션으로 실행).
+# Downloads bbnc-windows-x64.exe, checks it against SHA256SUMS, puts it in <Prefix>\bin\bbnc.exe
+# and hands the rest (user PATH, C compiler check and install, smoke test) to 'bbnc setup'.
+# ARM64 Windows also gets the x64 build (runs under emulation).
 #
-# 파일로 받아 실행할 때:  powershell -ExecutionPolicy Bypass -File install.ps1 [-Prefix <폴더>] [-Yes]
-# irm | iex 로 실행할 때는 환경 변수로: BIBIAN_PREFIX, BIBIAN_VERSION, BIBIAN_YES=1
-# 시험용: BIBIAN_BASE_URL, BIBIAN_LATEST_URL
+# As a file:      powershell -ExecutionPolicy Bypass -File install.ps1 [-Prefix <dir>] [-Yes]
+# With irm | iex: use environment variables BIBIAN_PREFIX, BIBIAN_VERSION, BIBIAN_YES=1
+# For tests:      BIBIAN_BASE_URL, BIBIAN_LATEST_URL
+# This file is ASCII only: Windows PowerShell 5.1 misreads UTF-8 files without a BOM.
 param(
     [string]$Prefix = '',
     [switch]$Yes
@@ -16,7 +17,7 @@ param(
 
 function Install-Bibian([string]$Prefix, [bool]$Yes) {
     $ErrorActionPreference = 'Stop'
-    $ProgressPreference = 'SilentlyContinue'   # Invoke-WebRequest 진행 표시는 PS 5.1에서 매우 느리다
+    $ProgressPreference = 'SilentlyContinue'   # the progress bar makes Invoke-WebRequest very slow on PS 5.1
     [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 
     $repoRaw = 'https://raw.githubusercontent.com/LN04-kor/bibian/release'
@@ -76,6 +77,6 @@ function Install-Bibian([string]$Prefix, [bool]$Yes) {
 }
 
 $code = Install-Bibian $Prefix $Yes.IsPresent
-# irm | iex 로 실행했을 때 exit는 사용자의 PowerShell 창을 닫으므로, 파일로 실행했을 때만 exit 한다.
+# Under irm | iex, exit would close the user's PowerShell window: exit only when run as a file.
 if ($MyInvocation.MyCommand.Path) { exit $code }
 elseif ($code -ne 0) { Write-Host "bibian setup did not finish (exit $code)." }

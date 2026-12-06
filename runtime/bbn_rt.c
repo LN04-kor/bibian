@@ -10,6 +10,34 @@
 
 #define BBN_FN static __attribute__((unused))
 
+/* 콘솔: Windows에서는 입력·출력 코드 페이지를 UTF-8로 바꾸고, 끝날 때(정상 종료, Ctrl+C) 되돌린다.
+ * 비정상 종료 때는 창이 UTF-8로 남을 수 있다. 다른 OS에서는 아무것도 하지 않는다. */
+#if defined(_WIN32)
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
+#include <windows.h>
+static UINT bbn_rt_cp_out, bbn_rt_cp_in;
+static void bbn_rt_console_restore(void) {
+    if (bbn_rt_cp_out) SetConsoleOutputCP(bbn_rt_cp_out);
+    if (bbn_rt_cp_in) SetConsoleCP(bbn_rt_cp_in);
+}
+static BOOL WINAPI bbn_rt_console_ctrl(DWORD type) {
+    (void)type;
+    bbn_rt_console_restore();
+    return FALSE; /* 기본 처리(종료)를 계속한다 */
+}
+BBN_FN void bbn_rt_console_init(void) {
+    bbn_rt_cp_out = GetConsoleOutputCP();
+    bbn_rt_cp_in = GetConsoleCP();
+    SetConsoleOutputCP(CP_UTF8);
+    SetConsoleCP(CP_UTF8);
+    atexit(bbn_rt_console_restore);
+    SetConsoleCtrlHandler(bbn_rt_console_ctrl, TRUE);
+}
+#else
+BBN_FN void bbn_rt_console_init(void) {}
+#endif
+
 /* 문자열: cap < 0이면 리터럴(정적 버퍼)이라 해제하지 않는다 */
 typedef struct {
     char *ptr;

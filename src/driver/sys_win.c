@@ -282,7 +282,25 @@ void sys_setenv(const char *name, const char *value) { _putenv_s(name, value); }
 
 int sys_chdir(const char *dir) { return SetCurrentDirectoryA(dir) ? 0 : -1; }
 
-void sys_console_init(void) { SetConsoleOutputCP(CP_UTF8); }
+static UINT console_cp_out, console_cp_in;
+static void console_restore(void) {
+    if (console_cp_out) SetConsoleOutputCP(console_cp_out);
+    if (console_cp_in) SetConsoleCP(console_cp_in);
+}
+static BOOL WINAPI console_ctrl(DWORD type) {
+    (void)type;
+    console_restore();
+    return FALSE;
+}
+
+void sys_console_init(void) {
+    console_cp_out = GetConsoleOutputCP();
+    console_cp_in = GetConsoleCP();
+    SetConsoleOutputCP(CP_UTF8);
+    SetConsoleCP(CP_UTF8);
+    atexit(console_restore);
+    SetConsoleCtrlHandler(console_ctrl, TRUE);
+}
 
 #else
 typedef int sys_win_unused; /* ISO C: 빈 번역 단위 금지 */

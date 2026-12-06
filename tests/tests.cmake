@@ -86,3 +86,9 @@ if(NOT WIN32)
             -P ${CMAKE_SOURCE_DIR}/tests/doctor.cmake)
   set_tests_properties(doctor/fix_no_tty PROPERTIES LABELS doctor)
 endif()
+
+# 생성된 main이 콘솔 준비로 시작하는지
+add_test(NAME emit/main_console
+  COMMAND ${CMAKE_COMMAND} -DBBNC=$<TARGET_FILE:bbnc> -DSRC=${CMAKE_SOURCE_DIR}/tests/run/hello.bbn
+          -P ${CMAKE_SOURCE_DIR}/tests/emit_main.cmake)
+set_tests_properties(emit/main_console PROPERTIES LABELS emit)

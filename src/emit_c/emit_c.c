@@ -822,7 +822,7 @@ void emit_c(const Ir *ir, Buf *out) {
     const IrFunc *main_f = NULL;
     for (size_t i = 0; i < ir->funcs.len; i++)
         if (ir->funcs.items[i].node == ir->res->main_func) main_f = &ir->funcs.items[i];
-    buf_puts(out, "int main(void) {\n");
+    buf_puts(out, "int main(void) {\n    bbn_rt_console_init();\n");
     if (main_f && main_f->fails) {
         buf_puts(out, "    bbn_str bbn_err = {0};\n"
                       "    if (!bbn_f_Main(&bbn_err)) {\n"

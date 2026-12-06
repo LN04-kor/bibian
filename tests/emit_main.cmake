@@ -1,0 +1,11 @@
+# 생성된 main은 첫 줄에서 콘솔을 준비한다 (Windows UTF-8, 끝날 때 되돌림)
+#   -DBBNC=<bbnc 경로> -DSRC=<hello.bbn>
+cmake_minimum_required(VERSION 3.21)
+execute_process(COMMAND ${BBNC} emit-c ${SRC} RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE err)
+if(NOT rc EQUAL 0)
+  message(FATAL_ERROR "emit-c failed (${rc}):\n${err}")
+endif()
+string(FIND "${out}" "int main(void) {\n    bbn_rt_console_init();\n" at)
+if(at EQUAL -1)
+  message(FATAL_ERROR "main does not start with bbn_rt_console_init()")
+endif()

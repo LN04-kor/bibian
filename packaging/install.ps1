@@ -34,7 +34,7 @@ function Install-Bibian([string]$Prefix, [bool]$Yes) {
         $version = $env:BIBIAN_VERSION
         if (-not $version) {
             try { $version = (Invoke-WebRequest -UseBasicParsing $latestUrl).Content }
-            catch { Write-Host "error: cannot read the latest version from $latestUrl"; return 1 }
+            catch { Write-Host "error: cannot read the latest version from $latestUrl ($($_.Exception.Message))"; return 1 }
             if ($version -is [byte[]]) { $version = [Text.Encoding]::UTF8.GetString($version) }
             $version = $version.Trim()
             if (-not $version) { Write-Host "error: the latest version file is empty ($latestUrl)"; return 1 }
@@ -44,9 +44,9 @@ function Install-Bibian([string]$Prefix, [bool]$Yes) {
         $exeTmp = Join-Path $tmp 'bbnc.exe'
         $sumsTmp = Join-Path $tmp 'SHA256SUMS'
         try { Invoke-WebRequest -UseBasicParsing "$baseUrl/$version/$asset" -OutFile $exeTmp }
-        catch { Write-Host "error: cannot download $baseUrl/$version/$asset (is '$version' a released version?)"; return 1 }
+        catch { Write-Host "error: cannot download $baseUrl/$version/$asset (is '$version' a released version? $($_.Exception.Message))"; return 1 }
         try { Invoke-WebRequest -UseBasicParsing "$baseUrl/$version/SHA256SUMS" -OutFile $sumsTmp }
-        catch { Write-Host "error: cannot download $baseUrl/$version/SHA256SUMS"; return 1 }
+        catch { Write-Host "error: cannot download $baseUrl/$version/SHA256SUMS ($($_.Exception.Message))"; return 1 }
 
         $want = $null
         foreach ($line in Get-Content $sumsTmp) {

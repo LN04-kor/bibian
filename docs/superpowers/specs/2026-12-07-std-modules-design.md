@@ -186,5 +186,5 @@ void Main() {
 
 ## 12. 나중에
 
-- `ToType(값, 타입)`과 `ToI8`~`ToU64` 정리.
+- `ToType(값, 타입)`과 `ToI8`~`ToU64` 정리. 소유자 메모(11:31): `ToInt`/`ToFloat`/`ToStr`도 `ToType`의 기능이므로 결국 `ToType` 하나로 통합될 수 있다. 이번 구현은 변환 처리를 한곳(`check.c`의 변환 분기, `emit_convert`)에 모아 통합을 쉽게 한다.
 - Fail 이유를 읽는 방법, 그리고 입력 끝을 Fail로 돌려주는 입력 함수.

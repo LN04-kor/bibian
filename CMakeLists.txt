@@ -36,7 +36,17 @@ add_custom_command(
           -P ${CMAKE_SOURCE_DIR}/cmake/embed.cmake
   DEPENDS ${CMAKE_SOURCE_DIR}/runtime/bbn_rt.c ${CMAKE_SOURCE_DIR}/cmake/embed.cmake
   VERBATIM)
-add_library(bbn STATIC ${BBN_LIB_SOURCES} ${BBN_RT_EMBED})
+# 표준 라이브러리 모듈(runtime/std/*.c)도 넣는다. 파일을 더하면 다음 구성 때 자동으로 들어간다.
+file(GLOB BBN_STD_FILES CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/runtime/std/*.c)
+set(BBN_STD_EMBED ${CMAKE_BINARY_DIR}/generated/bbn_std_embed.h)
+add_custom_command(
+  OUTPUT ${BBN_STD_EMBED}
+  COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_BINARY_DIR}/generated
+  COMMAND ${CMAKE_COMMAND} -DDIR=${CMAKE_SOURCE_DIR}/runtime/std -DOUT=${BBN_STD_EMBED}
+          -P ${CMAKE_SOURCE_DIR}/cmake/embed_std.cmake
+  DEPENDS ${BBN_STD_FILES} ${CMAKE_SOURCE_DIR}/cmake/embed_std.cmake
+  VERBATIM)
+add_library(bbn STATIC ${BBN_LIB_SOURCES} ${BBN_RT_EMBED} ${BBN_STD_EMBED})
 target_include_directories(bbn PUBLIC ${CMAKE_SOURCE_DIR}/src PRIVATE ${CMAKE_BINARY_DIR}/generated)
 target_compile_definitions(bbn PUBLIC BBN_VERSION="${BIBIAN_VERSION}")
 if(BBN_FAULT_INJECTION)

@@ -5,6 +5,7 @@
 #include <string.h>
 
 #include "bbn_rt_embed.h"
+#include "std/std.h"
 
 typedef struct {
     const Ir *ir;
@@ -401,7 +402,9 @@ static void emit_call(Emit *e, const IrInst *in) {
         return;
     }
     if (in->builtin == BI_READFILE) {
-        buf_printf(&c, "bbn_read_file(&(%s), &v%u, %s)", ps(e, &in->dst, &r), (unsigned)in->err,
+        where(e, in->span, &w);
+        buf_putc(&w, '\0');
+        buf_printf(&c, "bbn_std_fs_ReadFile(%s, &(%s), &v%u, %s)", w.data, ps(e, &in->dst, &r), (unsigned)in->err,
                    vs(e, &in->args[0].val, &a));
         buf_putc(&c, '\0');
         call_branches(e, in, c.data);
@@ -794,6 +797,7 @@ void emit_c(const Ir *ir, Buf *out) {
     e.in = ir->in;
     e.out = out;
     buf_puts(out, (const char *)BBN_RT);
+    for (int m = 0; m < std_module_count(); m++) buf_puts(out, std_module_source(m)); /* 임시: 작업 3에서 use한 것만 */
     buf_puts(out, "\n/* ---------- 프로그램 ---------- */\n\n");
 
     uint32_t nt = type_count(e.tt);

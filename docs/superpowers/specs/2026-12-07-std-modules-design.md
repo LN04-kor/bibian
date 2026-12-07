@@ -35,7 +35,7 @@
 - 새 std 모듈 추가 = 파일 하나 추가. 빌드가 자동으로 찾는다.
 - std 함수 호출의 타입 검사, 빌림·이동 검사, Fail 처리, C 호출 생성은 사용자 함수와 **같은 코드**를 지난다.
 - 생성 C에는 `use`한 모듈의 C만 들어간다.
-- `io.Scan` 추가, `ToInt` 등이 문자열을 받게 하기.
+- `io.Scan` 추가, `ToInt` 등이 문자열을 받게 하기, 한 줄을 나누는 `std.text`.
 
 하지 않는 것:
 - 사용자 모듈(`use "file.bbn"`), 사용자 쪽 `extern`/FFI. v0.2에서 한다.
@@ -51,6 +51,7 @@ runtime/
   std/
     io.c            std.io:  Print, PrintLn (intrinsic), Scan
     fs.c            std.fs:  ReadFile
+    text.c          std.text: Words, Split
 ```
 
 빌드(`cmake/embed.cmake`)는 `runtime/std/*.c`를 모두 찾아 bbnc 안에 문자열로 넣고, 모듈 이름(파일 이름)과 짝지은 표를 만든다. bbnc는 지금처럼 실행 파일 하나다. 모듈 파일이 늘어도 CMake를 고칠 필요가 없다 (`file(GLOB ... CONFIGURE_DEPENDS)`).
@@ -133,7 +134,32 @@ void Main() {
 - 오류 문구 예: `input.bbn:4:15: runtime error: cannot convert "abc" to 'int'`.
 - 코어 변환이므로 `use` 없이 쓴다. 구현은 코어 런타임에 둔다.
 
-배열 입력(공백으로 나눈 여러 값)은 소유자와 더 논의한다 (12절).
+## 9a. 배열 입력: std.text [결정 2026-12-07 11:21 KST]
+
+- 한 줄 입력만 지원한다. 여러 줄에 걸친 값(공백 단위 읽기)은 지원하지 않는다 [결정]. C의 `scanf`+`fgets` 혼용 함정을 들이지 않는다.
+- 입력 함수가 아니라 문자열 함수로 나눈다 (조합 방식, A안) [결정]. 변환은 반복문에서 원소마다 `ToInt`.
+- bibian은 같은 이름의 함수를 여러 개 둘 수 없으므로(중복 정의 없음) 이름을 둘로 나눈다 [Claude 판단, 확인 필요]:
+
+```
+use std.text
+str[] Words(str s)             // 공백(스페이스, 탭)으로 나눈다. 연속 공백은 하나, 앞뒤 공백은 무시. 빈 줄 → 빈 배열
+str[] Split(str s, str sep)    // sep으로 정확히 나눈다. "1,,2" → ["1", "", "2"]. sep이 빈 문자열이면 런타임 오류
+```
+
+```
+use std.io
+use std.text
+
+void Main() {
+    str[] w = text.Words(io.Scan())
+    int[] nums = []
+    loop range(int i = 0 until w.Len()) {
+        nums.Push(ToInt(w[i]))
+    }
+}
+```
+
+비용: `Words`/`Split`은 배열 하나와 원소 문자열마다 할당한다 (원소는 새 문자열). 반환은 호출자 소유.
 
 ## 10. 오류와 테스트
 
@@ -149,10 +175,10 @@ void Main() {
 2. 필요한 모듈만 생성 C에 넣기
 3. `io.Scan`
 4. `ToInt` 등 변환이 `str`을 받기
-5. 배열 입력 (논의 후)
+5. `std.text`의 `Words`, `Split`
 6. 버전 0.0.3-alpha.1
 
 ## 12. 확인할 것
 
-1. 배열 입력 방식 (논의 중).
+1. `Words`/`Split` 두 이름 (9a절).
 2. `ToInt(str)`의 앞뒤 공백 허용, 다른 `To…`도 `str` 받기 (9절).

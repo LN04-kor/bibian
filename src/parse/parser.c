@@ -18,6 +18,14 @@ bool p_at_word(const Parser *p, size_t offset, const char *word) {
     return t->kind == TK_NAME && strcmp(sym_str(p->in, t->sym), word) == 0;
 }
 
+int p_at_pub_marker(const Parser *p) {
+    TokenKind next = p_kind(p, 1);
+    if (next != TK_NEWLINE && next != TK_EOF && next != TK_RBRACE) return 0;
+    if (p_at_word(p, 0, "pubSOF")) return 1;
+    if (p_at_word(p, 0, "pubEOF")) return 2;
+    return 0;
+}
+
 bool p_at(const Parser *p, TokenKind k) {
     return p_kind(p, 0) == k;
 }
@@ -106,11 +114,12 @@ void p_sync_statement(Parser *p) {
     }
 }
 
-/* 공개 영역 표시 줄 (pubSOF / pubEOF). 처리했으면 true */
+/* 공개 영역 표시 줄 (pubSOF / pubEOF, 문맥 낱말). 처리했으면 true */
 static bool pub_marker(Parser *p, const Token **open) {
-    if (!p_at(p, TK_PUBSOF) && !p_at(p, TK_PUBEOF)) return false;
+    int m = p_at_pub_marker(p);
+    if (!m) return false;
     const Token *t = p_advance(p);
-    if (t->kind == TK_PUBSOF) {
+    if (m == 1) {
         if (*open) {
             p_error(p, t->span, "P0026", "a public region is already open; close it with 'pubEOF' first");
         } else {
@@ -121,8 +130,6 @@ static bool pub_marker(Parser *p, const Token **open) {
     } else {
         *open = NULL;
     }
-    if (!p->failed && !p_at(p, TK_NEWLINE) && !p_at(p, TK_EOF))
-        p_error(p, p_peek(p, 0)->span, "P0009", "'%s' goes on its own line", t->kind == TK_PUBSOF ? "pubSOF" : "pubEOF");
     return true;
 }
 

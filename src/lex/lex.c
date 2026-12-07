@@ -96,8 +96,6 @@ static bool ends_statement(TokenKind k) {
     case TK_RBRACE:
     case TK_RETURN:
     case TK_BREAK:
-    case TK_PUBSOF:
-    case TK_PUBEOF:
     case TK_CONTINUE:
     case TK_TRUE:
     case TK_FALSE:

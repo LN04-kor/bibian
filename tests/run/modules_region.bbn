@@ -6,4 +6,12 @@ void Main() {
     region::Pair p = region::Make(2, 5)
     io::PrintLn(p.Sum(), " ", region::Third())
     region::Hello()
+    io::PrintLn(Names())
+}
+
+// pubSOF, pubEOF는 문맥 낱말이라 다른 곳에서는 이름으로 쓸 수 있다
+int Names() {
+    int pubSOF = 1
+    int pubEOF = 2
+    return pubSOF + pubEOF
 }

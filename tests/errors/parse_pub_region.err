@@ -2,7 +2,6 @@ parse_pub_region.bbn:3:1: error[P0026]: a public region is already open; close i
 parse_pub_region.bbn:7:1: error[P0026]: 'pubEOF' has no 'pubSOF' before it; remove it or add 'pubSOF' above
 parse_pub_region.bbn:9:5: error[P0026]: 'pubSOF' and 'pubEOF' go at the top level, outside structs and functions
 parse_pub_region.bbn:11:1: error[P0027]: 'pubSOF' is never closed; add 'pubEOF' after the last public declaration
-parse_pub_region.bbn:11:8: error[P0009]: 'pubSOF' goes on its own line
 parse_pub_region.bbn:13:5: error[P0026]: 'pubSOF' and 'pubEOF' go at the top level, outside structs and functions
 parse_pub_region.bbn:15:1: error[P0026]: a public region is already open; close it with 'pubEOF' first
 exit: 1

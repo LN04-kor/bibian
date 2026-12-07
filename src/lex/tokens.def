@@ -28,8 +28,6 @@ KW(FAIL, "Fail")
 KW(FREE, "free")
 KW(USE, "use")
 KW(PUB, "pub")
-KW(PUBSOF, "pubSOF")
-KW(PUBEOF, "pubEOF")
 
 PUNCT(ARROW, "<-")
 PUNCT(OROR, "||")

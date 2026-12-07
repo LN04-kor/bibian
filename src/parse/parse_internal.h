@@ -48,6 +48,8 @@ TokenKind p_kind(const Parser *p, size_t ahead);
 bool p_at(const Parser *p, TokenKind k);
 /* offset번째 토큰이 이름 word인가 (range, until 같은 문맥 낱말) */
 bool p_at_word(const Parser *p, size_t offset, const char *word);
+/* 공개 영역 표시 줄인가: 문맥 낱말 pubSOF / pubEOF 하나만 있는 줄. 1 = pubSOF, 2 = pubEOF, 0 = 아님 */
+int p_at_pub_marker(const Parser *p);
 const Token *p_advance(Parser *p);
 bool p_eat(Parser *p, TokenKind k);
 /* k가 아니면 code/msg 오류(현재 토큰 위치)를 내고 거짓 */

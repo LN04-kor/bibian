@@ -180,6 +180,51 @@ void Main() {
     io::PrintLn(Fib(32))
 }'
 
+
+# C comparison: compile identical recursive workload using the same backend.
+compare_c() {
+  cc=${BBN_CC:-cc}
+  export BBN_CC="$cc"
+  export BBN_CFLAGS="-O2"
+  cat > "$OUT/fib_c.c" <<'EOF'
+#include <stdint.h>
+#include <stdio.h>
+static int64_t fib(int64_t n) {
+    if (n < 2) return n;
+    return fib(n - 1) + fib(n - 2);
+}
+int main(void) {
+    printf("%lld\n", (long long)fib(40));
+    return 0;
+}
+EOF
+  sed 's/Fib(32)/Fib(40)/' "$OUT/fib32.bbn" > "$OUT/fib40.bbn"
+  "$cc" -std=c11 -O2 "$OUT/fib_c.c" -o "$OUT/fib_c.exe" || return 1
+  "$BBNC" build "$OUT/fib40.bbn" -o "$OUT/fib_bbn.exe" || return 1
+  for lang in c bbn; do
+    exe="$OUT/fib_$lang.exe"
+    result=$("$exe") || return 1
+    [ "$result" = 102334155 ] || return 1
+  done
+  {
+    echo
+    echo "## C comparison (Fib(40), -O2, 3-run minimum)"
+    echo
+    "$cc" --version | head -n 1
+    echo
+    echo '| language | ms | RSS KiB | binary bytes |'
+    echo '|---|---:|---:|---:|'
+    for lang in c bbn; do
+      exe="$OUT/fib_$lang.exe"
+      t=$(time_cmd "$exe")
+      rss=$(peak_cmd "$exe") || return 1
+      bytes=$(wc -c < "$exe")
+      echo "| $lang | $t | $rss | $bytes |"
+    done
+  } >> "$MD"
+}
+compare_c || FAIL=1
+
 [ -n "${GITHUB_STEP_SUMMARY:-}" ] && cat "$MD" >> "$GITHUB_STEP_SUMMARY"
 cat "$MD"
 [ "$FAIL" = 0 ] || { echo "확장성 실패: 위 표의 **실패** 줄을 보세요."; exit 1; }

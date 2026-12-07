@@ -102,13 +102,17 @@ scale() { # scale <종류> <명령> <N>
   kind=$1; cmd=$2; n=$3; n2=$((n * 2))
   gen "$kind" "$n" "$OUT/$kind-$n.bbn"; gen "$kind" "$n2" "$OUT/$kind-$n2.bbn"
   CRASH=0
+  BAD_STATUS=0
+  expected=0
+  case "$kind" in unknown|dup|nested|chain) expected=1 ;; esac
   t1=$(time_cmd "$BBNC" $cmd "$OUT/$kind-$n.bbn")
-  rss1=$(peak_cmd "$BBNC" "$cmd" "$OUT/$kind-$n.bbn"); [ $? -ge 128 ] && CRASH=1
+  rss1=$(peak_cmd "$BBNC" "$cmd" "$OUT/$kind-$n.bbn"); status=$?; [ "$status" -ge 128 ] && CRASH=1; [ "$status" -ne "$expected" ] && BAD_STATUS=1
   t2=$(time_cmd "$BBNC" $cmd "$OUT/$kind-$n2.bbn")
-  rss2=$(peak_cmd "$BBNC" "$cmd" "$OUT/$kind-$n2.bbn"); [ $? -ge 128 ] && CRASH=1
+  rss2=$(peak_cmd "$BBNC" "$cmd" "$OUT/$kind-$n2.bbn"); status=$?; [ "$status" -ge 128 ] && CRASH=1; [ "$status" -ne "$expected" ] && BAD_STATUS=1
   ratio=$(awk -v a="$t1" -v b="$t2" 'BEGIN { if (a < 1) a = 1; printf "%.2f", b / a }')
   verdict="통과"
   if [ "$CRASH" = 1 ]; then verdict="**컴파일러 충돌**"; FAIL=1
+  elif [ "$BAD_STATUS" = 1 ]; then verdict="**예상 종료 코드 불일치**"; FAIL=1
   elif [ "$t2" -lt "$MIN_MS" ]; then verdict="짧아서 판정 안 함"
   elif awk -v r="$ratio" -v l="$LIMIT" 'BEGIN { exit !(r > l) }'; then verdict="**실패**"; FAIL=1; fi
   echo "| $kind | $cmd | $n | $t1 | $t2 | $ratio | $rss1 | $rss2 | $verdict |" >> "$MD"

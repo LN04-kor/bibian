@@ -258,15 +258,6 @@ static TypeId call_builtin(Checker *c, NodeId id, Builtin b) {
                            ts(c, t));
         }
         return T_VOID;
-    case BI_READFILE:
-        if (n->count != 1) {
-            diag_error(c->diags, n->span, "T0004", "'ReadFile' takes 1 argument, but %u %s given", n->count,
-                       n->count == 1 ? "was" : "were");
-            args_unchecked(c, n);
-        } else {
-            check(c, arg_value(c, n, 0), T_STR);
-        }
-        return type_fail_union(&c->tt, T_STR);
     case BI_TOINT:
     case BI_TOI8:
     case BI_TOI16:
@@ -338,6 +329,7 @@ static TypeId method_call(Checker *c, NodeId id, unsigned fl) {
         c->callee[id] = decl_of(c, id);
         return fail_result(c, id, call_builtin(c, id, lib->builtin), fl);
     }
+    if (lib->kind == D_FUNC) return fail_result(c, id, call_user(c, id, n, lib->node), fl); /* fs.ReadFile */
     if (decl(c, decl_of(c, n->a))->kind == D_MODULE) { /* resolve가 이미 알렸다 */
         args_unchecked(c, n);
         return T_ERROR;
@@ -835,7 +827,7 @@ Typed *types_file(Arena *arena, const Ast *ast, const Resolved *res, const Sourc
         NodeId it = ast_child(ast, file, i);
         const Node *item = ast_node(ast, it);
         if (item->kind == N_FUNC) {
-            function(&c, it);
+            if (!(item->flags & FF_EXTERN)) function(&c, it);
         } else {
             for (uint32_t j = 0; j < item->count; j++) {
                 NodeId m = ast_child(ast, item, j);

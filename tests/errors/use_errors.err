@@ -1,4 +1,4 @@
-use_errors.bbn:2:1: error[R0011]: unknown library; available: std.io, std.fs
+use_errors.bbn:2:1: error[R0011]: unknown library; available: std.fs, std.io
 use_errors.bbn:3:24: error[R0012]: 'std.fs' has no function 'WriteFile'
 use_errors.bbn:4:1: error[R0014]: using files is not supported yet (planned for v0.2)
 use_errors.bbn:5:1: error[R0001]: 'std.io' is already used at 1:1; keep one 'use' line

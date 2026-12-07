@@ -83,6 +83,13 @@ set_tests_properties(run/cc_not_a_compiler PROPERTIES
   PASS_REGULAR_EXPRESSION "error: the C compiler .*(cannot tell why|does not accept an option)"
   FAIL_REGULAR_EXPRESSION "bbnc bug")
 
+# 생성 C에는 use한 std 모듈만 들어간다
+add_test(NAME emit/no_unused_modules COMMAND bbnc emit-c hello.bbn WORKING_DIRECTORY ${run_dir})
+set_tests_properties(emit/no_unused_modules PROPERTIES
+  PASS_REGULAR_EXPRESSION "int main" FAIL_REGULAR_EXPRESSION "bbn_std_fs_")
+add_test(NAME emit/used_module COMMAND bbnc emit-c wordcount.bbn WORKING_DIRECTORY ${run_dir})
+set_tests_properties(emit/used_module PROPERTIES PASS_REGULAR_EXPRESSION "bbn_std_fs_ReadFile\\(\"wordcount.bbn:")
+
 # 기대 출력 갱신: tools/dev.sh golden
 if(BBN_UPDATE_CMDS)
   add_custom_target(update-golden ${BBN_UPDATE_CMDS} DEPENDS bbnc VERBATIM)

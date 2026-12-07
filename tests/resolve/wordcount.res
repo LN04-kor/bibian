@@ -32,7 +32,7 @@
 24:5 type str -> builtin
 24:9 decl local text
 24:21 name fs -> module fs 3:1
-24:21 call ReadFile -> builtin
+24:21 call ReadFile -> func ReadFile <std.fs>:1:12
 25:5 name io -> module io 2:1
 25:5 call PrintLn -> builtin
 25:27 call CountWords -> func CountWords 9:5

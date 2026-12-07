@@ -365,9 +365,17 @@ static void emit_convert(Emit *e, const IrInst *in) {
     buf_free(&ty);
 }
 
+static bool is_extern(Emit *e, DeclId d) {
+    const Decl *dl = decl(e, d);
+    return dl->kind == D_FUNC && (ast_node(e->ir->ast, dl->node)->flags & FF_EXTERN);
+}
+
 static void fn_name(Emit *e, DeclId d, Buf *out) {
     const Decl *dl = decl(e, d);
-    if (dl->kind == D_METHOD) buf_printf(out, "bbn_m_%s_%s", sym(e, decl(e, dl->owner)->name), sym(e, dl->name));
+    if (is_extern(e, d)) {
+        NodeId use = ast_node(e->ir->ast, dl->node)->c;
+        buf_printf(out, "bbn_std_%s_%s", sym(e, ast_node(e->ir->ast, use)->name), sym(e, dl->name));
+    } else if (dl->kind == D_METHOD) buf_printf(out, "bbn_m_%s_%s", sym(e, decl(e, dl->owner)->name), sym(e, dl->name));
     else buf_printf(out, "bbn_f_%s", sym(e, dl->name));
 }
 
@@ -401,15 +409,6 @@ static void emit_call(Emit *e, const IrInst *in) {
         emit_convert(e, in);
         return;
     }
-    if (in->builtin == BI_READFILE) {
-        where(e, in->span, &w);
-        buf_putc(&w, '\0');
-        buf_printf(&c, "bbn_std_fs_ReadFile(%s, &(%s), &v%u, %s)", w.data, ps(e, &in->dst, &r), (unsigned)in->err,
-                   vs(e, &in->args[0].val, &a));
-        buf_putc(&c, '\0');
-        call_branches(e, in, c.data);
-        goto done;
-    }
     if (in->method) { /* 내장 메서드 */
         const char *m = sym(e, in->method);
         ps(e, &in->recv, &r);
@@ -442,6 +441,12 @@ static void emit_call(Emit *e, const IrInst *in) {
     fn_name(e, in->callee, &c);
     buf_putc(&c, '(');
     bool first = true;
+    if (is_extern(e, in->callee)) { /* std 함수: 첫 인자는 호출 위치 */
+        where(e, in->span, &w);
+        buf_putc(&w, '\0');
+        buf_puts(&c, w.data);
+        first = false;
+    }
     if (cd->kind == D_METHOD) {
         if (in->recv_self) buf_puts(&c, "self");
         else buf_printf(&c, "&(%s)", ps(e, &in->recv, &r));
@@ -797,7 +802,18 @@ void emit_c(const Ir *ir, Buf *out) {
     e.in = ir->in;
     e.out = out;
     buf_puts(out, (const char *)BBN_RT);
-    for (int m = 0; m < std_module_count(); m++) buf_puts(out, std_module_source(m)); /* 임시: 작업 3에서 use한 것만 */
+    /* use한 std 모듈의 C만 (모듈마다 한 번, 표 순서) */
+    const Ast *ast = ir->ast;
+    const Node *file = ast_node(ast, ast->root);
+    for (int m = 0; m < std_module_count(); m++) {
+        for (uint32_t i = 0; i < file->count; i++) {
+            if (std_use_module(ast, ir->in, ast_child(ast, file, i)) == m) {
+                buf_printf(out, "\n/* ---------- std.%s ---------- */\n", std_module_name(m));
+                buf_puts(out, std_module_source(m));
+                break;
+            }
+        }
+    }
     buf_puts(out, "\n/* ---------- 프로그램 ---------- */\n\n");
 
     uint32_t nt = type_count(e.tt);

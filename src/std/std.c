@@ -69,6 +69,34 @@ bool std_has_intrinsic(int m, const char *name) {
     return q.found;
 }
 
+typedef struct {
+    const char *name;
+    bool found;
+} FunctionQuery;
+
+/* 시그니처 줄의 함수 이름: '(' 바로 앞 낱말 */
+static void find_function(const char *s, size_t n, void *ctx) {
+    FunctionQuery *q = ctx;
+    if (is_intrinsic(s, n)) {
+        s += sizeof INTRINSIC - 1;
+        n -= sizeof INTRINSIC - 1;
+    } else {
+        const char *paren = memchr(s, '(', n);
+        if (!paren) return;
+        const char *b = paren;
+        while (b > s && b[-1] != ' ') b--;
+        n = (size_t)(paren - b);
+        s = b;
+    }
+    if (strlen(q->name) == n && memcmp(s, q->name, n) == 0) q->found = true;
+}
+
+bool std_has_function(int m, const char *name) {
+    FunctionQuery q = {name, false};
+    each_mark(m, find_function, &q);
+    return q.found;
+}
+
 int std_use_module(const Ast *ast, const Interner *in, NodeId use) {
     const Node *n = ast_node(ast, use);
     if (n->kind != N_USE || (n->flags & UF_FILE) || n->count != 2) return -1;

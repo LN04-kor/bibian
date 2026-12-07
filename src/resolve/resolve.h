@@ -7,7 +7,8 @@
  *   - 메서드 안에서 자기 구조체의 필드와 메서드는 이름만으로 쓴다.
  *   - `.` 뒤의 필드·메서드 이름과 구조체 리터럴의 필드 이름은 받는 값의 타입이 정하므로 types 단계가 푼다.
  *   - break/continue는 가장 안쪽 반복에 연결된다. 범위 반복의 시작·끝 값에서는 반복 변수가 보이지 않는다.
- *   - 라이브러리 함수는 use 한 모듈 이름을 붙여서만 부른다 (io.PrintLn). use에 { 목록 }이 있으면
+ *   - 라이브러리 함수는 use 한 모듈 이름을 붙여서만 부른다 (io.PrintLn). std 함수는 std_attach가 붙인
+ *     본문 없는 N_FUNC(FF_EXTERN)이고 전역 이름이 아니다. Print, PrintLn만 내장(Builtin)이다. use에 { 목록 }이 있으면
  *     목록의 함수만 부를 수 있다. 자동으로 보이는 라이브러리 함수는 없다 (Spec 6.11). */
 #ifndef BBN_RESOLVE_H
 #define BBN_RESOLVE_H
@@ -34,7 +35,6 @@ typedef enum {
     /* 함수 */
     BI_PRINT,
     BI_PRINTLN,
-    BI_READFILE,
     /* 변환 (BI_TOINT..BI_TOFLOAT, 순서는 아래 타입과 같다) */
     BI_TOINT,
     BI_TOI8,

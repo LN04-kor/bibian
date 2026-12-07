@@ -3,28 +3,19 @@
 
 #include <string.h>
 
+#include "std/std.h"
+
 typedef struct {
     Sym name;
     DeclId decl;
     uint32_t prev; /* 같은 이름의 바깥 지역 바인딩 (stack 번호 + 1, 없으면 0) */
 } Binding;
 
-/* 표준 라이브러리 (Spec 6.11). 함수는 내장(Builtin)으로 구현한다. */
-typedef struct {
-    const char *name; /* std 다음 낱말 */
-    Builtin funcs[4];
-} StdModule;
-
-static const StdModule STD[] = {
-    {"io", {BI_PRINT, BI_PRINTLN}},
-    {"fs", {BI_READFILE}},
-};
-enum { STD_COUNT = sizeof STD / sizeof STD[0] };
-
 typedef struct {
     DeclId module;
-    int std_index;
-    NodeId list; /* N_USE_LIST, 없으면 0 (전체) */
+    int std_index; /* std 모듈 번호 (std/std.h) */
+    NodeId use;    /* N_USE */
+    NodeId list;   /* N_USE_LIST, 없으면 0 (전체) */
 } UseInfo;
 
 typedef struct {
@@ -65,7 +56,7 @@ typedef struct {
 } Resolver;
 
 static const char *const BUILTIN_NAMES[BI_COUNT] = {
-    [BI_PRINT] = "Print", [BI_PRINTLN] = "PrintLn", [BI_READFILE] = "ReadFile",
+    [BI_PRINT] = "Print", [BI_PRINTLN] = "PrintLn",
     [BI_TOINT] = "ToInt", [BI_TOI8] = "ToI8",       [BI_TOI16] = "ToI16",     [BI_TOI32] = "ToI32",
     [BI_TOI64] = "ToI64", [BI_TOU8] = "ToU8",       [BI_TOU16] = "ToU16",     [BI_TOU32] = "ToU32",
     [BI_TOU64] = "ToU64", [BI_TOFLOAT] = "ToFloat", [BI_INT] = "int",         [BI_I8] = "i8",
@@ -76,7 +67,7 @@ static const char *const BUILTIN_NAMES[BI_COUNT] = {
 
 _Static_assert(BI_TOFLOAT - BI_TOINT == BI_FLOAT - BI_INT, "conversions must line up with types");
 
-static int std_module_of(Builtin b);
+static int std_module_of_name(const char *name);
 static bool module_call(Resolver *r, NodeId id);
 
 bool builtin_is_type(Builtin b) {
@@ -453,13 +444,13 @@ static void use_call(Resolver *r, NodeId id) {
     DeclId d = lookup(r, n->name);
     const char *s = sym_str(r->in, n->name);
     if (!d) {
-        int m = -1;
-        for (int b = BI_NONE + 1; b < BI_COUNT && m < 0; b++)
-            if (strcmp(BUILTIN_NAMES[b], s) == 0) m = std_module_of((Builtin)b);
-        if (m >= 0)
+        int m = std_module_of_name(s);
+        if (m >= 0) {
+            const char *mn = std_module_name(m);
             diag_error(r->diags, n->span, "R0002",
-                       "unknown name '%s'; it is in 'std.%s': add 'use std.%s' and call '%s.%s(...)'", s, STD[m].name,
-                       STD[m].name, STD[m].name, s);
+                       "unknown name '%s'; it is in 'std.%s': add 'use std.%s' and call '%s.%s(...)'", s, mn, mn, mn,
+                       s);
+        }
         else
             unknown_name(r, n, "R0002", "name", false);
     } else {
@@ -583,19 +574,28 @@ static void function(Resolver *r, NodeId id) {
     stack_pop_to(r, mark);
 }
 
-static int std_module_of(Builtin b) {
-    for (int m = 0; m < STD_COUNT; m++)
-        for (int i = 0; i < 4 && STD[m].funcs[i]; i++)
-            if (STD[m].funcs[i] == b) return m;
+/* 이름이 속한 std 모듈 (intrinsic 또는 시그니처). 없으면 -1 */
+static int std_module_of_name(const char *name) {
+    for (int m = 0; m < std_module_count(); m++)
+        if (std_has_function(m, name)) return m;
     return -1;
 }
 
-static Builtin std_find(Resolver *r, int m, Sym name) {
-    for (int i = 0; i < 4 && STD[m].funcs[i]; i++) {
-        const char *s = BUILTIN_NAMES[STD[m].funcs[i]];
-        if (strcmp(s, sym_str(r->in, name)) == 0) return STD[m].funcs[i];
+/* use u의 모듈에서 name인 함수: Print·PrintLn은 내장 선언, 그 밖은 std_attach가 붙인 외부 함수 선언. 없으면 0 */
+static DeclId std_find(Resolver *r, const UseInfo *u, Sym name) {
+    const char *s = sym_str(r->in, name);
+    if (std_has_intrinsic(u->std_index, s)) {
+        for (int b = BI_NONE + 1; b < BI_COUNT; b++)
+            if (strcmp(BUILTIN_NAMES[b], s) == 0) return r->builtin_decl[b];
+        return 0;
     }
-    return BI_NONE;
+    const Node *file = node_at(r, r->ast->root);
+    for (uint32_t i = 0; i < file->count; i++) {
+        NodeId it = ast_child(r->ast, file, i);
+        const Node *fn = node_at(r, it);
+        if (fn->kind == N_FUNC && (fn->flags & FF_EXTERN) && fn->c == u->use && fn->name == name) return r->decl_of[it];
+    }
+    return 0;
 }
 
 static const UseInfo *use_info(Resolver *r, DeclId module) {
@@ -612,15 +612,10 @@ static void use_decl(Resolver *r, NodeId id) {
         diag_error(r->diags, n->span, "R0014", "using files is not supported yet (planned for v0.2)");
         return;
     }
-    int m = -1;
-    if (n->count == 2 && strcmp(sym_str(r->in, node_at(r, ast_child(r->ast, n, 0))->name), "std") == 0) {
-        const char *last = sym_str(r->in, n->name);
-        for (int i = 0; i < STD_COUNT; i++)
-            if (strcmp(STD[i].name, last) == 0) m = i;
-    }
+    int m = std_use_module(r->ast, r->in, id);
     if (m < 0) {
         Buf avail = {0};
-        for (int i = 0; i < STD_COUNT; i++) buf_printf(&avail, "%sstd.%s", i ? ", " : "", STD[i].name);
+        for (int i = 0; i < std_module_count(); i++) buf_printf(&avail, "%sstd.%s", i ? ", " : "", std_module_name(i));
         buf_putc(&avail, '\0');
         diag_error(r->diags, n->span, "R0011", "unknown library; available: %s", avail.data);
         buf_free(&avail);
@@ -630,8 +625,8 @@ static void use_decl(Resolver *r, NodeId id) {
         const Node *lst = node_at(r, n->b);
         for (uint32_t i = 0; i < lst->count; i++) {
             const Node *it = node_at(r, ast_child(r->ast, lst, i));
-            if (!std_find(r, m, it->name))
-                diag_error(r->diags, it->span, "R0012", "'std.%s' has no function '%s'", STD[m].name,
+            if (!std_has_function(m, sym_str(r->in, it->name)))
+                diag_error(r->diags, it->span, "R0012", "'std.%s' has no function '%s'", std_module_name(m),
                            sym_str(r->in, it->name));
         }
     }
@@ -639,12 +634,12 @@ static void use_decl(Resolver *r, NodeId id) {
     if (old && decl_at(r, old)->kind == D_MODULE) {
         uint32_t line, col;
         source_line_col(r->sm, decl_span(r, old), &line, &col);
-        diag_error(r->diags, n->span, "R0001", "'std.%s' is already used at %u:%u; keep one 'use' line", STD[m].name,
+        diag_error(r->diags, n->span, "R0001", "'std.%s' is already used at %u:%u; keep one 'use' line", std_module_name(m),
                    line, col);
         return;
     }
     declare_global(r, D_MODULE, id);
-    UseInfo u = {r->decl_of[id], m, n->b};
+    UseInfo u = {r->decl_of[id], m, id, n->b};
     vec_push(&r->uses, u);
 }
 
@@ -659,7 +654,7 @@ static bool module_call(Resolver *r, NodeId id) {
     const UseInfo *u = use_info(r, d);
     const char *mod = sym_str(r->in, recv->name);
     const char *fn = sym_str(r->in, n->name);
-    Builtin b = u ? std_find(r, u->std_index, n->name) : BI_NONE;
+    DeclId b = u ? std_find(r, u, n->name) : 0;
     if (!b) {
         diag_error(r->diags, n->span, "R0012", "'std.%s' has no function '%s'", mod, fn);
     } else if (u->list) {
@@ -668,12 +663,12 @@ static bool module_call(Resolver *r, NodeId id) {
         for (uint32_t i = 0; i < lst->count; i++)
             if (node_at(r, ast_child(r->ast, lst, i))->name == n->name) ok = true;
         if (ok)
-            r->decl_of[id] = r->builtin_decl[b];
+            r->decl_of[id] = b;
         else
             diag_error(r->diags, n->span, "R0013", "'%s' is not in the list of 'use std.%s { ... }'; add it to the list",
                        fn, mod);
     } else {
-        r->decl_of[id] = r->builtin_decl[b];
+        r->decl_of[id] = b;
     }
     for (uint32_t i = 0; i < n->count; i++) resolve_node(r, ast_child(r->ast, n, i));
     return true;
@@ -684,6 +679,22 @@ static void declare_global(Resolver *r, DeclKind kind, NodeId node) {
     bool ok = check_new_name(r, n->name, n->span);
     DeclId id = new_decl(r, kind, n->name, node, 0, BI_NONE);
     if (ok) global_add(r, n->name, id);
+}
+
+/* std 외부 함수: 선언은 만들되 전역 이름으로 넣지 않는다 (모듈 이름으로만 부른다) */
+static void extern_decl(Resolver *r, NodeId id) {
+    new_decl(r, D_FUNC, node_at(r, id)->name, id, 0, BI_NONE);
+}
+
+/* 외부 함수의 타입만 푼다. 매개변수는 이름 검사 없이 선언만 만든다 (사용자 이름과 겹쳐도 된다) */
+static void extern_signature(Resolver *r, NodeId id) {
+    const Node *fn = node_at(r, id);
+    resolve_node(r, fn->a);
+    for (uint32_t i = 0; i < fn->count; i++) {
+        NodeId prm = ast_child(r->ast, fn, i);
+        resolve_node(r, node_at(r, prm)->a);
+        new_decl(r, D_PARAM, node_at(r, prm)->name, prm, 0, BI_NONE);
+    }
 }
 
 static void declare_members(Resolver *r, NodeId st) {
@@ -738,7 +749,7 @@ Resolved *resolve_file(Arena *arena, const Ast *ast, const SourceMap *sm, Intern
     for (int b = BI_NONE + 1; b < BI_COUNT; b++) {
         Sym s = intern(in, BUILTIN_NAMES[b], strlen(BUILTIN_NAMES[b]));
         r.builtin_decl[b] = new_decl(&r, D_BUILTIN, s, 0, 0, (Builtin)b);
-        if (std_module_of((Builtin)b) >= 0) continue; /* 라이브러리 함수는 모듈 이름으로만 */
+        if (std_module_of_name(BUILTIN_NAMES[b]) >= 0) continue; /* 라이브러리 함수는 모듈 이름으로만 */
         global_add(&r, s, r.builtin_decl[b]);
     }
 
@@ -748,6 +759,7 @@ Resolved *resolve_file(Arena *arena, const Ast *ast, const SourceMap *sm, Intern
         NodeId it = ast_child(ast, file, i);
         NodeKind k = ast_node(ast, it)->kind;
         if (k == N_USE) use_decl(&r, it);
+        else if (k == N_FUNC && (ast_node(ast, it)->flags & FF_EXTERN)) extern_decl(&r, it);
         else declare_global(&r, k == N_STRUCT ? D_STRUCT : D_FUNC, it);
     }
 
@@ -765,6 +777,7 @@ Resolved *resolve_file(Arena *arena, const Ast *ast, const SourceMap *sm, Intern
         NodeId it = ast_child(ast, file, i);
         NodeKind k = ast_node(ast, it)->kind;
         if (k == N_STRUCT) struct_bodies(&r, it);
+        else if (k == N_FUNC && (ast_node(ast, it)->flags & FF_EXTERN)) extern_signature(&r, it);
         else if (k != N_USE) function(&r, it);
     }
 

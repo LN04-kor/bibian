@@ -22,8 +22,10 @@ static bool is_decl_node(NodeKind k) {
 void types_dump(const Typed *t, const Resolved *res, const Ast *ast, const SourceMap *sm, const Interner *in,
                 Buf *out) {
     Vec(Entry) es = {0};
+    uint32_t main_file = ast_node(ast, ast->root)->span.file;
     for (NodeId id = 1; id < t->node_count; id++) {
         if (!t->expr_type[id] && !is_decl_node(ast_node(ast, id)->kind)) continue;
+        if (ast_node(ast, id)->span.file != main_file) continue; /* std 시그니처 */
         Entry e = {ast_node(ast, id)->span.lo, id};
         vec_push(&es, e);
     }

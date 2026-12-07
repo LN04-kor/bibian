@@ -17,6 +17,7 @@
 #include "driver/install.h"
 #include "driver/proc.h"
 #include "driver/sys.h"
+#include "std/std.h"
 
 typedef enum {
     ACT_CHECK,
@@ -442,6 +443,8 @@ static int compile(const Options *op, SourceMap *sm, uint32_t file) {
     Ast *ast = NULL;
     if (o.action != ACT_DUMP_TOKENS && diag_error_count(&diags) == 0)
         ast = parse_file(&arena, &toks, &in, &diags);
+    /* use한 std 모듈의 함수를 본문 없는 함수로 붙인다 (AST 덤프는 사용자 파일만 보인다) */
+    if (ast && o.action != ACT_DUMP_AST && diag_error_count(&diags) == 0) std_attach(&arena, ast, sm, &in, &diags);
     Resolved *res = NULL;
     if (ast && o.action != ACT_DUMP_AST && diag_error_count(&diags) == 0)
         res = resolve_file(&arena, ast, sm, &in, &diags);

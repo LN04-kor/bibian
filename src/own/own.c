@@ -758,7 +758,7 @@ void own_check(const Ast *ast, const Resolved *res, const Typed *typed, const So
         NodeId it = ast_child(ast, file, i);
         const Node *item = ast_node(ast, it);
         if (item->kind == N_FUNC) {
-            function(&o, it);
+            if (!(item->flags & FF_EXTERN)) function(&o, it);
         } else if (item->kind == N_STRUCT) {
             for (uint32_t j = 0; j < item->count; j++) {
                 NodeId m = ast_child(ast, item, j);

@@ -248,7 +248,7 @@ static void build_call(Lower *l, NodeId id, IrInst *in, bool keep_temp) {
         in->callee = callee;
         fn = nd(l, cd->node);
     }
-    if (n->kind == N_METHOD_CALL && cd->kind != D_BUILTIN) {
+    if (n->kind == N_METHOD_CALL && cd->kind != D_BUILTIN && cd->kind != D_FUNC) { /* io.F는 받는 값이 모듈 */
         IrVal r = lower_expr(l, n->a);
         in->has_recv = true;
         in->recv = to_place(l, r, nd(l, n->a)->span);
@@ -812,7 +812,7 @@ Ir *lower_program(Arena *arena, const Ast *ast, const Resolved *res, const Typed
         NodeId it = ast_child(ast, file, i);
         const Node *item = ast_node(ast, it);
         if (item->kind == N_FUNC) {
-            lower_function(&l, it, 0);
+            if (!(item->flags & FF_EXTERN)) lower_function(&l, it, 0); /* 외부 함수 본문은 std C에 있다 */
         } else if (item->kind == N_STRUCT) {
             for (uint32_t j = 0; j < item->count; j++) {
                 NodeId m = ast_child(ast, item, j);

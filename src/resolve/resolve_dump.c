@@ -14,8 +14,12 @@ static int by_position(const void *pa, const void *pb) {
     return a->id < b->id ? -1 : a->id > b->id;
 }
 
+/* 위치 "줄:열". 덤프하는 파일(main_file)이 아니면 앞에 파일 이름 ("<std.fs>:1:12") */
+static uint32_t main_file;
+
 static void put_pos(Buf *out, const SourceMap *sm, Span span) {
     uint32_t line, col;
+    if (span.file != main_file) buf_printf(out, "%s:", source_get(sm, span.file)->path);
     source_line_col(sm, span, &line, &col);
     buf_printf(out, "%u:%u", line, col);
 }
@@ -41,8 +45,10 @@ static const char *jump_word(NodeKind k) {
 
 void resolve_dump(const Resolved *r, const Ast *ast, const SourceMap *sm, const Interner *in, Buf *out) {
     Vec(Entry) es = {0};
+    main_file = ast_node(ast, ast->root)->span.file;
     for (NodeId id = 1; id < r->node_count; id++) {
         if (!r->decl_of[id] && !r->loop_of[id]) continue;
+        if (ast_node(ast, id)->span.file != main_file) continue; /* std 시그니처 */
         Entry e = {ast_node(ast, id)->span.lo, id};
         vec_push(&es, e);
     }

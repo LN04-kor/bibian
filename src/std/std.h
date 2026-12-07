@@ -24,6 +24,9 @@ void std_signatures(int m, Buf *out);
 /* "//bbn intrinsic <name>" 줄이 있는가 */
 bool std_has_intrinsic(int m, const char *name);
 
+/* intrinsic이거나 시그니처가 있는 함수 이름인가 */
+bool std_has_function(int m, const char *name);
+
 /* use std.<m> 노드가 가리키는 모듈 번호. std 모듈 use가 아니거나 없는 모듈이면 -1 */
 int std_use_module(const Ast *ast, const Interner *in, NodeId use);
 

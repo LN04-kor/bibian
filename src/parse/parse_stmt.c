@@ -198,6 +198,10 @@ static NodeId simple_statement(Parser *p) {
 
 static NodeId statement(Parser *p) {
     const Token *t = p_peek(p, 0);
+    if (p_at_pub_marker(p)) {
+        p_error(p, t->span, "P0026", "'pubSOF' and 'pubEOF' go at the top level, outside structs and functions");
+        return 0;
+    }
     switch (t->kind) {
     case TK_LBRACE:
         return p_block(p);
@@ -224,10 +228,7 @@ static NodeId statement(Parser *p) {
     }
     case TK_FREE:
         return free_stmt(p);
-    case TK_PUBSOF:
-    case TK_PUBEOF:
-        p_error(p, t->span, "P0026", "'pubSOF' and 'pubEOF' go at the top level, outside structs and functions");
-        return 0;
+
     default:
         return simple_statement(p);
     }

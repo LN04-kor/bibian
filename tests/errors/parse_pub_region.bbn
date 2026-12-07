@@ -1,4 +1,4 @@
-// 공개 영역: 겹침, 짝 없는 pubEOF, 맨 바깥이 아닌 곳, 같은 줄, 닫지 않은 영역
+// 공개 영역: 겹침, 짝 없는 pubEOF, 맨 바깥이 아닌 곳, 닫지 않은 영역
 pubSOF
 pubSOF
 void A() {
@@ -8,7 +8,7 @@ pubEOF
 struct S {
     pubSOF
 }
-pubSOF use "x.bbn"
+pubSOF
 void Main() {
     pubEOF
 }

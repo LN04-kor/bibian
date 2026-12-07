@@ -60,6 +60,25 @@ foreach(t IN LISTS run_tests)
   endif()
 endforeach()
 
+# C 컴파일러 실패 분류: 사용자 환경 탓인 실패를 "bbnc bug"라고 하지 않는다.
+# 컴파일러마다 자기 메시지가 달라 골든 대신 정규식으로 본다 (종료 코드는 1).
+set(run_dir "${CMAKE_CURRENT_LIST_DIR}/run")
+add_test(NAME run/cc_no_out_dir COMMAND bbnc build hello.bbn -o bbn-no-such-dir/x WORKING_DIRECTORY ${run_dir})
+set_tests_properties(run/cc_no_out_dir PROPERTIES
+  ENVIRONMENT "BBN_CC=${CMAKE_C_COMPILER}"
+  PASS_REGULAR_EXPRESSION "error: cannot write the compiled program"
+  FAIL_REGULAR_EXPRESSION "bbnc bug")
+add_test(NAME run/cc_bad_option COMMAND bbnc run hello.bbn WORKING_DIRECTORY ${run_dir})
+set_tests_properties(run/cc_bad_option PROPERTIES
+  ENVIRONMENT "BBN_CC=${CMAKE_C_COMPILER};BBN_CFLAGS=--bbn-no-such-option"
+  PASS_REGULAR_EXPRESSION "does not accept an option.*note: BBN_CFLAGS is set"
+  FAIL_REGULAR_EXPRESSION "bbnc bug")
+add_test(NAME run/cc_not_a_compiler COMMAND bbnc run hello.bbn WORKING_DIRECTORY ${run_dir})
+set_tests_properties(run/cc_not_a_compiler PROPERTIES
+  ENVIRONMENT "BBN_CC=${CMAKE_COMMAND}"
+  PASS_REGULAR_EXPRESSION "error: the C compiler .*(cannot tell why|does not accept an option)"
+  FAIL_REGULAR_EXPRESSION "bbnc bug")
+
 # 기대 출력 갱신: tools/dev.sh golden
 if(BBN_UPDATE_CMDS)
   add_custom_target(update-golden ${BBN_UPDATE_CMDS} DEPENDS bbnc VERBATIM)

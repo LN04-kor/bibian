@@ -73,6 +73,7 @@ bbnc run hello.bbn
 
 - **`bbnc`를 찾을 수 없다고 나옴**: 설치 후 새 터미널(새 PowerShell 창)을 엽니다. 그래도 안 되면 `bbnc doctor`가 알려 주는 폴더를 PATH에 넣습니다. Linux/macOS는 `~/.local/bin`입니다.
 - **C 컴파일러 오류**: `bbnc doctor`로 무엇이 빠졌는지 보고 `bbnc doctor --fix`로 설치합니다.
+- **"the compiled program could not be started" (Linux)**: 임시 폴더(`/tmp`)가 프로그램 실행을 막아 둔 경우입니다. `TMPDIR`을 다른 폴더로 바꾸거나 `bbnc build`로 만든 뒤 직접 실행합니다.
 - **Windows "PC 보호" 창**: 서명되지 않은 프로그램이라 뜹니다. **추가 정보 → 실행**을 누릅니다.
 - **macOS에서 "확인되지 않은 개발자"**: 시스템 설정 → 개인정보 보호 및 보안에서 **그래도 열기**를 누릅니다.
 - **Smart App Control(스마트 앱 컨트롤)이 켜진 Windows**: 지금은 지원하지 않습니다. 서명되지 않은 bbnc와 bbnc가 만든 프로그램이 막힙니다.

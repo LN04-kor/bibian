@@ -46,9 +46,9 @@ static char *explain_line(const char *text) {
     return first_line(text, "error: ");
 }
 
-int doctor_smoke(char **detail, bool *headers_missing) {
+int doctor_smoke(char **detail, bool *fixable) {
     *detail = NULL;
-    if (headers_missing) *headers_missing = false;
+    if (fixable) *fixable = false;
     char dir[1024];
     if (proc_temp_dir(dir, sizeof dir) != 0) {
         *detail = first_line("cannot create a temporary folder", NULL);
@@ -75,7 +75,10 @@ int doctor_smoke(char **detail, bool *headers_missing) {
     } else {
         if (e && *e) {
             *detail = explain_line(e);
-            if (headers_missing) *headers_missing = cc_classify(0, 0, e, false, 0) == CC_FAIL_HEADERS;
+            if (fixable) {
+                CcFail f = cc_classify(0, 0, e, false, 0);
+                *fixable = f == CC_FAIL_HEADERS || f == CC_FAIL_TOOLCHAIN;
+            }
         } else {
             *detail = first_line("the test program printed something unexpected", NULL);
         }
@@ -116,7 +119,7 @@ static bool on_path(const char *self) {
 }
 
 /* 한 번 점검해서 출력한다. 모두 정상이면 true. *cc_ok에 컴파일러가 동작하는지 */
-static bool check(bool *cc_ok, bool *headers_missing) {
+static bool check(bool *cc_ok, bool *fixable) {
     char *self = sys_self_path();
     printf("bbnc %s\n", BBN_VERSION);
     printf("location: %s\n", self ? self : "unknown");
@@ -132,9 +135,11 @@ static bool check(bool *cc_ok, bool *headers_missing) {
     else puts("C compiler: not found");
     free(ver);
     free(cc);
+    const char *flags = getenv("BBN_CFLAGS");
+    if (flags && *flags) printf("BBN_CFLAGS: %s\n", flags);
 
     char *detail = NULL;
-    int smoke = doctor_smoke(&detail, headers_missing);
+    int smoke = doctor_smoke(&detail, fixable);
     if (smoke == 0) puts("test program: ok");
     else printf("test program: failed: %s\n", detail ? detail : "unknown");
     free(detail);
@@ -142,18 +147,21 @@ static bool check(bool *cc_ok, bool *headers_missing) {
 }
 
 int doctor_run(bool fix, bool yes) {
-    bool cc_ok, headers_missing;
-    bool ok = check(&cc_ok, &headers_missing);
+    bool cc_ok, fixable;
+    bool ok = check(&cc_ok, &fixable);
     if (ok) {
         puts("everything works.");
         return 0;
     }
     if (!fix) {
-        puts("run 'bbnc doctor --fix' to install what is missing.");
+        if (cc_ok && !fixable)
+            puts("the C compiler runs but the test program failed; see the reason above.");
+        else
+            puts("run 'bbnc doctor --fix' to install what is missing.");
         return 1;
     }
     putchar('\n');
-    if (cc_ok && !headers_missing) {
+    if (cc_ok && !fixable) {
         puts("the C compiler runs but the test program failed; see the reason above.");
         return 1;
     }
@@ -164,7 +172,7 @@ int doctor_run(bool fix, bool yes) {
     }
     if (cc_fix_run(yes) != 0) return 1;
     putchar('\n');
-    ok = check(&cc_ok, &headers_missing);
+    ok = check(&cc_ok, &fixable);
     puts(ok ? "everything works." : "run 'bbnc doctor --fix' to install what is missing.");
     return ok ? 0 : 1;
 }

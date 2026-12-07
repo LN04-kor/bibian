@@ -1,3 +1,4 @@
 ^bbnc .*=>bbnc VERSION
 ^location: .*=>location: PATH
 ^on PATH: .*=>on PATH: ANY
+^BBN_CFLAGS: .*=>BBN_CFLAGS: FLAGS

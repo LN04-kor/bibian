@@ -1,5 +1,5 @@
 move_flow.bbn:17:15: error[O0001]: 'a' was moved at 17:12 and cannot be used; assign a new value first
-move_flow.bbn:29:16: error[O0001]: 'c' was moved at 28:25 and cannot be used; assign a new value first (moved in one branch)
-move_flow.bbn:32:16: error[O0001]: 'd' was moved at 31:14 and cannot be used; assign a new value first
-move_flow.bbn:41:16: error[O0001]: 'f' was moved at 35:18 and cannot be used; assign a new value first (moved in one branch)
+move_flow.bbn:29:17: error[O0001]: 'c' was moved at 28:25 and cannot be used; assign a new value first (moved in one branch)
+move_flow.bbn:32:17: error[O0001]: 'd' was moved at 31:14 and cannot be used; assign a new value first
+move_flow.bbn:41:17: error[O0001]: 'f' was moved at 35:18 and cannot be used; assign a new value first (moved in one branch)
 exit: 1

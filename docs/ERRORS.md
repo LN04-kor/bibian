@@ -43,8 +43,8 @@
 | P0017 | expected 'loop range(int i = 0 until n) { }' or 'loop (condition) { }' | 4 |
 | P0018 | 'mut' can only mark a method | 3 |
 | P0019 | expected '=' and a start value / expected 'until' and an end value; write 'loop range(int i = 0 until n) { }' | 5 |
-| R0001 | 'x' is already declared at L:C; choose another name / 'x' is a built-in name; choose another name (같은 블록 중복과 가리기 모두) / 'std.io' is already used at L:C; keep one 'use' line | 5 |
-| R0002 | unknown name 'x'[; did you mean 'y'?] / 라이브러리 함수면 add 'use std.io' and call 'io.X(...)' | 5 |
+| R0001 | 'x' is already declared at L:C; choose another name / 'x' is a built-in name; choose another name (같은 블록 중복과 가리기 모두) / 'std::io' is already used at L:C; keep one 'use' line | 5 |
+| R0002 | unknown name 'x'[; did you mean 'y'?] / 라이브러리 함수면 add 'use std::io' and call 'io::X(...)' | 5 |
 | R0003 | program has no 'Main' function; add 'void Main() { }' (위치 1:1) | 5 |
 | R0004 | unknown type 'X'[; did you mean 'Y'?] / 'x' is not a type | 5 |
 | R0005 | 'x' is not a function / 'S' is a struct, not a function; create it with 'S{...}' / 'int' is a type, not a function; convert with 'ToInt(x)' | 5 |
@@ -86,10 +86,13 @@
 | P0021 | empty list; remove '{}' to use the whole library | 6+ |
 | P0022 | 'or' block takes no name; write 'or { ... }' | 7+ |
 | P0023 | nesting is too deep (more than 1000 levels); split the expression or block | 6+ |
-| R0011 | unknown library; available: std.io, std.fs | 6+ |
-| R0012 | 'std.io' has no function 'X' | 6+ |
-| R0013 | 'X' is not in the list of 'use std.io { ... }'; add it to the list | 6+ |
+| P0024 | library paths use '::'; write 'use std::io' / expected '(' after 'io::F' / only a library name can come before '::' | 0.0.3 |
+| R0011 | unknown library; available: std::fs, std::io, std::text | 6+ |
+| R0012 | 'std::io' has no function 'X' | 6+ |
+| R0013 | 'X' is not in the list of 'use std::io { ... }'; add it to the list | 6+ |
 | R0014 | using files is not supported yet (planned for v0.2) | 6+ |
+| R0015 | 'io' is a library; write 'io::F(...)' (옛 표기 io.F) | 0.0.3 |
+| R0016 | library 'fs' is not used; add 'use std::fs' at the top / unknown library 'x' | 0.0.3 |
 | O0001 | 'a' was moved/freed at L:C and cannot be used; assign a new value first[ (moved in one branch) / (moved in a previous iteration)] | 7 |
 | O0002 | parameter 's' takes ownership; write 'F(<-a)' | 7 |
 | O0003 | parameter 's' only borrows; remove '<-' / 'PrintLn' only borrows its arguments | 7 |

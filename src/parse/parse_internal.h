@@ -12,7 +12,7 @@
  *   P0017 expected a loop form                    P0018 'mut' can only mark a method
  *   P0019 loop range 형태                          P0020 'use' must come before other declarations
  *   P0021 empty use list                          P0022 'or' block takes no name
- *   P0023 nesting too deep (P_MAX_DEPTH)
+ *   P0023 nesting too deep (P_MAX_DEPTH)          P0024 '::' misuse / 'use std.io' (write std::io)
  */
 #ifndef BBN_PARSE_INTERNAL_H
 #define BBN_PARSE_INTERNAL_H

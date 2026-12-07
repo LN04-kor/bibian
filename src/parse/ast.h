@@ -50,7 +50,7 @@ typedef enum {
     N_STR,         /* name: 값 */
     N_BOOL,        /* flags: 0 또는 1 */
     N_CALL,        /* name: 함수 이름, list: N_ARG */
-    N_METHOD_CALL, /* a: 받는 값, name: 메서드, list: N_ARG */
+    N_METHOD_CALL, /* a: 받는 값, name: 메서드, list: N_ARG. flags: MCF_PATH면 io::F(...) (a는 라이브러리 이름 N_NAME) */
     N_ARG,         /* a: 값, flags: AF_MOVE */
     N_FIELD_ACCESS, /* a: 값, name: 필드 */
     N_INDEX,       /* a: 배열, b: 위치 */
@@ -72,6 +72,7 @@ enum {
     UF_FILE = 1u << 0,
     FIF_MOVE = 1u << 0,
     FF_EXTERN = 1u << 1,
+    MCF_PATH = 1u << 0,
 };
 
 typedef struct {

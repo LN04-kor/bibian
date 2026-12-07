@@ -1,10 +1,10 @@
-use std.io
+use std::io
 
 struct Handle {
     str name
 
     mut void Drop() {
-        io.PrintLn("drop ", name)
+        io::PrintLn("drop ", name)
     }
 }
 
@@ -19,7 +19,7 @@ Handle Open(str name) {
 }
 
 void Take(Handle h <-) {
-    io.PrintLn("took ", h.name)
+    io::PrintLn("took ", h.name)
 }
 
 void Main() {
@@ -27,7 +27,7 @@ void Main() {
     Handle b <- Open("b")
     if (true) {
         Handle c <- Open("c")
-        io.PrintLn("inner")
+        io::PrintLn("inner")
     }
     Take(<-a)
     Handle x <- Open("x")
@@ -37,5 +37,5 @@ void Main() {
     Handle z <- Open("z")
     hs.Push(<-z)
     free(b)
-    io.PrintLn("end")
+    io::PrintLn("end")
 }

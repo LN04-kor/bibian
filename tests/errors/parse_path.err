@@ -1,0 +1,2 @@
+parse_path.bbn:1:8: error[P0024]: library paths use '::'; write 'use std::io'
+exit: 1

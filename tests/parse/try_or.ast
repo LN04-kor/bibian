@@ -1,18 +1,18 @@
 FILE 1:1
   USE 1:1 io
     USE_SEG 1:5 std
-    USE_SEG 1:9 io
+    USE_SEG 1:10 io
   USE 2:1 fs
     USE_SEG 2:5 std
-    USE_SEG 2:9 fs
+    USE_SEG 2:10 fs
   FUNC 4:13 Main -> void|Fail
     body: BLOCK 4:20
       VAR 5:9 text str move
         init: TRY 5:17
-          METHOD_CALL 5:21 ReadFile
+          METHOD_CALL 5:21 ::ReadFile
             recv: NAME 5:21 fs
-            ARG 5:33
-              STR 5:33 "a.txt"
+            ARG 5:34
+              STR 5:34 "a.txt"
       VAR 6:9 n int
         init: TRY 6:13
           CALL 6:17 Parse
@@ -29,10 +29,10 @@ FILE 1:1
               STR 7:26 ""
           or-block: BLOCK 7:33
             EXPR_STMT 8:9
-              METHOD_CALL 8:9 PrintLn
+              METHOD_CALL 8:9 ::PrintLn
                 recv: NAME 8:9 io
-                ARG 8:20
-                  STR 8:20 "rename failed"
+                ARG 8:21
+                  STR 8:21 "rename failed"
       EXPR_STMT 10:5
         TRY 10:5
           CALL 10:9 Save

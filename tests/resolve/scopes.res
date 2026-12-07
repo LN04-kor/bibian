@@ -33,13 +33,13 @@
 21:13 decl local step
 22:9 name io -> module io 1:1
 22:9 call PrintLn -> builtin
-22:20 name step -> local step 21:13
+22:21 name step -> local step 21:13
 24:9 type int -> builtin
 24:13 decl local step
 25:9 name io -> module io 1:1
 25:9 call PrintLn -> builtin
-25:20 name step -> local step 24:13
+25:21 name step -> local step 24:13
 27:5 name io -> module io 1:1
 27:5 call PrintLn -> builtin
-27:16 name total -> local total 9:9
+27:17 name total -> local total 9:9
 exit: 0

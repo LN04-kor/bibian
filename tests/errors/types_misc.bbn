@@ -1,4 +1,4 @@
-use std.io
+use std::io
 
 struct Node {
     Node next
@@ -24,7 +24,7 @@ str Name() {
 }
 
 void Main(int x) {
-    io.Print(Fail("x"))
+    io::Print(Fail("x"))
     NoReturn(1, 2)
     int[] xs = []
     xs.Pop()
@@ -42,6 +42,6 @@ void Main(int x) {
     str u = Name()
     bool z = ToU8(1) == 1
     int q = ToInt("5")
-    io.PrintLn(p)
+    io::PrintLn(p)
     return 1
 }

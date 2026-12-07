@@ -1,0 +1,9 @@
+use std::io
+use std::text
+
+void Main() {
+    str text = "a b"
+    str io = "x"
+    str[] w <- text::Split(text, " ")
+    io::PrintLn(w.Len(), io)
+}

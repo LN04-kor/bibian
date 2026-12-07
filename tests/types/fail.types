@@ -27,7 +27,7 @@
 24:9 VAR text : str
 24:17 TRY : str
 24:21 METHOD_CALL ReadFile : str | Fail
-24:33 STR : str
+24:34 STR : str
 25:9 VAR n : int
 25:13 TRY : int
 25:17 CALL Parse : int | Fail
@@ -42,14 +42,14 @@
 27:25 NAME kim : Student
 27:30 STR : str
 28:9 METHOD_CALL PrintLn : void
-28:20 STR : str
+28:21 STR : str
 30:5 TRY : int
 30:9 CALL Parse : int | Fail
 30:15 NAME text : str
 31:5 METHOD_CALL PrintLn : void
-31:16 NAME n : int
-31:19 NAME kim : Student
-31:19 FIELD_ACCESS name : str
+31:17 NAME n : int
+31:20 NAME kim : Student
+31:20 FIELD_ACCESS name : str
 34:13 FUNC Main : void | Fail
 35:5 TRY : void
 35:9 CALL Run : void | Fail

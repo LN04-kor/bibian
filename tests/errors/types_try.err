@@ -1,4 +1,4 @@
-types_try.bbn:5:17: error[T0010]: 'fs.ReadFile' can fail; write 'try fs.ReadFile(...)'
+types_try.bbn:5:17: error[T0010]: 'fs::ReadFile' can fail; write 'try fs::ReadFile(...)'
 types_try.bbn:7:13: error[T0011]: 'Len' cannot fail; remove 'try'
 types_try.bbn:8:14: error[T0014]: 'try' without 'or' needs a function that returns '... | Fail'; add 'or <value>' or make 'Main' return 'void | Fail'
 types_try.bbn:9:13: error[T0015]: 'or { }' can only be used in a statement or an assignment; use 'or <value>' here

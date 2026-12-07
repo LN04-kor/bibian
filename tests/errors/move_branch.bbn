@@ -1,4 +1,4 @@
-use std.io
+use std::io
 
 void Main() {
     str a = "hi"
@@ -6,11 +6,11 @@ void Main() {
     if (flag) {
         str b <- a
     }
-    io.PrintLn(a)
+    io::PrintLn(a)
     str c = "x"
     if (flag) {
         str d <- c
         return
     }
-    io.PrintLn(c)
+    io::PrintLn(c)
 }

@@ -1,9 +1,9 @@
-use std.io
-use std.fs
+use std::io
+use std::fs
 
 int | Fail Count(str path) {
     int[] seen = []
-    str text <- try fs.ReadFile(path)
+    str text <- try fs::ReadFile(path)
     seen.Push(text.ByteLen())
     return seen.Len()
 }
@@ -24,7 +24,7 @@ void Main() {
     int n = try Count("a.txt") or 0
     Student kim = Student{name: "Kim"}
     kim <- try Rename(<-kim, "") or {
-        io.PrintLn("rename failed")
+        io::PrintLn("rename failed")
     }
-    io.PrintLn(n, kim.name)
+    io::PrintLn(n, kim.name)
 }

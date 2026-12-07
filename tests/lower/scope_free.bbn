@@ -1,11 +1,11 @@
-use std.io
+use std::io
 
 void Main() {
     str a = "outer"
     if (a.ByteLen() > 0) {
         int[] b = [1, 2]
         b.Push(3)
-        io.PrintLn(b.Len())
+        io::PrintLn(b.Len())
     }
     loop range(int i = 0 until 3) {
         str c = a
@@ -13,6 +13,6 @@ void Main() {
         if (i == 1) {
             continue
         }
-        io.PrintLn(c, i)
+        io::PrintLn(c, i)
     }
 }

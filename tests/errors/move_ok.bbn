@@ -1,4 +1,4 @@
-use std.io
+use std::io
 
 struct Student {
     str name
@@ -23,10 +23,10 @@ void Main() {
     Student backup = kim
     backup.AddScore(70)
     kim <- try Rename(<-kim, "") or {
-        io.PrintLn("rename failed")
+        io::PrintLn("rename failed")
     }
     Student moved <- kim
-    io.PrintLn(moved.name, " ", backup.scores.Len())
+    io::PrintLn(moved.name, " ", backup.scores.Len())
     str t = "a"
     loop range(int i = 0 until 2) {
         str u <- t

@@ -1,4 +1,4 @@
-use std.io
+use std::io
 
 void Main() {
     int a = 1
@@ -23,11 +23,11 @@ void Main() {
         continue
     }
     loop range(int i = 0 until xs.Len()) {
-        io.PrintLn(xs[i])
+        io::PrintLn(xs[i])
     }
     free(xs)
     {
-        io.PrintLn("bye")
+        io::PrintLn("bye")
     }
     free(s)
     {

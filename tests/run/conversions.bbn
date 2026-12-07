@@ -1,10 +1,10 @@
-use std.io
+use std::io
 
 void Main() {
     str a = "abc"
     str b = "ab"
-    io.PrintLn(a == b, " ", a == "abc", " ", a.ByteAt(1))
-    io.PrintLn(ToI32(-5), " ", ToU16(65535), " ", ToFloat(3), " ", ToInt(2.9))
+    io::PrintLn(a == b, " ", a == "abc", " ", a.ByteAt(1))
+    io::PrintLn(ToI32(-5), " ", ToU16(65535), " ", ToFloat(3), " ", ToInt(2.9))
     i64 big = 300
-    io.PrintLn(ToU8(big))
+    io::PrintLn(ToU8(big))
 }

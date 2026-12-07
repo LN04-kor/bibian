@@ -1,10 +1,10 @@
 FILE 2:1
   USE 2:1 io
     USE_SEG 2:5 std
-    USE_SEG 2:9 io
+    USE_SEG 2:10 io
   USE 3:1 fs
     USE_SEG 3:5 std
-    USE_SEG 3:9 fs
+    USE_SEG 3:10 fs
   FUNC 5:6 IsSpace -> bool
     PARAM 5:17 c u8
     body: BLOCK 5:20
@@ -66,17 +66,17 @@ FILE 2:1
     body: BLOCK 23:20
       VAR 24:9 text str move
         init: TRY 24:17
-          METHOD_CALL 24:21 ReadFile
+          METHOD_CALL 24:21 ::ReadFile
             recv: NAME 24:21 fs
-            ARG 24:33
-              STR 24:33 "input.txt"
+            ARG 24:34
+              STR 24:34 "input.txt"
       EXPR_STMT 25:5
-        METHOD_CALL 25:5 PrintLn
+        METHOD_CALL 25:5 ::PrintLn
           recv: NAME 25:5 io
-          ARG 25:16
-            STR 25:16 "words: "
-          ARG 25:27
-            CALL 25:27 CountWords
-              ARG 25:38
-                NAME 25:38 text
+          ARG 25:17
+            STR 25:17 "words: "
+          ARG 25:28
+            CALL 25:28 CountWords
+              ARG 25:39
+                NAME 25:39 text
 exit: 0

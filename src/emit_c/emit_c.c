@@ -816,7 +816,7 @@ void emit_c(const Ir *ir, Buf *out) {
     for (int m = 0; m < std_module_count(); m++) {
         for (uint32_t i = 0; i < file->count; i++) {
             if (std_use_module(ast, ir->in, ast_child(ast, file, i)) == m) {
-                buf_printf(out, "\n/* ---------- std.%s ---------- */\n", std_module_name(m));
+                buf_printf(out, "\n/* ---------- std::%s ---------- */\n", std_module_name(m));
                 buf_puts(out, std_module_source(m));
                 break;
             }

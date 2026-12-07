@@ -1,4 +1,4 @@
-use std.io
+use std::io
 
 i32 Add(i32 a, i32 b) {
     return a + b
@@ -17,7 +17,7 @@ void Main() {
     int m = ToInt(k) + h
     u8 n = ToU8(d)
     i32 p = ToI32(3.7)
-    io.PrintLn(a, b, c, d, e, f, m, n, p)
+    io::PrintLn(a, b, c, d, e, f, m, n, p)
     loop range(u32 i = 0 until e) {
     }
 }

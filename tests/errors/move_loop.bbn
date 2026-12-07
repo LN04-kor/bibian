@@ -1,4 +1,4 @@
-use std.io
+use std::io
 
 void Consume(str s <-) {
 }
@@ -18,5 +18,5 @@ void Main() {
         Consume(<-c)
         break
     }
-    io.PrintLn(b, c)
+    io::PrintLn(b, c)
 }

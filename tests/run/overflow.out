@@ -1,2 +1,2 @@
-overflow.bbn:5:16: runtime error: integer overflow in '+'
+overflow.bbn:5:17: runtime error: integer overflow in '+'
 exit: 101

@@ -1,6 +1,6 @@
 // wordcount.bbn
-use std.io
-use std.fs
+use std::io
+use std::fs
 
 bool IsSpace(u8 c) {
     return c == ' ' || c == '\n' || c == '\t' || c == '\r'
@@ -21,6 +21,6 @@ int CountWords(str text) {             // 읽기 빌림: 복사 없음
 }
 
 void | Fail Main() {
-    str text <- try fs.ReadFile("input.txt")   // 소유권이 Main 블록으로
-    io.PrintLn("words: ", CountWords(text))
+    str text <- try fs::ReadFile("input.txt")   // 소유권이 Main 블록으로
+    io::PrintLn("words: ", CountWords(text))
 }                                           // text 해제

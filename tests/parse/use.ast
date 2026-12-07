@@ -1,11 +1,11 @@
 FILE 1:1
   USE 1:1 io
     USE_SEG 1:5 std
-    USE_SEG 1:9 io
+    USE_SEG 1:10 io
   USE 2:1 fs
     USE_SEG 2:5 std
-    USE_SEG 2:9 fs
-    only: USE_LIST 2:12
+    USE_SEG 2:10 fs
+    only: USE_LIST 2:13
       USE_ITEM 3:5 ReadFile
       USE_ITEM 4:5 ReadLine
   USE 6:1 "util.bbn"

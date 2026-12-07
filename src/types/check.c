@@ -305,13 +305,13 @@ static TypeId call_builtin(Checker *c, NodeId id, Builtin b) {
     }
 }
 
-/* 호출 이름: 라이브러리 함수면 "fs.ReadFile", 아니면 "ReadFile" */
+/* 호출 이름: 라이브러리 함수면 "fs::ReadFile", 아니면 "ReadFile" */
 static const char *callee_name(Checker *c, NodeId call) {
     const Node *n = nd(c, call);
     if (n->kind == N_METHOD_CALL && decl(c, decl_of(c, n->a))->kind == D_MODULE) {
         Buf *b = &c->names[c->name_ring++ % 4];
         b->len = 0;
-        buf_printf(b, "%s.%s", sym(c, nd(c, n->a)->name), sym(c, n->name));
+        buf_printf(b, "%s::%s", sym(c, nd(c, n->a)->name), sym(c, n->name));
         buf_putc(b, '\0');
         return b->data;
     }
@@ -342,11 +342,11 @@ static TypeId call(Checker *c, NodeId id, unsigned fl) {
 static TypeId method_call(Checker *c, NodeId id, unsigned fl) {
     const Node *n = nd(c, id);
     const Decl *lib = decl(c, decl_of(c, id));
-    if (lib->kind == D_BUILTIN) { /* io.PrintLn */
+    if (lib->kind == D_BUILTIN) { /* io::PrintLn */
         c->callee[id] = decl_of(c, id);
         return fail_result(c, id, call_builtin(c, id, lib->builtin), fl);
     }
-    if (lib->kind == D_FUNC) return fail_result(c, id, call_user(c, id, n, lib->node), fl); /* fs.ReadFile */
+    if (lib->kind == D_FUNC) return fail_result(c, id, call_user(c, id, n, lib->node), fl); /* fs::ReadFile */
     if (decl(c, decl_of(c, n->a))->kind == D_MODULE) { /* resolve가 이미 알렸다 */
         args_unchecked(c, n);
         return T_ERROR;

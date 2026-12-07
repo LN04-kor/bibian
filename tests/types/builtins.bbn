@@ -1,12 +1,12 @@
-use std.io
-use std.fs
+use std::io
+use std::fs
 
 void | Fail Main() {
-    str text <- try fs.ReadFile("input.txt")
+    str text <- try fs::ReadFile("input.txt")
     int[] xs = [1, 2, 3]
     xs.Push(4)
     u8 first = text.ByteAt(0)
-    io.PrintLn(xs[0] + xs.Len(), text.ByteLen(), first, ToU8(65), ToFloat(2))
+    io::PrintLn(xs[0] + xs.Len(), text.ByteLen(), first, ToU8(65), ToFloat(2))
     str copy = text
     free(copy)
 }

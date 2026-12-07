@@ -87,7 +87,7 @@ static NodeId struct_decl(Parser *p) {
     return st;
 }
 
-/* use std.io [{ A, B }]  또는  use "file.bbn" */
+/* use std::io [{ A, B }]  또는  use "file.bbn" */
 static NodeId use_decl(Parser *p) {
     const Token *kw = p_advance(p);
     NodeId n = p_node(p, N_USE, kw->span);
@@ -101,13 +101,18 @@ static NodeId use_decl(Parser *p) {
     NodeVec segs = {0};
     for (;;) {
         const Token *seg = p_peek(p, 0);
-        if (!p_expect(p, TK_NAME, "P0005", "expected a library name like 'std.io' or a file path in quotes")) break;
+        if (!p_expect(p, TK_NAME, "P0005", "expected a library name like 'std::io' or a file path in quotes")) break;
         NodeId s = p_node(p, N_USE_SEG, seg->span);
         p_get(p, s)->name = seg->sym;
         p_get(p, n)->name = seg->sym; /* 별칭 = 마지막 낱말 */
         p_get(p, n)->span = p_join(kw->span, seg->span);
         vec_push(&segs, s);
-        if (!p_eat(p, TK_DOT)) break;
+        if (p_at(p, TK_DOT) && p_kind(p, 1) == TK_NAME) {
+            p_error(p, p_peek(p, 0)->span, "P0024", "library paths use '::'; write 'use %s::%s'",
+                    sym_str(p->in, seg->sym), sym_str(p->in, p_peek(p, 1)->sym));
+            break;
+        }
+        if (!p_eat(p, TK_COLONCOLON)) break;
     }
     p_set_list(p, n, &segs);
     vec_free(&segs);

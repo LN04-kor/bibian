@@ -1,12 +1,12 @@
-use std.io
+use std::io
 
 void Main() {
     str a = "hi"
     str b <- a
-    io.PrintLn(a)
+    io::PrintLn(a)
     a = "again"
-    io.PrintLn(a, b)
+    io::PrintLn(a, b)
     str c = "x"
     free(c)
-    io.PrintLn(c)
+    io::PrintLn(c)
 }

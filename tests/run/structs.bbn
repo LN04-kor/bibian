@@ -1,4 +1,4 @@
-use std.io
+use std::io
 
 struct Point {
     int x
@@ -23,13 +23,13 @@ void Main() {
     p.Move(5)
     Point q = p
     q.y = 10
-    io.PrintLn(p.x, " ", p.y, " ", p.Sum(), " ", q.Sum())
+    io::PrintLn(p.x, " ", p.y, " ", p.Sum(), " ", q.Sum())
     str n = "Kim"
     Student s = Student{name: <-n, scores: [90, 80]}
     Student t = s
     t.scores.Push(70)
     t.name = "Lee"
-    io.PrintLn(s.name, " ", s.scores.Len(), " ", t.name, " ", t.scores.Len())
+    io::PrintLn(s.name, " ", s.scores.Len(), " ", t.name, " ", t.scores.Len())
     Student u <- s
-    io.PrintLn(u.name)
+    io::PrintLn(u.name)
 }

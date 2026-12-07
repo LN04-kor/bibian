@@ -1,31 +1,31 @@
-use std.io
-use std.text
+use std::io
+use std::text
 
 void Show(str[] w) {
-    io.Print(w.Len(), ":")
+    io::Print(w.Len(), ":")
     loop range(int i = 0 until w.Len()) {
-        io.Print(" [", w[i], "]")
+        io::Print(" [", w[i], "]")
     }
-    io.PrintLn("")
+    io::PrintLn("")
 }
 
 void Main() {
-    str[] a <- text.Split("  1  2 ", " ")
+    str[] a <- text::Split("  1  2 ", " ")
     Show(a)
-    str[] b <- text.Split("1,,2", ",")
+    str[] b <- text::Split("1,,2", ",")
     Show(b)
-    str[] c <- text.Split("a--b----c", "--")
+    str[] c <- text::Split("a--b----c", "--")
     Show(c)
-    str[] d <- text.Split("", ",")
+    str[] d <- text::Split("", ",")
     Show(d)
-    str[] e <- text.Split("abc", ",")
+    str[] e <- text::Split("abc", ",")
     Show(e)
-    str[] f <- text.Split("가 나", " ")
+    str[] f <- text::Split("가 나", " ")
     Show(f)
-    str[] w <- text.Split("10 20 12", " ")
+    str[] w <- text::Split("10 20 12", " ")
     int sum = 0
     loop range(int i = 0 until w.Len()) {
         sum = sum + ToInt(w[i])
     }
-    io.PrintLn(sum)
+    io::PrintLn(sum)
 }

@@ -85,7 +85,28 @@ void p_args(Parser *p, NodeId call) {
 
 static NodeId postfix(Parser *p, NodeId e) {
     for (;;) {
-        if (p_at(p, TK_DOT)) {
+        if (p_at(p, TK_COLONCOLON)) { /* io::F(...): 라이브러리 함수 호출 */
+            const Token *colons = p_advance(p);
+            if (p_get(p, e)->kind != N_NAME) {
+                p_error(p, colons->span, "P0024", "only a library name can come before '::', like 'io::PrintLn(...)'");
+                return 0;
+            }
+            const Token *name = p_peek(p, 0);
+            if (!p_expect(p, TK_NAME, "P0005", "expected a function name after '::'")) return 0;
+            if (!p_at(p, TK_LPAREN)) {
+                p_error(p, p_peek(p, 0)->span, "P0024", "expected '(' after '%s::%s'; '::' calls a library function",
+                        sym_str(p->in, p_get(p, e)->name), sym_str(p->in, name->sym));
+                return 0;
+            }
+            p_advance(p);
+            NodeId m = p_node(p, N_METHOD_CALL, p_join(p_get(p, e)->span, name->span));
+            p_get(p, m)->a = e;
+            p_get(p, m)->name = name->sym;
+            p_get(p, m)->flags = MCF_PATH;
+            p_args(p, m);
+            if (p->failed) return 0;
+            e = m;
+        } else if (p_at(p, TK_DOT)) {
             p_advance(p);
             const Token *name = p_peek(p, 0);
             if (!p_expect(p, TK_NAME, "P0005", "expected a field or method name after '.'")) return 0;

@@ -22,8 +22,8 @@
 21:9 FIELD handle : int
 23:14 METHOD Drop : void
 24:9 METHOD_CALL PrintLn : void
-24:20 STR : str
-24:31 NAME handle : int
+24:21 STR : str
+24:32 NAME handle : int
 28:5 FUNC Open : Res
 28:14 PARAM h : int
 29:12 STRUCT_LIT : Res
@@ -39,10 +39,10 @@
 35:13 VAR backup : Student
 35:22 NAME kim : Student
 36:5 METHOD_CALL PrintLn : void
-36:16 NAME kim : Student
-36:16 FIELD_ACCESS name : str
-36:26 NAME backup : Student
-36:26 METHOD_CALL Total : int
+36:17 NAME kim : Student
+36:17 FIELD_ACCESS name : str
+36:27 NAME backup : Student
+36:27 METHOD_CALL Total : int
 37:9 VAR r : Res
 37:14 CALL Open : Res
 37:19 INT 3 : int

@@ -131,8 +131,10 @@ static void node(Dumper *d, NodeId id, int depth, const char *label) {
     case N_CALL:
     case N_STRUCT_LIT:
     case N_FIELD_ACCESS:
-    case N_METHOD_CALL:
         buf_printf(out, " %s", sym_str(in, n->name));
+        break;
+    case N_METHOD_CALL:
+        buf_printf(out, " %s%s", (n->flags & MCF_PATH) ? "::" : "", sym_str(in, n->name));
         break;
     case N_FIELD_INIT:
         buf_printf(out, " %s%s", sym_str(in, n->name), (n->flags & FIF_MOVE) ? " move" : "");

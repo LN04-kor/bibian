@@ -1,2 +1,2 @@
-convert_str_float.bbn:4:16: runtime error: cannot convert "1.5" to 'int'
+convert_str_float.bbn:4:17: runtime error: cannot convert "1.5" to 'int'
 exit: 101

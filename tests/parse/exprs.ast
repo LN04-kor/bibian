@@ -1,7 +1,7 @@
 FILE 1:1
   USE 1:1 io
     USE_SEG 1:5 std
-    USE_SEG 1:9 io
+    USE_SEG 1:10 io
   FUNC 3:6 Main -> void
     body: BLOCK 3:13
       VAR 4:9 a int
@@ -67,7 +67,7 @@ FILE 1:1
       VAR 16:11 e int[] move
         init: ARRAY_LIT 16:16
       EXPR_STMT 17:5
-        METHOD_CALL 17:5 Print
+        METHOD_CALL 17:5 ::Print
           recv: NAME 17:5 io
           ARG 18:9
             NAME 18:9 a

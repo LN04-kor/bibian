@@ -1,4 +1,4 @@
-use std.io
+use std::io
 
 int Add(int a, int b) {
     return a + b
@@ -14,9 +14,9 @@ void Main() {
     int neg = -5
     str s = "hi"
     if (s == "hi") {
-        io.PrintLn(s, n, c, f, ok, small, neg)
+        io::PrintLn(s, n, c, f, ok, small, neg)
     }
     loop range(u8 i = 0 until small) {
-        io.Print(i)
+        io::Print(i)
     }
 }

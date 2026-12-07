@@ -116,7 +116,7 @@ static void test_attach(void) {
     NodeId last;
     const Ast *ast;
     int errors;
-    CHECK(attach_count("use std.fs\nvoid Main() {\n}\n", &last, &ast, &errors) == 1);
+    CHECK(attach_count("use std::fs\nvoid Main() {\n}\n", &last, &ast, &errors) == 1);
     CHECK(errors == 0);
     if (last) {
         const Node *fn = ast_node(ast, last);
@@ -132,9 +132,9 @@ static void test_attach(void) {
     int io_funcs = 0;
     for (size_t i = 0; i < b.len; i++) io_funcs += b.data[i] == '\n';
     buf_free(&b);
-    CHECK(attach_count("use std.io\nvoid Main() {\n}\n", &last, &ast, &errors) == io_funcs);
+    CHECK(attach_count("use std::io\nvoid Main() {\n}\n", &last, &ast, &errors) == io_funcs);
     /* 같은 모듈 두 번, 없는 모듈: 한 번만 붙고 오류는 resolve가 낸다 */
-    CHECK(attach_count("use std.fs\nuse std.fs\nuse std.nope\nvoid Main() {\n}\n", &last, &ast, &errors) == 1);
+    CHECK(attach_count("use std::fs\nuse std::fs\nuse std::nope\nvoid Main() {\n}\n", &last, &ast, &errors) == 1);
     CHECK(errors == 0);
 }
 

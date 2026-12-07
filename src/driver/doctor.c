@@ -11,7 +11,7 @@
 #include "driver/proc.h"
 #include "driver/sys.h"
 
-static const char SMOKE_PROGRAM[] = "use std.io\n\nvoid Main() {\n    io.PrintLn(\"bibian ok\")\n}\n";
+static const char SMOKE_PROGRAM[] = "use std::io\n\nvoid Main() {\n    io::PrintLn(\"bibian ok\")\n}\n";
 
 static char *read_all(const char *path) {
     FILE *f = fopen(path, "rb");

@@ -1,9 +1,9 @@
-use std.io {}
-use std.fs {
+use std::io {}
+use std::fs {
     ReadFile
 }
 
 void Main() {
 }
 
-use std.io
+use std::io

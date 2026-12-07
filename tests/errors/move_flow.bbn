@@ -1,4 +1,4 @@
-use std.io
+use std::io
 
 str Take(str s <-) {
     return s
@@ -23,13 +23,13 @@ void Main() {
         str x <- b
         b = "again"
     }
-    io.PrintLn(b)
+    io::PrintLn(b)
     str c = "c"
     int n = try Parse(<-c) or 0
-    io.PrintLn(c)
+    io::PrintLn(c)
     str d = "d"
     str e <- d
-    io.PrintLn(d)
+    io::PrintLn(d)
     str f = "f"
     if (n > 0) {
         str g <- f
@@ -38,5 +38,5 @@ void Main() {
     } else {
         return
     }
-    io.PrintLn(f)
+    io::PrintLn(f)
 }

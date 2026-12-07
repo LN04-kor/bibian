@@ -41,16 +41,16 @@
 16:9 BINARY == : bool
 16:14 STR : str
 17:9 METHOD_CALL PrintLn : void
-17:20 NAME s : str
-17:23 NAME n : int
-17:26 NAME c : u8
-17:29 NAME f : float
-17:32 NAME ok : bool
-17:36 NAME small : u8
-17:43 NAME neg : int
+17:21 NAME s : str
+17:24 NAME n : int
+17:27 NAME c : u8
+17:30 NAME f : float
+17:33 NAME ok : bool
+17:37 NAME small : u8
+17:44 NAME neg : int
 19:19 RANGE_VAR i : u8
 19:23 INT 0 : u8
 19:31 NAME small : u8
 20:9 METHOD_CALL Print : void
-20:18 NAME i : u8
+20:19 NAME i : u8
 exit: 0

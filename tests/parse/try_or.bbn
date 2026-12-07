@@ -1,11 +1,11 @@
-use std.io
-use std.fs
+use std::io
+use std::fs
 
 void | Fail Main() {
-    str text <- try fs.ReadFile("a.txt")
+    str text <- try fs::ReadFile("a.txt")
     int n = try Parse(text) or 0
     x <- try Rename(<-x, "") or {
-        io.PrintLn("rename failed")
+        io::PrintLn("rename failed")
     }
     try Save(text)
     return Fail("bad")

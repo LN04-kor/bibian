@@ -1,0 +1,7 @@
+use std::io
+
+void Main() {
+    io.PrintLn("old form")
+    fs::ReadFile("x")
+    nope::Run()
+}

@@ -47,10 +47,10 @@ irm https://raw.githubusercontent.com/LN04-kor/bibian/release/install.ps1 | iex
 `hello.bbn`:
 
 ```
-use std.io
+use std::io
 
 void Main() {
-    io.PrintLn("hello, bibian")
+    io::PrintLn("hello, bibian")
 }
 ```
 
@@ -60,24 +60,24 @@ bbnc run hello.bbn
 
 ### 입력 받기
 
-`io.Scan()`은 엔터까지 한 줄을 읽습니다. 숫자는 `ToInt`, `ToFloat`로 바꿉니다. 한 줄에 여러 값을 넣으면 `text.Split`으로 나눕니다.
+`io::Scan()`은 엔터까지 한 줄을 읽습니다. 숫자는 `ToInt`, `ToFloat`로 바꿉니다. 한 줄에 여러 값을 넣으면 `text::Split`으로 나눕니다.
 
 ```
-use std.io
-use std.text
+use std::io
+use std::text
 
 void Main() {
-    io.Print("나이: ")
-    int age = ToInt(io.Scan())
-    io.PrintLn("내년에 ", age + 1, "살")
+    io::Print("나이: ")
+    int age = ToInt(io::Scan())
+    io::PrintLn("내년에 ", age + 1, "살")
 
-    io.Print("숫자들: ")
-    str[] w <- text.Split(io.Scan(), " ")
+    io::Print("숫자들: ")
+    str[] w <- text::Split(io::Scan(), " ")
     int sum = 0
     loop range(int i = 0 until w.Len()) {
         sum = sum + ToInt(w[i])
     }
-    io.PrintLn("합계 ", sum)
+    io::PrintLn("합계 ", sum)
 }
 ```
 

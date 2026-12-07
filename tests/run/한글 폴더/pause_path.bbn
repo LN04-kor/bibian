@@ -1,8 +1,8 @@
-use std.io
-use std.fs
+use std::io
+use std::fs
 
 // run --pause는 이 파일의 폴더에서 실행한다: 상대 경로 input.txt가 이 폴더의 것이어야 한다
 void | Fail Main() {
-    str text <- try fs.ReadFile("input.txt")
-    io.Print(text)
+    str text <- try fs::ReadFile("input.txt")
+    io::Print(text)
 }

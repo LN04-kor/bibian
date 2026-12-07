@@ -1,3 +1,3 @@
 move_loop.bbn:9:19: error[O0001]: 'a' was moved at 9:19 and cannot be used; assign a new value first (moved in a previous iteration)
-move_loop.bbn:21:19: error[O0001]: 'c' was moved at 18:19 and cannot be used; assign a new value first
+move_loop.bbn:21:20: error[O0001]: 'c' was moved at 18:19 and cannot be used; assign a new value first
 exit: 1

@@ -68,6 +68,7 @@ static const char *const BUILTIN_NAMES[BI_COUNT] = {
 _Static_assert(BI_TOFLOAT - BI_TOINT == BI_FLOAT - BI_INT, "conversions must line up with types");
 
 static int std_module_of_name(const char *name);
+static const UseInfo *use_by_name(Resolver *r, Sym name);
 static bool module_call(Resolver *r, NodeId id);
 
 bool builtin_is_type(Builtin b) {
@@ -403,6 +404,12 @@ static void use_value(Resolver *r, NodeId id) {
     const Node *n = node_at(r, id);
     DeclId d = lookup(r, n->name);
     if (!d) {
+        if (use_by_name(r, n->name)) {
+            const char *m = sym_str(r->in, n->name);
+            diag_error(r->diags, n->span, "R0009", "'%s' is a library, not a value; call its functions like '%s::F(...)'",
+                       m, m);
+            return;
+        }
         unknown_name(r, n, "R0002", "name", false);
         return;
     }
@@ -414,11 +421,6 @@ static void use_value(Resolver *r, NodeId id) {
     }
     if (dl->kind == D_STRUCT) {
         diag_error(r->diags, n->span, "R0009", "'%s' is a struct, not a value; create it with '%s{...}'", s, s);
-        return;
-    }
-    if (dl->kind == D_MODULE) {
-        diag_error(r->diags, n->span, "R0009", "'%s' is a library, not a value; call its functions like '%s.F(...)'", s,
-                   s);
         return;
     }
     if (dl->kind == D_BUILTIN) {
@@ -448,7 +450,7 @@ static void use_call(Resolver *r, NodeId id) {
         if (m >= 0) {
             const char *mn = std_module_name(m);
             diag_error(r->diags, n->span, "R0002",
-                       "unknown name '%s'; it is in 'std.%s': add 'use std.%s' and call '%s.%s(...)'", s, mn, mn, mn,
+                       "unknown name '%s'; it is in 'std::%s': add 'use std::%s' and call '%s::%s(...)'", s, mn, mn, mn,
                        s);
         }
         else
@@ -598,13 +600,12 @@ static DeclId std_find(Resolver *r, const UseInfo *u, Sym name) {
     return 0;
 }
 
-static const UseInfo *use_info(Resolver *r, DeclId module) {
+/* 라이브러리 이름은 값·함수·타입과 다른 이름 공간에 있다 (io::F로만 쓴다). 이름으로 use를 찾는다 */
+static const UseInfo *use_by_name(Resolver *r, Sym name) {
     for (size_t i = 0; i < r->uses.len; i++)
-        if (r->uses.items[i].module == module) return &r->uses.items[i];
+        if (decl_at(r, r->uses.items[i].module)->name == name) return &r->uses.items[i];
     return NULL;
 }
-
-static void declare_global(Resolver *r, DeclKind kind, NodeId node);
 
 static void use_decl(Resolver *r, NodeId id) {
     const Node *n = node_at(r, id);
@@ -615,7 +616,7 @@ static void use_decl(Resolver *r, NodeId id) {
     int m = std_use_module(r->ast, r->in, id);
     if (m < 0) {
         Buf avail = {0};
-        for (int i = 0; i < std_module_count(); i++) buf_printf(&avail, "%sstd.%s", i ? ", " : "", std_module_name(i));
+        for (int i = 0; i < std_module_count(); i++) buf_printf(&avail, "%sstd::%s", i ? ", " : "", std_module_name(i));
         buf_putc(&avail, '\0');
         diag_error(r->diags, n->span, "R0011", "unknown library; available: %s", avail.data);
         buf_free(&avail);
@@ -626,37 +627,51 @@ static void use_decl(Resolver *r, NodeId id) {
         for (uint32_t i = 0; i < lst->count; i++) {
             const Node *it = node_at(r, ast_child(r->ast, lst, i));
             if (!std_has_function(m, sym_str(r->in, it->name)))
-                diag_error(r->diags, it->span, "R0012", "'std.%s' has no function '%s'", std_module_name(m),
+                diag_error(r->diags, it->span, "R0012", "'std::%s' has no function '%s'", std_module_name(m),
                            sym_str(r->in, it->name));
         }
     }
-    DeclId old = lookup(r, n->name);
-    if (old && decl_at(r, old)->kind == D_MODULE) {
+    const UseInfo *old = use_by_name(r, n->name);
+    if (old) {
         uint32_t line, col;
-        source_line_col(r->sm, decl_span(r, old), &line, &col);
-        diag_error(r->diags, n->span, "R0001", "'std.%s' is already used at %u:%u; keep one 'use' line", std_module_name(m),
-                   line, col);
+        source_line_col(r->sm, decl_span(r, old->module), &line, &col);
+        diag_error(r->diags, n->span, "R0001", "'std::%s' is already used at %u:%u; keep one 'use' line",
+                   std_module_name(m), line, col);
         return;
     }
-    declare_global(r, D_MODULE, id);
-    UseInfo u = {r->decl_of[id], m, id, n->b};
+    DeclId d = new_decl(r, D_MODULE, n->name, id, 0, BI_NONE);
+    UseInfo u = {d, m, id, n->b};
     vec_push(&r->uses, u);
 }
 
-/* io.PrintLn(...): 받는 값이 모듈 이름이면 라이브러리 함수 호출이다. 처리했으면 true. */
+/* io::F(...)는 라이브러리 함수 호출이다. 옛 표기 io.F(...)는 고치는 법을 알린다. 처리했으면 true. */
 static bool module_call(Resolver *r, NodeId id) {
     const Node *n = node_at(r, id);
     const Node *recv = node_at(r, n->a);
     if (recv->kind != N_NAME) return false;
-    DeclId d = lookup(r, recv->name);
-    if (!d || decl_at(r, d)->kind != D_MODULE) return false;
-    r->decl_of[n->a] = d;
-    const UseInfo *u = use_info(r, d);
     const char *mod = sym_str(r->in, recv->name);
     const char *fn = sym_str(r->in, n->name);
-    DeclId b = u ? std_find(r, u, n->name) : 0;
+    if (!(n->flags & MCF_PATH)) {
+        /* 값이 아니고 라이브러리 이름이면: io.F → io::F */
+        if (lookup(r, recv->name) || (!use_by_name(r, recv->name) && std_module_find(mod) < 0)) return false;
+        diag_error(r->diags, n->span, "R0015", "'%s' is a library; write '%s::%s(...)'", mod, mod, fn);
+        for (uint32_t i = 0; i < n->count; i++) resolve_node(r, ast_child(r->ast, n, i));
+        return true;
+    }
+    const UseInfo *u = use_by_name(r, recv->name);
+    if (!u) {
+        if (std_module_find(mod) >= 0)
+            diag_error(r->diags, recv->span, "R0016", "library '%s' is not used; add 'use std::%s' at the top", mod,
+                       mod);
+        else
+            diag_error(r->diags, recv->span, "R0016", "unknown library '%s'", mod);
+        for (uint32_t i = 0; i < n->count; i++) resolve_node(r, ast_child(r->ast, n, i));
+        return true;
+    }
+    r->decl_of[n->a] = u->module;
+    DeclId b = std_find(r, u, n->name);
     if (!b) {
-        diag_error(r->diags, n->span, "R0012", "'std.%s' has no function '%s'", mod, fn);
+        diag_error(r->diags, n->span, "R0012", "'std::%s' has no function '%s'", mod, fn);
     } else if (u->list) {
         const Node *lst = node_at(r, u->list);
         bool ok = false;
@@ -665,8 +680,8 @@ static bool module_call(Resolver *r, NodeId id) {
         if (ok)
             r->decl_of[id] = b;
         else
-            diag_error(r->diags, n->span, "R0013", "'%s' is not in the list of 'use std.%s { ... }'; add it to the list",
-                       fn, mod);
+            diag_error(r->diags, n->span, "R0013",
+                       "'%s' is not in the list of 'use std::%s { ... }'; add it to the list", fn, mod);
     } else {
         r->decl_of[id] = b;
     }

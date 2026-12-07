@@ -1,4 +1,4 @@
-use std.io
+use std::io
 
 int Fib(int n) {
     if (n < 2) {
@@ -10,15 +10,15 @@ int Fib(int n) {
 void Main() {
     int a = 7
     int b = 3
-    io.PrintLn(a + b, " ", a - b, " ", a * b, " ", a / b, " ", a % b)
-    io.PrintLn(-a / b, " ", -a % b)
+    io::PrintLn(a + b, " ", a - b, " ", a * b, " ", a / b, " ", a % b)
+    io::PrintLn(-a / b, " ", -a % b)
     float x = 1.5
-    io.PrintLn(x * 2.0, " ", ToFloat(a) / 2.0, " ", ToInt(-2.7))
+    io::PrintLn(x * 2.0, " ", ToFloat(a) / 2.0, " ", ToInt(-2.7))
     u8 c = 255
-    io.PrintLn(c, " ", ToU8(65), " ", ToI8(-128))
+    io::PrintLn(c, " ", ToU8(65), " ", ToI8(-128))
     bool t = a > b && !(b == 3)
-    io.PrintLn(t, " ", a >= 7 || false)
-    io.PrintLn(Fib(20))
+    io::PrintLn(t, " ", a >= 7 || false)
+    io::PrintLn(Fib(20))
     int sum = 0
     loop range(int i = 0 until 10) {
         if (i % 2 == 0) {
@@ -26,7 +26,7 @@ void Main() {
         }
         sum = sum + i
     }
-    io.PrintLn(sum)
+    io::PrintLn(sum)
     int k = 0
     loop (true) {
         k = k + 1
@@ -34,5 +34,5 @@ void Main() {
             break
         }
     }
-    io.PrintLn(k)
+    io::PrintLn(k)
 }

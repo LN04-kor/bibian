@@ -123,7 +123,7 @@ void std_attach(Arena *arena, Ast *ast, SourceMap *sm, Interner *in, Diags *diag
             buf_free(&text);
             continue;
         }
-        buf_printf(&path, "<std.%s>", std_module_name(m));
+        buf_printf(&path, "<std::%s>", std_module_name(m));
         uint32_t f = source_add(sm, path.data, text.data, text.len);
         TokenList toks = lex_file(arena, sm, f, in, diags);
         parse_externs(arena, ast, &toks, in, diags, uses.items[i]);

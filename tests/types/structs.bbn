@@ -1,4 +1,4 @@
-use std.io
+use std::io
 
 struct Student {
     str name
@@ -21,7 +21,7 @@ struct Res {
     int handle
 
     mut void Drop() {
-        io.PrintLn("closed ", handle)
+        io::PrintLn("closed ", handle)
     }
 }
 
@@ -33,7 +33,7 @@ void Main() {
     Student kim = Student{name: "Kim", scores: []}
     kim.AddScore(90)
     Student backup = kim
-    io.PrintLn(kim.name, backup.Total())
+    io::PrintLn(kim.name, backup.Total())
     Res r <- Open(3)
     Res other <- r
 }

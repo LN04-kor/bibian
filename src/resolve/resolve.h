@@ -7,7 +7,7 @@
  *   - 메서드 안에서 자기 구조체의 필드와 메서드는 이름만으로 쓴다.
  *   - `.` 뒤의 필드·메서드 이름과 구조체 리터럴의 필드 이름은 받는 값의 타입이 정하므로 types 단계가 푼다.
  *   - break/continue는 가장 안쪽 반복에 연결된다. 범위 반복의 시작·끝 값에서는 반복 변수가 보이지 않는다.
- *   - 라이브러리 함수는 use 한 모듈 이름을 붙여서만 부른다 (io.PrintLn). std 함수는 std_attach가 붙인
+ *   - 라이브러리 함수는 use 한 모듈 이름을 붙여서만 부른다 (io::PrintLn). std 함수는 std_attach가 붙인
  *     본문 없는 N_FUNC(FF_EXTERN)이고 전역 이름이 아니다. Print, PrintLn만 내장(Builtin)이다. use에 { 목록 }이 있으면
  *     목록의 함수만 부를 수 있다. 자동으로 보이는 라이브러리 함수는 없다 (Spec 6.11). */
 #ifndef BBN_RESOLVE_H
@@ -27,7 +27,7 @@ typedef enum {
     D_LOCAL,    /* N_VAR */
     D_LOOP_VAR, /* loop range(int i = a until b)의 i (N_RANGE_VAR), 읽기 전용 */
     D_BUILTIN,
-    D_MODULE, /* use std.io 의 io (N_USE) */
+    D_MODULE, /* use std::io 의 io (N_USE). 값과 다른 이름 공간 */
 } DeclKind;
 
 typedef enum {
@@ -83,7 +83,7 @@ typedef struct {
 } Resolved;
 
 /* 이름을 쓰는 노드: N_NAME, N_CALL, N_STRUCT_LIT, N_TYPE_NAME, 그리고 모듈 함수 호출인 N_METHOD_CALL
- * (io.PrintLn: N_METHOD_CALL은 내장 함수, 받는 값 N_NAME은 모듈을 가리킨다).
+ * (io::PrintLn: MCF_PATH인 N_METHOD_CALL, 받는 값 N_NAME은 모듈을 가리킨다).
  * 선언 노드: N_STRUCT, N_FIELD, N_FUNC, N_METHOD, N_PARAM, N_VAR, N_RANGE_VAR, N_USE.
  * 오류가 있어도 결과를 돌려준다 (해석하지 못한 자리는 0). */
 Resolved *resolve_file(Arena *arena, const Ast *ast, const SourceMap *sm, Interner *in, Diags *diags);

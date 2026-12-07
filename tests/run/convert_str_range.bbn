@@ -1,5 +1,5 @@
-use std.io
+use std::io
 
 void Main() {
-    io.PrintLn(ToInt("9223372036854775808"))
+    io::PrintLn(ToInt("9223372036854775808"))
 }

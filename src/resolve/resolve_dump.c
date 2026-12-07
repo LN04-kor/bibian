@@ -14,7 +14,7 @@ static int by_position(const void *pa, const void *pb) {
     return a->id < b->id ? -1 : a->id > b->id;
 }
 
-/* 위치 "줄:열". 덤프하는 파일(main_file)이 아니면 앞에 파일 이름 ("<std.fs>:1:12") */
+/* 위치 "줄:열". 덤프하는 파일(main_file)이 아니면 앞에 파일 이름 ("<std::fs>:1:12") */
 static uint32_t main_file;
 
 static void put_pos(Buf *out, const SourceMap *sm, Span span) {

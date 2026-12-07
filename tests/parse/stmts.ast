@@ -1,7 +1,7 @@
 FILE 1:1
   USE 1:1 io
     USE_SEG 1:5 std
-    USE_SEG 1:9 io
+    USE_SEG 1:10 io
   FUNC 3:6 Main -> void
     body: BLOCK 3:13
       VAR 4:9 a int
@@ -81,20 +81,20 @@ FILE 1:1
           recv: NAME 25:32 xs
         body: BLOCK 25:42
           EXPR_STMT 26:9
-            METHOD_CALL 26:9 PrintLn
+            METHOD_CALL 26:9 ::PrintLn
               recv: NAME 26:9 io
-              ARG 26:20
-                INDEX 26:20
-                  NAME 26:20 xs
-                  index: NAME 26:23 i
+              ARG 26:21
+                INDEX 26:21
+                  NAME 26:21 xs
+                  index: NAME 26:24 i
       FREE 28:5
         NAME 28:10 xs
       BLOCK 29:5
         EXPR_STMT 30:9
-          METHOD_CALL 30:9 PrintLn
+          METHOD_CALL 30:9 ::PrintLn
             recv: NAME 30:9 io
-            ARG 30:20
-              STR 30:20 "bye"
+            ARG 30:21
+              STR 30:21 "bye"
       FREE 32:5
         NAME 32:10 s
       BLOCK 33:5

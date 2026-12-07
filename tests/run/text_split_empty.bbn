@@ -1,5 +1,5 @@
-use std.text
+use std::text
 
 void Main() {
-    str[] a <- text.Split("a b", "")
+    str[] a <- text::Split("a b", "")
 }

@@ -1,6 +1,6 @@
-use std.io
+use std::io
 
 void Main() {
-    io.PrintLn("before")
-    io.PrintLn(ToInt("abc"))
+    io::PrintLn("before")
+    io::PrintLn(ToInt("abc"))
 }

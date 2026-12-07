@@ -1,12 +1,12 @@
-use std.io { PrintLn }
-use std.net
-use std.fs { ReadFile, WriteFile }
+use std::io { PrintLn }
+use std::net
+use std::fs { ReadFile, WriteFile }
 use "util.bbn"
-use std.io
+use std::io
 
 void Main() {
-    io.Print("a")
-    io.PrintLn(io)
+    io::Print("a")
+    io::PrintLn(io)
     Print("x")
-    fs.Open("x")
+    fs::Open("x")
 }

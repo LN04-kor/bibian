@@ -2,7 +2,7 @@ types_misc.bbn:4:10: error[T0028]: 'Node' contains itself through 'next'; use an
 types_misc.bbn:7:10: error[T0026]: 'Drop' must be 'mut void Drop()'
 types_misc.bbn:16:5: error[T0018]: 'NoReturn' must return a 'int' on every path; add a 'return' at the end
 types_misc.bbn:26:6: error[T0021]: 'Main' must be 'void Main()' or 'void | Fail Main()'
-types_misc.bbn:27:14: error[T0017]: 'Fail(...)' can only be returned from a function that returns '... | Fail'
+types_misc.bbn:27:15: error[T0017]: 'Fail(...)' can only be returned from a function that returns '... | Fail'
 types_misc.bbn:28:5: error[T0004]: 'NoReturn' takes 1 argument, but 2 were given
 types_misc.bbn:30:5: error[T0006]: 'int[]' has no method 'Pop'
 types_misc.bbn:32:5: error[T0007]: 'str' has no field 'size'
@@ -15,6 +15,6 @@ types_misc.bbn:40:11: error[T0012]: missing field 'y'; every field of 'P' must b
 types_misc.bbn:40:19: error[T0013]: field 'x' is given twice
 types_misc.bbn:41:5: error[T0029]: the result of 'Name' owns memory and would be thrown away; receive it with 'str x <- ...'
 types_misc.bbn:42:13: error[T0023]: 'Name' returns an owned 'str'; receive it with '<-'
-types_misc.bbn:45:16: error[T0005]: 'PrintLn' cannot print 'P'; print its parts instead
+types_misc.bbn:45:17: error[T0005]: 'PrintLn' cannot print 'P'; print its parts instead
 types_misc.bbn:46:12: error[T0019]: 'Main' returns nothing; remove the value
 exit: 1

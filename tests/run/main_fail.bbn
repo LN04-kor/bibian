@@ -1,5 +1,5 @@
-use std.fs
+use std::fs
 
 void | Fail Main() {
-    str text <- try fs.ReadFile("nope.txt")
+    str text <- try fs::ReadFile("nope.txt")
 }

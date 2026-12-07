@@ -1,2 +1,2 @@
-index_oob.bbn:5:16: runtime error: index 3 out of range for length 3
+index_oob.bbn:5:17: runtime error: index 3 out of range for length 3
 exit: 101

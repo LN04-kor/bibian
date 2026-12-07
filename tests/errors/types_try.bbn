@@ -1,13 +1,13 @@
-use std.io
-use std.fs
+use std::io
+use std::fs
 
 void Main() {
-    str text <- fs.ReadFile("a.txt")
+    str text <- fs::ReadFile("a.txt")
     int[] xs = []
     int n = try xs.Len()
-    str t <- try fs.ReadFile("b.txt")
+    str t <- try fs::ReadFile("b.txt")
     int m = try Twice(1) or {
-        io.PrintLn("rename failed")
+        io::PrintLn("rename failed")
     }
 }
 
@@ -17,5 +17,5 @@ int | Fail Twice(int v) {
 
 void | Fail Other() {
     int k = try Twice(1) + try Twice(2)
-    io.PrintLn(k)
+    io::PrintLn(k)
 }

@@ -1,7 +1,7 @@
-use std.io
+use std::io
 
 void Main() {
-    str a <- io.Scan()
-    str b <- io.Scan()
-    io.PrintLn(a, a.ByteLen(), b, b.ByteLen())
+    str a <- io::Scan()
+    str b <- io::Scan()
+    io::PrintLn(a, a.ByteLen(), b, b.ByteLen())
 }

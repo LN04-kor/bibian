@@ -1,4 +1,4 @@
-use std.io
+use std::io
 
 int | Fail Boom() {
     return Fail("boom")
@@ -9,6 +9,6 @@ void | Fail Main() {
     if (a.Len() > 0) {
         str[] b = ["x", "y"]
         int n = try Boom()
-        io.PrintLn(n, b.Len())
+        io::PrintLn(n, b.Len())
     }
 }

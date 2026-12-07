@@ -1,9 +1,9 @@
-use_errors.bbn:2:1: error[R0011]: unknown library; available: std.fs, std.io, std.text
-use_errors.bbn:3:24: error[R0012]: 'std.fs' has no function 'WriteFile'
+use_errors.bbn:2:1: error[R0011]: unknown library; available: std::fs, std::io, std::text
+use_errors.bbn:3:25: error[R0012]: 'std::fs' has no function 'WriteFile'
 use_errors.bbn:4:1: error[R0014]: using files is not supported yet (planned for v0.2)
-use_errors.bbn:5:1: error[R0001]: 'std.io' is already used at 1:1; keep one 'use' line
-use_errors.bbn:8:5: error[R0013]: 'Print' is not in the list of 'use std.io { ... }'; add it to the list
-use_errors.bbn:9:16: error[R0009]: 'io' is a library, not a value; call its functions like 'io.F(...)'
-use_errors.bbn:10:5: error[R0002]: unknown name 'Print'; it is in 'std.io': add 'use std.io' and call 'io.Print(...)'
-use_errors.bbn:11:5: error[R0012]: 'std.fs' has no function 'Open'
+use_errors.bbn:5:1: error[R0001]: 'std::io' is already used at 1:1; keep one 'use' line
+use_errors.bbn:8:5: error[R0013]: 'Print' is not in the list of 'use std::io { ... }'; add it to the list
+use_errors.bbn:9:17: error[R0009]: 'io' is a library, not a value; call its functions like 'io::F(...)'
+use_errors.bbn:10:5: error[R0002]: unknown name 'Print'; it is in 'std::io': add 'use std::io' and call 'io::Print(...)'
+use_errors.bbn:11:5: error[R0012]: 'std::fs' has no function 'Open'
 exit: 1

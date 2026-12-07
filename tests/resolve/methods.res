@@ -49,6 +49,6 @@
 38:13 call ToInt -> builtin
 39:5 name io -> module io 1:1
 39:5 call PrintLn -> builtin
-39:16 name kim -> local kim 33:13
-39:26 name n -> local n 38:9
+39:17 name kim -> local kim 33:13
+39:27 name n -> local n 38:9
 exit: 0

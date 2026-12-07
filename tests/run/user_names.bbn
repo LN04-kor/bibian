@@ -1,4 +1,4 @@
-use std.io
+use std::io
 
 int Scan(int x) {
     return x + 1
@@ -10,5 +10,5 @@ void Split() {
 void Main() {
     int fs = 3
     Split()
-    io.PrintLn(Scan(1), fs)
+    io::PrintLn(Scan(1), fs)
 }

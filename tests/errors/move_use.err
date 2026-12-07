@@ -1,3 +1,3 @@
-move_use.bbn:6:16: error[O0001]: 'a' was moved at 5:14 and cannot be used; assign a new value first
-move_use.bbn:11:16: error[O0001]: 'c' was freed at 10:10 and cannot be used; assign a new value first
+move_use.bbn:6:17: error[O0001]: 'a' was moved at 5:14 and cannot be used; assign a new value first
+move_use.bbn:11:17: error[O0001]: 'c' was freed at 10:10 and cannot be used; assign a new value first
 exit: 1

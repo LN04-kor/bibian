@@ -145,10 +145,10 @@ void Main() {
 ```
 
 ```text
-example.bbn:4:13: error[R0020]: 'Square' is not pub in 'geo.bbn'; mark it 'pub' there to use it here
+example.bbn:4:13: error[R0020]: 'Square' is not pub in 'geo.bbn'; mark it 'pub' there (or put it between 'pubSOF' and 'pubEOF')
 ```
 
-가져온 파일의 이름은 기본으로 숨겨져 있습니다. 밖에서 쓸 함수·구조체 앞에 `pub`을 붙입니다.
+가져온 파일의 이름은 기본으로 숨겨져 있습니다. 밖에서 쓸 함수·구조체 앞에 `pub`을 붙이거나 `pubSOF` … `pubEOF` 영역에 넣습니다.
 
 ### 정수를 실수 자리에 — T0001
 
@@ -412,7 +412,9 @@ example.bbn:5:13: warning[W0001]: 'b' is a deep copy that is never modified; use
 | P0022 | `or` 블록에 이름을 붙임 | `or { ... }`로 씁니다. 실패에는 이름을 붙이지 않습니다. |
 | P0023 | 중첩이 너무 깊음 (1000단계 초과) | 식이나 블록을 나눕니다. |
 | P0024 | `::`를 잘못 씀, 옛 표기 `use std.io` | `use std::io`, `io::F(...)`, `geo::Point{...}`. `::` 앞에는 라이브러리 이름만 옵니다. |
-| P0025 | `pub`을 잘못된 곳에 씀 | `pub`은 맨 바깥의 함수와 구조체에만 붙입니다. 필드·메서드는 `pub struct`면 모두 공개입니다. |
+| P0025 | `pub`을 잘못된 곳에 씀, 공개 영역 안의 `use` | `pub`은 맨 바깥의 함수와 구조체에만 붙입니다. 필드·메서드는 `pub struct`면 모두 공개입니다. `use`는 파일 맨 위로. |
+| P0026 | `pubSOF`/`pubEOF`의 짝이나 위치가 틀림 | 영역은 겹칠 수 없습니다. `pubEOF` 앞에는 `pubSOF`가 있어야 하고, 둘 다 맨 바깥에 한 줄씩 씁니다. |
+| P0027 | `pubSOF`를 닫지 않음 | 마지막 공개 선언 뒤에 `pubEOF`를 씁니다. |
 
 ### R: 이름
 
@@ -434,7 +436,7 @@ example.bbn:5:13: warning[W0001]: 'b' is a deep copy that is never modified; use
 | R0017 | 가져올 파일을 읽을 수 없음 | 파일 이름을 확인합니다. 경로는 `use`를 쓴 파일이 있는 폴더 기준입니다. |
 | R0018 | 라이브러리 이름이 될 수 없는 파일 이름 (`my-lib.bbn`) | 파일 이름을 영문, 숫자, `_`로 바꿉니다 (`my_lib.bbn`). |
 | R0019 | 경로 형식이 틀림 (절대 경로, `\`, `.bbn`이 아님) | `lib/geo.bbn`처럼 `/`로 쓴 상대 경로를 씁니다. |
-| R0020 | 가져온 파일의 `pub`이 아닌 이름을 씀 | 그 파일에서 선언 앞에 `pub`을 붙입니다. |
+| R0020 | 가져온 파일의 `pub`이 아닌 이름을 씀 | 그 파일에서 선언 앞에 `pub`을 붙이거나 `pubSOF` … `pubEOF` 사이로 옮깁니다. |
 | R0021 | 파일끼리 서로 가져옴 | 함께 쓰는 부분을 세 번째 파일로 옮깁니다. |
 | R0022 | 가져온 파일에 `Main`이 있음 | `Main`을 지우거나, 그 파일을 직접 실행합니다. |
 | R0023 | 한 파일에서 같은 라이브러리 이름을 두 번 씀 (`a/geo.bbn`과 `b/geo.bbn`, 또는 `std::io`와 `io.bbn`) | 파일 이름 하나를 바꿉니다. |
@@ -497,6 +499,7 @@ example.bbn:5:13: warning[W0001]: 'b' is a deep copy that is never modified; use
 | 코드 | 뜻 | 고치는 법 |
 |---|---|---|
 | W0001 | 한 번도 바꾸지 않는 깊은 복사 | 원래 값을 직접 쓰거나 함수 인자로 빌려줍니다. |
+| W0002 | `pubSOF` … `pubEOF` 안의 `pub` | 영역 안은 이미 공개라 `pub`을 지웁니다. |
 
 ## 4. 실행 중 오류
 

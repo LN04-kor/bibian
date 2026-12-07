@@ -1,0 +1,28 @@
+use std::io
+
+int Twice(int v) {               // 영역 밖: 숨김
+    return v * 2
+}
+
+pubSOF
+struct Pair {
+    int a
+    int b
+
+    int Sum() {
+        return Twice(a) + b
+    }
+}
+
+Pair Make(int a, int b) {
+    return Pair{a: a, b: b}
+}
+
+void Hello() {
+    io::PrintLn("hello from region")
+}
+pubEOF
+
+pub int Third() {                // 영역 밖에서는 pub
+    return 3
+}

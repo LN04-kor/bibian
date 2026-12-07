@@ -106,18 +106,55 @@ void p_sync_statement(Parser *p) {
     }
 }
 
-/* 파일 하나의 항목들을 items 끝에 붙인다 */
+/* 공개 영역 표시 줄 (pubSOF / pubEOF). 처리했으면 true */
+static bool pub_marker(Parser *p, const Token **open) {
+    if (!p_at(p, TK_PUBSOF) && !p_at(p, TK_PUBEOF)) return false;
+    const Token *t = p_advance(p);
+    if (t->kind == TK_PUBSOF) {
+        if (*open) {
+            p_error(p, t->span, "P0026", "a public region is already open; close it with 'pubEOF' first");
+        } else {
+            *open = t;
+        }
+    } else if (!*open) {
+        p_error(p, t->span, "P0026", "'pubEOF' has no 'pubSOF' before it; remove it or add 'pubSOF' above");
+    } else {
+        *open = NULL;
+    }
+    if (!p->failed && !p_at(p, TK_NEWLINE) && !p_at(p, TK_EOF))
+        p_error(p, p_peek(p, 0)->span, "P0009", "'%s' goes on its own line", t->kind == TK_PUBSOF ? "pubSOF" : "pubEOF");
+    return true;
+}
+
+/* 파일 하나의 항목들을 items 끝에 붙인다.
+ * pubSOF와 pubEOF 사이(맨 바깥, 들여쓰기 없음)의 함수·구조체는 pub이다. 영역은 겹칠 수 없고 파일 안에서 닫는다. */
 static void file_items(Parser *p, NodeVec *items) {
     bool seen_decl = false;
+    const Token *open = NULL; /* 열린 공개 영역의 pubSOF */
     p_skip_newlines(p);
     while (!p_at(p, TK_EOF)) {
         size_t before = p->pos;
         p->failed = false;
-        if (p_at(p, TK_USE) && seen_decl)
+        if (pub_marker(p, &open)) {
+            if (p->failed) p_sync_statement(p);
+            p_skip_newlines(p);
+            continue;
+        }
+        if (open && p_at(p, TK_USE)) {
+            p_error(p, p_peek(p, 0)->span, "P0025", "'use' cannot be inside 'pubSOF' ... 'pubEOF'; move it to the top");
+        } else if (open && p_at(p, TK_PUB)) {
+            diag_warning(p->diags, p_peek(p, 0)->span, "W0002",
+                         "'pub' is not needed inside 'pubSOF' ... 'pubEOF'; remove it");
+        }
+        if (!p->failed && p_at(p, TK_USE) && seen_decl)
             p_error(p, p_peek(p, 0)->span, "P0020", "'use' must come before other declarations; move it to the top");
         else if (!p_at(p, TK_USE))
             seen_decl = true;
         NodeId item = p->failed ? 0 : p_item(p);
+        if (item && open) {
+            Node *it = p_get(p, item);
+            if (it->kind == N_FUNC || it->kind == N_STRUCT) it->flags |= F_PUB;
+        }
         if (item) vec_push(items, item);
         if (p->failed || !p_at(p, TK_NEWLINE)) {
             if (!p->failed && !p_at(p, TK_EOF))
@@ -128,6 +165,8 @@ static void file_items(Parser *p, NodeVec *items) {
         p_skip_newlines(p);
         if (p->pos == before) p_advance(p); /* 진행 보장 */
     }
+    if (open)
+        p_error(p, open->span, "P0027", "'pubSOF' is never closed; add 'pubEOF' after the last public declaration");
 }
 
 Ast *parse_file(Arena *arena, const TokenList *toks, const Interner *in, Diags *diags) {

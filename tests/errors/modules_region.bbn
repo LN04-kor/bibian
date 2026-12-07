@@ -1,0 +1,7 @@
+// 공개 영역 밖의 이름은 숨김, 영역 안의 pub은 경고
+use "lib/region_warn.bbn"
+
+void Main() {
+    int a = region_warn::Hidden()
+    int b = region_warn::Shown()
+}

@@ -1,0 +1,17 @@
+// 공개 영역: 겹침, 짝 없는 pubEOF, 맨 바깥이 아닌 곳, 같은 줄, 닫지 않은 영역
+pubSOF
+pubSOF
+void A() {
+}
+pubEOF
+pubEOF
+struct S {
+    pubSOF
+}
+pubSOF use "x.bbn"
+void Main() {
+    pubEOF
+}
+pubSOF
+void B() {
+}

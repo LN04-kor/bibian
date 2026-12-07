@@ -54,7 +54,9 @@ static NodeId struct_decl(Parser *p) {
         size_t before = p->pos;
         const Token *start = p_peek(p, 0);
         uint32_t flags = 0;
-        if (p_at(p, TK_PUB)) {
+        if (p_at(p, TK_PUBSOF) || p_at(p, TK_PUBEOF)) {
+            p_error(p, start->span, "P0026", "'pubSOF' and 'pubEOF' go at the top level, outside structs and functions");
+        } else if (p_at(p, TK_PUB)) {
             /* 멤버마다 공개를 정하지 않는다: pub struct의 필드와 메서드는 모두 공개된다 */
             p_error(p, start->span, "P0025",
                     "'pub' cannot mark a member; members of a 'pub struct' are all public, so mark the struct");

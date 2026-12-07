@@ -1,0 +1,4 @@
+use "cyc_b.bbn"
+
+pub void A() {
+}

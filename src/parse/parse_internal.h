@@ -13,6 +13,7 @@
  *   P0019 loop range 형태                          P0020 'use' must come before other declarations
  *   P0021 empty use list                          P0022 'or' block takes no name
  *   P0023 nesting too deep (P_MAX_DEPTH)          P0024 '::' misuse / 'use std.io' (write std::io)
+ *   P0025 'pub' misuse (멤버, 함수·구조체가 아닌 곳)
  */
 #ifndef BBN_PARSE_INTERNAL_H
 #define BBN_PARSE_INTERNAL_H

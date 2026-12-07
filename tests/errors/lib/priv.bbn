@@ -1,0 +1,11 @@
+pub void Open() {
+}
+
+void Hidden() {
+}
+
+struct P {
+}
+
+pub struct Shown {
+}

@@ -58,7 +58,10 @@ const char *node_kind_name(NodeKind k) {
 void ast_type_string(const Ast *ast, const Interner *in, NodeId type, Buf *out) {
     const Node *t = ast_node(ast, type);
     switch (t->kind) {
-    case N_TYPE_NAME: buf_puts(out, sym_str(in, t->name)); break;
+    case N_TYPE_NAME:
+        if (t->a) buf_printf(out, "%s::", sym_str(in, ast_node(ast, t->a)->name));
+        buf_puts(out, sym_str(in, t->name));
+        break;
     case N_TYPE_VOID: buf_puts(out, "void"); break;
     case N_TYPE_ARRAY:
         ast_type_string(ast, in, t->a, out);
@@ -116,20 +119,27 @@ static void node(Dumper *d, NodeId id, int depth, const char *label) {
     switch (n->kind) {
     case N_USE:
         if (n->flags & UF_FILE) {
+            Sym path = n->count ? ast_node(d->ast, ast_child(d->ast, n, 0))->name : 0;
             buf_putc(out, ' ');
-            escaped(out, sym_str(in, n->name), sym_len(in, n->name), '"');
+            escaped(out, sym_str(in, path), sym_len(in, path), '"');
         } else {
             buf_printf(out, " %s", sym_str(in, n->name));
         }
         break;
+    case N_STRUCT:
+        buf_printf(out, "%s %s", (n->flags & F_PUB) ? " pub" : "", sym_str(in, n->name));
+        break;
+    case N_STRUCT_LIT:
+        buf_putc(out, ' ');
+        if (n->a) buf_printf(out, "%s::", sym_str(in, ast_node(d->ast, n->a)->name));
+        buf_puts(out, sym_str(in, n->name));
+        break;
     case N_USE_SEG:
     case N_USE_ITEM:
-    case N_STRUCT:
     case N_NAME:
     case N_INT:
     case N_FLOAT:
     case N_CALL:
-    case N_STRUCT_LIT:
     case N_FIELD_ACCESS:
         buf_printf(out, " %s", sym_str(in, n->name));
         break;
@@ -151,6 +161,7 @@ static void node(Dumper *d, NodeId id, int depth, const char *label) {
     case N_FUNC:
     case N_METHOD:
         if (n->flags & MF_MUT) buf_puts(out, " mut");
+        if (n->kind == N_FUNC && (n->flags & F_PUB)) buf_puts(out, " pub");
         buf_printf(out, " %s -> ", sym_str(in, n->name));
         ast_type_string(d->ast, in, n->a, out);
         break;
@@ -230,6 +241,9 @@ static void node(Dumper *d, NodeId id, int depth, const char *label) {
     case N_USE:
         for (uint32_t i = 0; i < n->count; i++) node(d, ast_child(d->ast, n, i), c, NULL);
         child(d, n->b, c, "only");
+        break;
+    case N_STRUCT_LIT:
+        for (uint32_t i = 0; i < n->count; i++) node(d, ast_child(d->ast, n, i), c, NULL);
         break;
     case N_TRY:
         child(d, n->a, c, NULL);

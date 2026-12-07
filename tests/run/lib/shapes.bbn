@@ -1,0 +1,10 @@
+use "geo.bbn"
+
+pub struct Box {
+    geo::Point corner
+    int size
+}
+
+pub int Area(Box b) {
+    return b.size * b.size + b.corner.Sum()
+}

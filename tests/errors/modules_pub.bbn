@@ -1,0 +1,20 @@
+// pub 함수·구조체가 비공개 타입을 드러내면 오류
+struct Secret {
+    int v
+}
+
+pub struct Open {
+    Secret s
+    Secret[] many
+}
+
+pub Secret | Fail Make(Secret[] xs, int n) {
+    return Secret{v: 1}
+}
+
+Secret Fine(Secret s) {
+    return Secret{v: 2}
+}
+
+void Main() {
+}

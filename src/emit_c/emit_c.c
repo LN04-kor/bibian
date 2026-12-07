@@ -20,6 +20,20 @@ typedef struct {
 
 /* ---------- 타입 ---------- */
 
+/* 가져온 파일의 선언은 C 이름에 파일 번호를 붙인다 (두 파일에 같은 이름이 있어도 되도록). 실행한 파일은 그대로. */
+static void file_tag(const Emit *e, DeclId d, Buf *out) {
+    const Decl *dl = resolved_get(e->ir->res, d);
+    if (!dl->node) return;
+    uint32_t f = ast_node(e->ir->ast, dl->node)->span.file;
+    if (f != ast_node(e->ir->ast, e->ir->ast->root)->span.file) buf_printf(out, "f%u_", f);
+}
+
+static void struct_cname(const Emit *e, DeclId st, Buf *out) {
+    buf_puts(out, "bbn_S_");
+    file_tag(e, st, out);
+    buf_puts(out, sym_str(e->in, resolved_get(e->ir->res, st)->name));
+}
+
 static const TypeInfo *ti(Emit *e, TypeId t) {
     return type_info(e->tt, t);
 }
@@ -88,7 +102,7 @@ static void ctype(Emit *e, TypeId t, Buf *out) {
     }
     const TypeInfo *i = ti(e, t);
     if (i->kind == TY_ARRAY) buf_puts(out, "bbn_arr");
-    else if (i->kind == TY_STRUCT) buf_printf(out, "bbn_S_%s", sym(e, decl(e, i->decl)->name));
+    else if (i->kind == TY_STRUCT) struct_cname(e, i->decl, out);
     else buf_puts(out, "void");
 }
 
@@ -383,8 +397,15 @@ static void fn_name(Emit *e, DeclId d, Buf *out) {
     if (is_extern(e, d)) {
         NodeId use = ast_node(e->ir->ast, dl->node)->c;
         buf_printf(out, "bbn_std_%s_%s", sym(e, ast_node(e->ir->ast, use)->name), sym(e, dl->name));
-    } else if (dl->kind == D_METHOD) buf_printf(out, "bbn_m_%s_%s", sym(e, decl(e, dl->owner)->name), sym(e, dl->name));
-    else buf_printf(out, "bbn_f_%s", sym(e, dl->name));
+    } else if (dl->kind == D_METHOD) {
+        buf_puts(out, "bbn_m_");
+        file_tag(e, dl->owner, out);
+        buf_printf(out, "%s_%s", sym(e, decl(e, dl->owner)->name), sym(e, dl->name));
+    } else {
+        buf_puts(out, "bbn_f_");
+        file_tag(e, d, out);
+        buf_puts(out, sym(e, dl->name));
+    }
 }
 
 /* 실패할 수 있는 호출의 뒤: 성공 갈래와 실패 갈래 */
@@ -660,7 +681,8 @@ static void signature(Emit *e, const IrFunc *f) {
     put(e, "(");
     bool first = true;
     if (f->is_method) {
-        buf_printf(e->out, "bbn_S_%s *self", sym(e, decl(e, f->owner)->name));
+        struct_cname(e, f->owner, e->out);
+        put(e, " *self");
         first = false;
     }
     if (f->fails) {
@@ -714,7 +736,9 @@ static void struct_def(Emit *e, TypeId t, uint8_t *done) {
         TypeId ft = typed_decl(e->ir->typed, m[i]);
         if (ti(e, ft)->kind == TY_STRUCT) struct_def(e, ft, done);
     }
-    buf_printf(e->out, "struct bbn_S_%s {\n", sym(e, decl(e, st)->name));
+    put(e, "struct ");
+    struct_cname(e, st, e->out);
+    put(e, " {\n");
     bool any = false;
     for (uint32_t i = 0; i < n; i++) {
         if (decl(e, m[i])->kind != D_FIELD) continue;
@@ -827,8 +851,13 @@ void emit_c(const Ir *ir, Buf *out) {
     uint32_t nt = type_count(e.tt);
     for (TypeId t = 0; t < nt; t++)
         if (ti(&e, t)->kind == TY_STRUCT)
-            buf_printf(out, "typedef struct bbn_S_%s bbn_S_%s;\n", sym(&e, decl(&e, ti(&e, t)->decl)->name),
-                       sym(&e, decl(&e, ti(&e, t)->decl)->name));
+        {
+            buf_puts(out, "typedef struct ");
+            struct_cname(&e, ti(&e, t)->decl, out);
+            buf_putc(out, ' ');
+            struct_cname(&e, ti(&e, t)->decl, out);
+            buf_puts(out, ";\n");
+        }
     buf_putc(out, '\n');
     uint8_t *done = bbn_calloc(nt ? nt : 1, 1);
     for (TypeId t = 0; t < nt; t++)

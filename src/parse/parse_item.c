@@ -54,7 +54,12 @@ static NodeId struct_decl(Parser *p) {
         size_t before = p->pos;
         const Token *start = p_peek(p, 0);
         uint32_t flags = 0;
-        if (p_eat(p, TK_MUT)) flags |= MF_MUT;
+        if (p_at(p, TK_PUB)) {
+            /* 멤버마다 공개를 정하지 않는다: pub struct의 필드와 메서드는 모두 공개된다 */
+            p_error(p, start->span, "P0025",
+                    "'pub' cannot mark a member; members of a 'pub struct' are all public, so mark the struct");
+        }
+        if (!p->failed && p_eat(p, TK_MUT)) flags |= MF_MUT;
         if (p_at(p, TK_NAME) && (p_kind(p, 1) == TK_NEWLINE || p_kind(p, 1) == TK_RBRACE)) {
             const char *nm = sym_str(p->in, start->sym);
             p_error(p, start->span, "P0002", "expected a field type before '%s'; write '<type> %s'", nm, nm);
@@ -91,15 +96,18 @@ static NodeId struct_decl(Parser *p) {
 static NodeId use_decl(Parser *p) {
     const Token *kw = p_advance(p);
     NodeId n = p_node(p, N_USE, kw->span);
+    NodeVec segs = {0};
     if (p_at(p, TK_STR)) {
+        /* 라이브러리 이름(파일 이름에서 .bbn을 뺀 것)은 modules_load가 채운다 */
         const Token *path = p_advance(p);
-        p_get(p, n)->name = path->sym;
+        NodeId s = p_node(p, N_USE_SEG, path->span);
+        p_get(p, s)->name = path->sym;
+        vec_push(&segs, s);
         p_get(p, n)->flags |= UF_FILE;
         p_get(p, n)->span = p_join(kw->span, path->span);
-        return n;
     }
-    NodeVec segs = {0};
     for (;;) {
+        if (p_get(p, n)->flags & UF_FILE) break;
         const Token *seg = p_peek(p, 0);
         if (!p_expect(p, TK_NAME, "P0005", "expected a library name like 'std::io' or a file path in quotes")) break;
         NodeId s = p_node(p, N_USE_SEG, seg->span);
@@ -126,7 +134,7 @@ static NodeId use_decl(Parser *p) {
     }
     while (!p->failed && !p_at(p, TK_RBRACE)) {
         const Token *it = p_peek(p, 0);
-        if (!p_expect(p, TK_NAME, "P0005", "expected a function name in the list")) break;
+        if (!p_expect(p, TK_NAME, "P0005", "expected a function or struct name in the list")) break;
         NodeId item = p_node(p, N_USE_ITEM, it->span);
         p_get(p, item)->name = it->sym;
         vec_push(&items, item);
@@ -168,7 +176,20 @@ NodeId p_extern_item(Parser *p, NodeId use) {
 
 NodeId p_item(Parser *p) {
     if (p_at(p, TK_USE)) return use_decl(p);
-    if (p_at(p, TK_STRUCT)) return struct_decl(p);
+    uint32_t flags = 0;
+    if (p_at(p, TK_PUB)) {
+        const Token *pub = p_advance(p);
+        flags = F_PUB;
+        if (!p_at(p, TK_STRUCT) && !p_at_type_start(p)) {
+            p_error(p, pub->span, "P0025", "'pub' can only mark a function or a struct");
+            return 0;
+        }
+    }
+    if (p_at(p, TK_STRUCT)) {
+        NodeId st = struct_decl(p);
+        if (st) p_get(p, st)->flags |= flags;
+        return st;
+    }
     if (p_at_type_start(p)) {
         NodeId ret = p_type(p, true, true);
         if (!ret) return 0;
@@ -179,7 +200,7 @@ NodeId p_item(Parser *p) {
                     "expected '(' after the function name; only functions and structs can be declared at top level");
             return 0;
         }
-        return function_rest(p, N_FUNC, ret, name, 0);
+        return function_rest(p, N_FUNC, ret, name, flags);
     }
     p_error(p, p_peek(p, 0)->span, "P0013", "expected a function or struct declaration");
     return 0;

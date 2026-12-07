@@ -1,4 +1,4 @@
-/* 타입: 이름 | void, 뒤에 []를 여러 번, 맨 뒤에 | Fail */
+/* 타입: 이름 | 라이브러리::이름 | void, 뒤에 []를 여러 번, 맨 뒤에 | Fail */
 #include "parse/parse_internal.h"
 
 bool p_at_type_start(const Parser *p) {
@@ -14,6 +14,17 @@ NodeId p_type(Parser *p, bool allow_fail, bool allow_void) {
             p_error(p, t->span, "P0007", "'void' can only be a return type");
         }
         ty = p_node(p, N_TYPE_VOID, t->span);
+    } else if (t->kind == TK_NAME && p_kind(p, 1) == TK_COLONCOLON) {
+        /* geo::Point: 라이브러리 파일의 구조체 */
+        p_advance(p);
+        p_advance(p);
+        const Token *name = p_peek(p, 0);
+        if (!p_expect(p, TK_NAME, "P0005", "expected a type name after '::'")) return 0;
+        NodeId lib = p_node(p, N_NAME, t->span);
+        p_get(p, lib)->name = t->sym;
+        ty = p_node(p, N_TYPE_NAME, p_join(t->span, name->span));
+        p_get(p, ty)->name = name->sym;
+        p_get(p, ty)->a = lib;
     } else if (t->kind == TK_NAME) {
         p_advance(p);
         ty = p_node(p, N_TYPE_NAME, t->span);

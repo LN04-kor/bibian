@@ -141,6 +141,7 @@ static bool at_statement_end(const Parser *p) {
 static bool at_declaration(const Parser *p) {
     if (!p_at(p, TK_NAME)) return false;
     size_t i = 1;
+    if (p_kind(p, 1) == TK_COLONCOLON && p_kind(p, 2) == TK_NAME) i = 3; /* geo::Point p = ... */
     while (p_kind(p, i) == TK_LBRACKET && p_kind(p, i + 1) == TK_RBRACKET) i += 2;
     return p_kind(p, i) == TK_NAME;
 }

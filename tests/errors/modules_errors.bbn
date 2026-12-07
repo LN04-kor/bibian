@@ -1,0 +1,11 @@
+// 파일 불러오기 오류 (불러오기 오류가 있으면 이름 해석은 하지 않는다)
+use std::io
+use "lib/missing.bbn"
+use "/abs/x.bbn"
+use "lib\\win.bbn"
+use "lib/notbbn.txt"
+use "lib/bad-name.bbn"
+
+void Main() {
+    io::PrintLn("x")
+}

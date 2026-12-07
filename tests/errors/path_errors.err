@@ -1,4 +1,4 @@
 path_errors.bbn:4:5: error[R0015]: 'io' is a library; write 'io::PrintLn(...)'
 path_errors.bbn:5:5: error[R0016]: library 'fs' is not used; add 'use std::fs' at the top
-path_errors.bbn:6:5: error[R0016]: unknown library 'nope'
+path_errors.bbn:6:5: error[R0016]: unknown library 'nope'; for your own file add 'use "nope.bbn"'
 exit: 1

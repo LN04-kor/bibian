@@ -52,7 +52,7 @@ peak_cmd() {
 
 # gen <종류> <N> <파일>
 gen() {
-  awk -v kind="$1" -v n="$2" 'BEGIN {
+  awk -v kind="$1" -v n="$2" -v out="$3" -v base="$(basename "$3")" 'BEGIN {
     print "use std::io\n"
     if (kind == "funcs") {
       for (i = 0; i < n; i++) printf "int F%d(int a) {\n    int x = a + %d\n    return x * 2\n}\n", i, i
@@ -81,6 +81,18 @@ gen() {
       printf "void Main() {\n    int a = 1\n    int b = a"
       for (i = 0; i < n; i++) printf " + 1"
       print "\n    io::PrintLn(b)\n}"
+    } else if (kind == "files") {
+      # 라이브러리 파일 n개: <파일>.lib/m<i>.bbn, 앞 파일이 다음 파일을 가져온다 (깊은 사슬 + 넓은 use)
+      dir = out ".lib"
+      system("mkdir -p \"" dir "\"")
+      for (i = 0; i < n; i++) {
+        f = dir "/m" i ".bbn"
+        if (i + 1 < n) printf "use \"m%d.bbn\"\n\n", i + 1 > f
+        printf "pub int F(int a) {\n    return a + %d\n}\n", i > f
+        close(f)
+        printf "use \"%s/m%d.bbn\"\n", base ".lib", i
+      }
+      print "void Main() {\n    io::PrintLn(m0::F(1))\n}"
     } else if (kind == "owned") {
       print "void Main() {"
       for (i = 0; i < n; i++) printf "    str s%d = \"x\"\n    str t%d = s%d\n    t%d = \"y\"\n", i, i, i, i
@@ -123,6 +135,7 @@ scale locals check 200000
 scale nested check 20000
 scale chain check 100000
 scale owned check 100000
+scale files check 8000
 
 # ---------- 실행 성능 ----------
 {

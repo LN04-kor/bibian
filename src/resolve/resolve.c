@@ -3,6 +3,7 @@
 
 #include <string.h>
 
+#include "modules/modules.h"
 #include "std/std.h"
 
 typedef struct {
@@ -13,10 +14,20 @@ typedef struct {
 
 typedef struct {
     DeclId module;
-    int std_index; /* std 모듈 번호 (std/std.h) */
-    NodeId use;    /* N_USE */
-    NodeId list;   /* N_USE_LIST, 없으면 0 (전체) */
+    int std_index;   /* std 모듈 번호 (std/std.h), 파일 라이브러리면 -1 */
+    uint32_t target; /* 파일 라이브러리의 SourceMap 번호, std면 NO_FILE */
+    uint32_t file;   /* use를 쓴 파일 (라이브러리 이름은 그 파일 안에서만 보인다) */
+    NodeId use;      /* N_USE */
+    NodeId list;     /* N_USE_LIST, 없으면 0 (전체) */
 } UseInfo;
+
+enum { NO_FILE = UINT32_MAX, BUILTIN_FILE = UINT32_MAX - 1, MODULE_NS = 1u << 31 };
+
+/* 전역 이름표: (파일, 이름) → 선언. 파일마다 이름 공간이 따로다. 내장 이름은 BUILTIN_FILE. */
+typedef struct {
+    uint64_t key; /* 0이면 빈 칸 */
+    DeclId decl;
+} GlobalSlot;
 
 typedef struct {
     const Ast *ast;
@@ -26,9 +37,11 @@ typedef struct {
     Vec(Decl) decls;
     DeclId *decl_of;
     NodeId *loop_of;
-    Vec(Binding) globals; /* 내장 + 구조체 + 함수 (제안 찾기용 목록) */
-    DeclId *global_of;    /* Sym → 전역 선언. 전역 찾기를 O(1)로 (선형 탐색은 함수 수의 제곱) */
-    uint32_t global_cap;
+    Vec(Binding) globals; /* 내장 + 구조체 + 함수, 모든 파일 (제안 찾기용 목록) */
+    GlobalSlot *gmap;     /* (파일, 이름) → 전역 선언. 전역 찾기를 O(1)로 (선형 탐색은 함수 수의 제곱) */
+    size_t gmap_cap, gmap_len;
+    uint32_t cur_file;  /* 지금 해석하는 항목의 파일 */
+    uint32_t main_file; /* bbnc에 준 파일 */
     Vec(Binding) stack;   /* 멤버, 매개변수, 지역 (안쪽이 뒤) */
     uint32_t *local_top;  /* Sym → 가장 안쪽 지역 바인딩 (stack 번호 + 1). 지역 찾기를 O(1)로
                            * (선형 탐색은 한 함수 안 지역 수의 제곱) */
@@ -70,6 +83,8 @@ _Static_assert(BI_TOFLOAT - BI_TOINT == BI_FLOAT - BI_INT, "conversions must lin
 static int std_module_of_name(const char *name);
 static const UseInfo *use_by_name(Resolver *r, Sym name);
 static bool module_call(Resolver *r, NodeId id);
+static DeclId library_struct(Resolver *r, NodeId id, const Node *lib);
+static bool is_pub(Resolver *r, DeclId d);
 
 bool builtin_is_type(Builtin b) {
     return b >= BI_INT && b <= BI_STR;
@@ -144,19 +159,44 @@ static void stack_pop_to(Resolver *r, size_t mark) {
     }
 }
 
-static DeclId global_find(const Resolver *r, Sym name) {
-    return name < r->global_cap ? r->global_of[name] : 0;
+static uint64_t gkey(uint32_t file, Sym name) {
+    return ((uint64_t)file << 32 | name) + 1; /* 0은 빈 칸 */
 }
 
-static void global_add(Resolver *r, Sym name, DeclId d) {
-    if (name >= r->global_cap) {
-        uint32_t cap = r->global_cap ? r->global_cap : 64;
-        while (cap <= name) cap *= 2;
-        r->global_of = bbn_realloc(r->global_of, cap * sizeof *r->global_of);
-        memset(r->global_of + r->global_cap, 0, (cap - r->global_cap) * sizeof *r->global_of);
-        r->global_cap = cap;
+static size_t gslot(const Resolver *r, uint64_t key) {
+    uint64_t h = key * 0x9E3779B97F4A7C15u;
+    size_t i = (size_t)(h >> 20) & (r->gmap_cap - 1);
+    while (r->gmap[i].key && r->gmap[i].key != key) i = (i + 1) & (r->gmap_cap - 1);
+    return i;
+}
+
+/* file 안의 전역 이름 (내장은 보지 않는다) */
+static DeclId global_in(const Resolver *r, uint32_t file, Sym name) {
+    if (!r->gmap_cap) return 0;
+    const GlobalSlot *g = &r->gmap[gslot(r, gkey(file, name))];
+    return g->key ? g->decl : 0;
+}
+
+/* 지금 파일에서 보이는 전역: 그 파일의 구조체·함수, 그다음 내장 */
+static DeclId global_find(const Resolver *r, Sym name) {
+    DeclId d = global_in(r, r->cur_file, name);
+    return d ? d : global_in(r, BUILTIN_FILE, name);
+}
+
+static void global_add(Resolver *r, uint32_t file, Sym name, DeclId d) {
+    if ((r->gmap_len + 1) * 2 > r->gmap_cap) {
+        GlobalSlot *old = r->gmap;
+        size_t old_cap = r->gmap_cap;
+        r->gmap_cap = old_cap ? old_cap * 2 : 256;
+        r->gmap = bbn_calloc(r->gmap_cap, sizeof *r->gmap);
+        for (size_t i = 0; i < old_cap; i++)
+            if (old[i].key) r->gmap[gslot(r, old[i].key)] = old[i];
+        free(old);
     }
-    r->global_of[name] = d;
+    size_t i = gslot(r, gkey(file, name));
+    if (!r->gmap[i].key) r->gmap_len++;
+    r->gmap[i] = (GlobalSlot){gkey(file, name), d};
+    if (file != BUILTIN_FILE && (file & MODULE_NS)) return; /* 라이브러리 이름은 제안 후보가 아니다 */
     Binding b = {name, d, 0};
     vec_push(&r->globals, b);
 }
@@ -276,6 +316,8 @@ static bool consider(Resolver *r, Suggest *q, const Binding *b, size_t *dist_out
     size_t gap = q->n > m ? q->n - m : m - q->n;
     if (gap >= q->best_d) return false; /* 길이 차이만으로도 지금 최선보다 멀다 */
     if (q->want_type != decl_is_type(decl_at(r, b->decl))) return false;
+    const Decl *bd = decl_at(r, b->decl);
+    if (bd->kind != D_BUILTIN && bd->node && node_at(r, bd->node)->span.file != r->cur_file) return false;
     size_t dist = edit_distance(q->s, q->n, sym_str(r->in, b->name), m);
     if (dist * 3 > (q->n > m ? q->n : m)) return false;
     *dist_out = dist;
@@ -384,6 +426,11 @@ static void unknown_name(Resolver *r, const Node *n, const char *code, const cha
 
 static void use_type(Resolver *r, NodeId id) {
     const Node *n = node_at(r, id);
+    if (n->a) { /* geo::Point */
+        DeclId d = library_struct(r, id, node_at(r, n->a));
+        if (d) r->decl_of[id] = d;
+        return;
+    }
     DeclId d = global_find(r, n->name);
     if (!d) {
         /* 지역 이름이면 타입이 아니라고 알려 준다 */
@@ -447,13 +494,23 @@ static void use_call(Resolver *r, NodeId id) {
     const char *s = sym_str(r->in, n->name);
     if (!d) {
         int m = std_module_of_name(s);
+        const UseInfo *lib = NULL;
+        for (size_t i = 0; i < r->uses.len && !lib; i++) {
+            const UseInfo *u = &r->uses.items[i];
+            if (u->file != r->cur_file || u->target == NO_FILE) continue;
+            DeclId g = global_in(r, u->target, n->name);
+            if (g && decl_at(r, g)->kind == D_FUNC) lib = u;
+        }
         if (m >= 0) {
             const char *mn = std_module_name(m);
             diag_error(r->diags, n->span, "R0002",
                        "unknown name '%s'; it is in 'std::%s': add 'use std::%s' and call '%s::%s(...)'", s, mn, mn, mn,
                        s);
-        }
-        else
+        } else if (lib) {
+            const char *ln = sym_str(r->in, decl_at(r, lib->module)->name);
+            diag_error(r->diags, n->span, "R0002", "unknown name '%s'; it is in library '%s': call '%s::%s(...)'", s,
+                       ln, ln, s);
+        } else
             unknown_name(r, n, "R0002", "name", false);
     } else {
         const Decl *dl = decl_at(r, d);
@@ -472,8 +529,10 @@ static void use_call(Resolver *r, NodeId id) {
 
 static void use_struct_lit(Resolver *r, NodeId id) {
     const Node *n = node_at(r, id);
-    DeclId d = lookup(r, n->name);
-    if (!d)
+    DeclId d = n->a ? library_struct(r, id, node_at(r, n->a)) : lookup(r, n->name);
+    if (n->a) {
+        if (d) r->decl_of[id] = d;
+    } else if (!d)
         unknown_name(r, n, "R0004", "type", true);
     else if (decl_at(r, d)->kind != D_STRUCT)
         diag_error(r->diags, n->span, "R0006", "'%s' is not a struct", sym_str(r->in, n->name));
@@ -563,13 +622,31 @@ static void resolve_node(Resolver *r, NodeId id) {
 
 /* ---------- 항목 ---------- */
 
+/* pub 함수·구조체가 비공개 구조체를 밖에 드러내면 R0024 (밖에서는 그 타입의 이름을 쓸 수 없다) */
+static void check_exposed(Resolver *r, NodeId type, const Node *owner, const char *what) {
+    const Node *t = node_at(r, type);
+    if (!type) return;
+    if (t->kind == N_TYPE_ARRAY || t->kind == N_TYPE_FAIL) {
+        check_exposed(r, t->a, owner, what);
+        return;
+    }
+    if (t->kind != N_TYPE_NAME || t->a) return;
+    DeclId d = r->decl_of[type];
+    if (!d || decl_at(r, d)->kind != D_STRUCT || is_pub(r, d)) return;
+    const char *s = sym_str(r->in, t->name);
+    diag_error(r->diags, t->span, "R0024", "pub %s '%s' uses '%s', which is not pub; mark 'struct %s' pub too", what,
+               sym_str(r->in, owner->name), s, s);
+}
+
 static void function(Resolver *r, NodeId id) {
     const Node *fn = node_at(r, id);
     resolve_node(r, fn->a); /* 반환 타입 */
+    if (fn->flags & F_PUB) check_exposed(r, fn->a, fn, "function");
     size_t mark = r->stack.len;
     for (uint32_t i = 0; i < fn->count; i++) {
         NodeId prm = ast_child(r->ast, fn, i);
         resolve_node(r, node_at(r, prm)->a);
+        if (fn->flags & F_PUB) check_exposed(r, node_at(r, prm)->a, fn, "function");
         declare_local(r, D_PARAM, prm);
     }
     resolve_node(r, fn->b);
@@ -595,22 +672,117 @@ static DeclId std_find(Resolver *r, const UseInfo *u, Sym name) {
     for (uint32_t i = 0; i < file->count; i++) {
         NodeId it = ast_child(r->ast, file, i);
         const Node *fn = node_at(r, it);
-        if (fn->kind == N_FUNC && (fn->flags & FF_EXTERN) && fn->c == u->use && fn->name == name) return r->decl_of[it];
+        if (fn->kind == N_FUNC && (fn->flags & FF_EXTERN) && fn->name == name &&
+            std_use_module(r->ast, r->in, fn->c) == u->std_index)
+            return r->decl_of[it];
     }
     return 0;
 }
 
 /* 라이브러리 이름은 값·함수·타입과 다른 이름 공간에 있다 (io::F로만 쓴다). 이름으로 use를 찾는다 */
+/* 라이브러리 이름표는 전역 이름표에 (파일 | MODULE_NS)로 넣는다. 값은 uses 번호 + 1 */
 static const UseInfo *use_by_name(Resolver *r, Sym name) {
-    for (size_t i = 0; i < r->uses.len; i++)
-        if (decl_at(r, r->uses.items[i].module)->name == name) return &r->uses.items[i];
-    return NULL;
+    DeclId i = global_in(r, r->cur_file | MODULE_NS, name);
+    return i ? &r->uses.items[i - 1] : NULL;
+}
+
+static void add_use(Resolver *r, UseInfo u) {
+    vec_push(&r->uses, u);
+    global_add(r, u.file | MODULE_NS, decl_at(r, u.module)->name, (DeclId)r->uses.len);
+}
+
+static const char *path_of(Resolver *r, uint32_t file) {
+    return source_get(r->sm, file)->path;
+}
+
+static bool in_list(Resolver *r, const UseInfo *u, Sym name) {
+    if (!u->list) return true;
+    const Node *lst = node_at(r, u->list);
+    for (uint32_t i = 0; i < lst->count; i++)
+        if (node_at(r, ast_child(r->ast, lst, i))->name == name) return true;
+    return false;
+}
+
+static bool is_pub(Resolver *r, DeclId d) {
+    return (node_at(r, decl_at(r, d)->node)->flags & F_PUB) != 0;
+}
+
+/* 파일 라이브러리에서 이름 찾기: 없으면 R0012, pub이 아니면 R0020, 목록에 없으면 R0013. 쓸 수 있으면 선언 */
+static DeclId library_find(Resolver *r, const UseInfo *u, Sym name, Span at, bool want_struct) {
+    const char *mod = sym_str(r->in, decl_at(r, u->module)->name);
+    const char *s = sym_str(r->in, name);
+    DeclId d = global_in(r, u->target, name);
+    DeclKind want = want_struct ? D_STRUCT : D_FUNC;
+    if (!d || decl_at(r, d)->kind != want) {
+        if (d && want_struct)
+            diag_error(r->diags, at, "R0004", "'%s::%s' is a function, not a type", mod, s);
+        else if (d)
+            diag_error(r->diags, at, "R0005", "'%s::%s' is a struct, not a function; create it with '%s::%s{...}'",
+                       mod, s, mod, s);
+        else
+            diag_error(r->diags, at, "R0012", "library '%s' (%s) has no %s '%s'", mod, path_of(r, u->target),
+                       want_struct ? "struct" : "function", s);
+        return 0;
+    }
+    if (!is_pub(r, d)) {
+        diag_error(r->diags, at, "R0020", "'%s' is not pub in '%s'; mark it 'pub' there to use it here", s,
+                   path_of(r, u->target));
+        return 0;
+    }
+    if (!in_list(r, u, name)) {
+        diag_error(r->diags, at, "R0013", "'%s' is not in the list of 'use \"%s\" { ... }'; add it to the list", s,
+                   sym_str(r->in, node_at(r, ast_child(r->ast, node_at(r, u->use), 0))->name));
+        return 0;
+    }
+    return d;
+}
+
+/* geo::Point (타입 또는 구조체 리터럴). lib는 라이브러리 이름 노드 */
+static DeclId library_struct(Resolver *r, NodeId id, const Node *lib) {
+    const Node *n = node_at(r, id);
+    const UseInfo *u = use_by_name(r, lib->name);
+    const char *mod = sym_str(r->in, lib->name);
+    if (!u) {
+        if (std_module_find(mod) >= 0)
+            diag_error(r->diags, lib->span, "R0016", "library '%s' is not used; add 'use std::%s' at the top", mod, mod);
+        else
+            diag_error(r->diags, lib->span, "R0016", "unknown library '%s'; for your own file add 'use \"%s.bbn\"'", mod,
+                       mod);
+        return 0;
+    }
+    r->decl_of[n->a] = u->module;
+    if (u->target == NO_FILE) {
+        diag_error(r->diags, n->span, "R0004", "'std::%s' has no type '%s'", mod, sym_str(r->in, n->name));
+        return 0;
+    }
+    return library_find(r, u, n->name, n->span, true);
+}
+
+/* use "geo.bbn": 파일은 modules_load가 읽었다 (못 읽었으면 이미 알렸다) */
+static void use_file(Resolver *r, NodeId id) {
+    const Node *n = node_at(r, id);
+    uint32_t target = modules_use_file(r->ast, id);
+    if (target == UINT32_MAX || !n->name) return;
+    const char *name = sym_str(r->in, n->name);
+    const UseInfo *old = use_by_name(r, n->name);
+    if (old) {
+        uint32_t line, col;
+        source_line_col(r->sm, decl_span(r, old->module), &line, &col);
+        diag_error(r->diags, n->span, "R0023",
+                   "library name '%s' is already used at %u:%u; two libraries in one file need different names "
+                   "(rename one file)",
+                   name, line, col);
+        return;
+    }
+    DeclId d = new_decl(r, D_MODULE, n->name, id, 0, BI_NONE);
+    UseInfo u = {d, -1, target, r->cur_file, id, n->b};
+    add_use(r, u);
 }
 
 static void use_decl(Resolver *r, NodeId id) {
     const Node *n = node_at(r, id);
     if (n->flags & UF_FILE) {
-        diag_error(r->diags, n->span, "R0014", "using files is not supported yet (planned for v0.2)");
+        use_file(r, id);
         return;
     }
     int m = std_use_module(r->ast, r->in, id);
@@ -635,13 +807,19 @@ static void use_decl(Resolver *r, NodeId id) {
     if (old) {
         uint32_t line, col;
         source_line_col(r->sm, decl_span(r, old->module), &line, &col);
-        diag_error(r->diags, n->span, "R0001", "'std::%s' is already used at %u:%u; keep one 'use' line",
-                   std_module_name(m), line, col);
+        if (old->target == NO_FILE)
+            diag_error(r->diags, n->span, "R0001", "'std::%s' is already used at %u:%u; keep one 'use' line",
+                       std_module_name(m), line, col);
+        else
+            diag_error(r->diags, n->span, "R0023",
+                       "library name '%s' is already used at %u:%u; two libraries in one file need different names "
+                       "(rename one file)",
+                       std_module_name(m), line, col);
         return;
     }
     DeclId d = new_decl(r, D_MODULE, n->name, id, 0, BI_NONE);
-    UseInfo u = {d, m, id, n->b};
-    vec_push(&r->uses, u);
+    UseInfo u = {d, m, NO_FILE, r->cur_file, id, n->b};
+    add_use(r, u);
 }
 
 /* io::F(...)는 라이브러리 함수 호출이다. 옛 표기 io.F(...)는 고치는 법을 알린다. 처리했으면 true. */
@@ -664,11 +842,18 @@ static bool module_call(Resolver *r, NodeId id) {
             diag_error(r->diags, recv->span, "R0016", "library '%s' is not used; add 'use std::%s' at the top", mod,
                        mod);
         else
-            diag_error(r->diags, recv->span, "R0016", "unknown library '%s'", mod);
+            diag_error(r->diags, recv->span, "R0016", "unknown library '%s'; for your own file add 'use \"%s.bbn\"'", mod,
+                       mod);
         for (uint32_t i = 0; i < n->count; i++) resolve_node(r, ast_child(r->ast, n, i));
         return true;
     }
     r->decl_of[n->a] = u->module;
+    if (u->target != NO_FILE) {
+        DeclId d = library_find(r, u, n->name, n->span, false);
+        if (d) r->decl_of[id] = d;
+        for (uint32_t i = 0; i < n->count; i++) resolve_node(r, ast_child(r->ast, n, i));
+        return true;
+    }
     DeclId b = std_find(r, u, n->name);
     if (!b) {
         diag_error(r->diags, n->span, "R0012", "'std::%s' has no function '%s'", mod, fn);
@@ -693,7 +878,7 @@ static void declare_global(Resolver *r, DeclKind kind, NodeId node) {
     const Node *n = node_at(r, node);
     bool ok = check_new_name(r, n->name, n->span);
     DeclId id = new_decl(r, kind, n->name, node, 0, BI_NONE);
-    if (ok) global_add(r, n->name, id);
+    if (ok) global_add(r, r->cur_file, n->name, id);
 }
 
 /* std 외부 함수: 선언은 만들되 전역 이름으로 넣지 않는다 (모듈 이름으로만 부른다) */
@@ -736,7 +921,10 @@ static void struct_bodies(Resolver *r, NodeId st) {
     DeclId owner = r->decl_of[st];
     for (uint32_t i = 0; i < s->count; i++) {
         NodeId m = ast_child(r->ast, s, i);
-        if (node_at(r, m)->kind == N_FIELD) resolve_node(r, node_at(r, m)->a);
+        if (node_at(r, m)->kind == N_FIELD) {
+            resolve_node(r, node_at(r, m)->a);
+            if (s->flags & F_PUB) check_exposed(r, node_at(r, m)->a, s, "struct");
+        }
     }
     /* 메서드 안에서는 멤버가 이름만으로 보인다 */
     size_t mark = r->stack.len;
@@ -765,17 +953,36 @@ Resolved *resolve_file(Arena *arena, const Ast *ast, const SourceMap *sm, Intern
         Sym s = intern(in, BUILTIN_NAMES[b], strlen(BUILTIN_NAMES[b]));
         r.builtin_decl[b] = new_decl(&r, D_BUILTIN, s, 0, 0, (Builtin)b);
         if (std_module_of_name(BUILTIN_NAMES[b]) >= 0) continue; /* 라이브러리 함수는 모듈 이름으로만 */
-        global_add(&r, s, r.builtin_decl[b]);
+        global_add(&r, BUILTIN_FILE, s, r.builtin_decl[b]);
     }
 
-    /* 1. 전역 이름 (순서와 상관없이 보인다) */
+    /* 1. 전역 이름 (순서와 상관없이 보인다). 파일마다 이름 공간이 따로다. */
     const Node *file = ast_node(ast, ast->root);
+    r.main_file = file->span.file;
     for (uint32_t i = 0; i < file->count; i++) {
         NodeId it = ast_child(ast, file, i);
         NodeKind k = ast_node(ast, it)->kind;
+        r.cur_file = ast_node(ast, it)->span.file;
         if (k == N_USE) use_decl(&r, it);
         else if (k == N_FUNC && (ast_node(ast, it)->flags & FF_EXTERN)) extern_decl(&r, it);
         else declare_global(&r, k == N_STRUCT ? D_STRUCT : D_FUNC, it);
+    }
+
+    /* 1-1. 파일 라이브러리의 허용 목록: 있는 이름이고 pub인지 */
+    for (size_t i = 0; i < r.uses.len; i++) {
+        const UseInfo *u = &r.uses.items[i];
+        if (u->target == NO_FILE || !u->list) continue;
+        const Node *lst = ast_node(ast, u->list);
+        for (uint32_t j = 0; j < lst->count; j++) {
+            const Node *itm = ast_node(ast, ast_child(ast, lst, j));
+            DeclId d = global_in(&r, u->target, itm->name);
+            if (!d || (decl_at(&r, d)->kind != D_FUNC && decl_at(&r, d)->kind != D_STRUCT))
+                diag_error(diags, itm->span, "R0012", "library '%s' (%s) has no function or struct '%s'",
+                           sym_str(in, decl_at(&r, u->module)->name), path_of(&r, u->target), sym_str(in, itm->name));
+            else if (!is_pub(&r, d))
+                diag_error(diags, itm->span, "R0020", "'%s' is not pub in '%s'; mark it 'pub' there to use it here",
+                           sym_str(in, itm->name), path_of(&r, u->target));
+        }
     }
 
     /* 2. 구조체 멤버 */
@@ -784,6 +991,7 @@ Resolved *resolve_file(Arena *arena, const Ast *ast, const SourceMap *sm, Intern
     r.member_count = bbn_calloc(r.decls.len, sizeof *r.member_count);
     for (uint32_t i = 0; i < file->count; i++) {
         NodeId it = ast_child(ast, file, i);
+        r.cur_file = ast_node(ast, it)->span.file;
         if (ast_node(ast, it)->kind == N_STRUCT) declare_members(&r, it);
     }
 
@@ -791,6 +999,7 @@ Resolved *resolve_file(Arena *arena, const Ast *ast, const SourceMap *sm, Intern
     for (uint32_t i = 0; i < file->count; i++) {
         NodeId it = ast_child(ast, file, i);
         NodeKind k = ast_node(ast, it)->kind;
+        r.cur_file = ast_node(ast, it)->span.file;
         if (k == N_STRUCT) struct_bodies(&r, it);
         else if (k == N_FUNC && (ast_node(ast, it)->flags & FF_EXTERN)) extern_signature(&r, it);
         else if (k != N_USE) function(&r, it);
@@ -798,6 +1007,14 @@ Resolved *resolve_file(Arena *arena, const Ast *ast, const SourceMap *sm, Intern
 
     Resolved *res = arena_alloc(arena, sizeof *res);
     Sym main_sym = intern(in, "Main", 4);
+    for (uint32_t i = 0; i < file->count; i++) { /* 가져온 파일에는 Main이 없어야 한다 */
+        const Node *it = ast_node(ast, ast_child(ast, file, i));
+        if (it->kind == N_FUNC && it->name == main_sym && it->span.file != r.main_file && !(it->flags & FF_EXTERN))
+            diag_error(diags, it->span, "R0022",
+                       "only the file you run can have 'Main'; remove it from '%s' or run that file instead",
+                       path_of(&r, it->span.file));
+    }
+    r.cur_file = r.main_file;
     DeclId main = global_find(&r, main_sym);
     if (main && decl_at(&r, main)->kind == D_FUNC) {
         res->main_func = decl_at(&r, main)->node;
@@ -831,7 +1048,7 @@ Resolved *resolve_file(Arena *arena, const Ast *ast, const SourceMap *sm, Intern
     free(r.member_count);
     vec_free(&r.decls);
     vec_free(&r.globals);
-    free(r.global_of);
+    free(r.gmap);
     free(r.local_top);
     vec_free(&r.stack);
     vec_free(&r.loops);

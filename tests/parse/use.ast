@@ -9,4 +9,5 @@ FILE 1:1
       USE_ITEM 3:5 ReadFile
       USE_ITEM 4:5 ReadLine
   USE 6:1 "util.bbn"
+    USE_SEG 6:5 util.bbn
 exit: 0

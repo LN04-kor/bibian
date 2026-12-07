@@ -123,6 +123,33 @@ example.bbn:4:5: error[R0015]: 'io' is a library; write 'io::PrintLn(...)'
 
 0.0.3부터 라이브러리는 `::`로 씁니다: `use std::io`, `io::PrintLn(...)`.
 
+### 내 라이브러리의 숨긴 이름 — R0020
+
+```bbn
+// file: geo.bbn
+pub int Dist2(int x, int y) {
+    return Square(x) + Square(y)
+}
+
+int Square(int v) {
+    return v * v
+}
+```
+
+```bbn
+use "geo.bbn"
+
+void Main() {
+    int a = geo::Square(3)
+}
+```
+
+```text
+example.bbn:4:13: error[R0020]: 'Square' is not pub in 'geo.bbn'; mark it 'pub' there to use it here
+```
+
+가져온 파일의 이름은 기본으로 숨겨져 있습니다. 밖에서 쓸 함수·구조체 앞에 `pub`을 붙입니다.
+
 ### 정수를 실수 자리에 — T0001
 
 ```bbn
@@ -384,7 +411,8 @@ example.bbn:5:13: warning[W0001]: 'b' is a deep copy that is never modified; use
 | P0021 | 빈 `use` 목록 `{}` | `{}`를 지우면 라이브러리 전체를 씁니다. |
 | P0022 | `or` 블록에 이름을 붙임 | `or { ... }`로 씁니다. 실패에는 이름을 붙이지 않습니다. |
 | P0023 | 중첩이 너무 깊음 (1000단계 초과) | 식이나 블록을 나눕니다. |
-| P0024 | `::`를 잘못 씀, 옛 표기 `use std.io` | `use std::io`, `io::F(...)`. `::` 앞에는 라이브러리 이름만 옵니다. |
+| P0024 | `::`를 잘못 씀, 옛 표기 `use std.io` | `use std::io`, `io::F(...)`, `geo::Point{...}`. `::` 앞에는 라이브러리 이름만 옵니다. |
+| P0025 | `pub`을 잘못된 곳에 씀 | `pub`은 맨 바깥의 함수와 구조체에만 붙입니다. 필드·메서드는 `pub struct`면 모두 공개입니다. |
 
 ### R: 이름
 
@@ -399,11 +427,18 @@ example.bbn:5:13: warning[W0001]: 'b' is a deep copy that is never modified; use
 | R0008 | 반복 밖의 `break`/`continue` | `loop` 안에서만 씁니다. |
 | R0009 | 값이 아닌 것을 값으로 씀 | 함수는 `F(...)`로 부르고, 라이브러리는 `io::F(...)`로 씁니다. |
 | R0011 | 모르는 라이브러리 | 메시지가 보여 주는 목록(`std::fs`, `std::io`, `std::text`)에서 고릅니다. |
-| R0012 | 라이브러리에 없는 함수 | 함수 이름을 확인합니다 ([GRAMMAR.md 13절](GRAMMAR.md#13-표준-라이브러리)). |
+| R0012 | 라이브러리에 없는 함수·구조체 | 이름을 확인합니다 ([GRAMMAR.md 13절](GRAMMAR.md#13-표준-라이브러리)). |
 | R0013 | `use ... { }` 목록에 없는 함수 | 목록에 더하거나 목록을 지웁니다. |
-| R0014 | 파일 가져오기(`use "file.bbn"`)는 아직 없음 | 지금은 한 파일에 씁니다. |
 | R0015 | 옛 표기 `io.F(...)` | `io::F(...)`로 씁니다. |
-| R0016 | `use` 하지 않은 라이브러리를 씀 | 맨 위에 `use std::이름`을 더합니다. |
+| R0016 | `use` 하지 않은 라이브러리를 씀 | 맨 위에 `use std::이름` 또는 내 파일이면 `use "이름.bbn"`을 더합니다. |
+| R0017 | 가져올 파일을 읽을 수 없음 | 파일 이름을 확인합니다. 경로는 `use`를 쓴 파일이 있는 폴더 기준입니다. |
+| R0018 | 라이브러리 이름이 될 수 없는 파일 이름 (`my-lib.bbn`) | 파일 이름을 영문, 숫자, `_`로 바꿉니다 (`my_lib.bbn`). |
+| R0019 | 경로 형식이 틀림 (절대 경로, `\`, `.bbn`이 아님) | `lib/geo.bbn`처럼 `/`로 쓴 상대 경로를 씁니다. |
+| R0020 | 가져온 파일의 `pub`이 아닌 이름을 씀 | 그 파일에서 선언 앞에 `pub`을 붙입니다. |
+| R0021 | 파일끼리 서로 가져옴 | 함께 쓰는 부분을 세 번째 파일로 옮깁니다. |
+| R0022 | 가져온 파일에 `Main`이 있음 | `Main`을 지우거나, 그 파일을 직접 실행합니다. |
+| R0023 | 한 파일에서 같은 라이브러리 이름을 두 번 씀 (`a/geo.bbn`과 `b/geo.bbn`, 또는 `std::io`와 `io.bbn`) | 파일 이름 하나를 바꿉니다. |
+| R0024 | `pub` 함수·구조체가 숨긴 구조체를 드러냄 | 그 구조체에도 `pub`을 붙입니다. |
 
 ### T: 타입
 

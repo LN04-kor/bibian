@@ -1,0 +1,2 @@
+lib/has_main.bbn:1:6: error[R0022]: only the file you run can have 'Main'; remove it from 'lib/has_main.bbn' or run that file instead
+exit: 1

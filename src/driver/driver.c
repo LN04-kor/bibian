@@ -6,6 +6,7 @@
 
 #include "base/base.h"
 #include "lex/lex.h"
+#include "modules/modules.h"
 #include "parse/parse.h"
 #include "resolve/resolve.h"
 #include "types/types.h"
@@ -443,6 +444,8 @@ static int compile(const Options *op, SourceMap *sm, uint32_t file) {
     Ast *ast = NULL;
     if (o.action != ACT_DUMP_TOKENS && diag_error_count(&diags) == 0)
         ast = parse_file(&arena, &toks, &in, &diags);
+    /* use "geo.bbn"으로 가져온 파일들을 읽어 같은 AST에 붙인다 */
+    if (ast && o.action != ACT_DUMP_AST && diag_error_count(&diags) == 0) modules_load(&arena, ast, sm, &in, &diags);
     /* use한 std 모듈의 함수를 본문 없는 함수로 붙인다 (AST 덤프는 사용자 파일만 보인다) */
     if (ast && o.action != ACT_DUMP_AST && diag_error_count(&diags) == 0) std_attach(&arena, ast, sm, &in, &diags);
     Resolved *res = NULL;

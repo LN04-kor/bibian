@@ -12,19 +12,20 @@ typedef enum {
     N_NONE,
     /* 항목 */
     N_FILE,   /* list: 항목 */
-    N_USE,    /* name: 별칭(경로 마지막 낱말, 파일이면 경로 문자열), list: N_USE_SEG, b: N_USE_LIST 또는 0,
-                 flags: UF_FILE */
-    N_USE_SEG,  /* name: 경로 낱말 (std, io) */
+    N_USE,    /* name: 라이브러리 이름 (std::io의 io, "lib/geo.bbn"의 geo), list: N_USE_SEG, b: N_USE_LIST 또는 0,
+                 flags: UF_FILE. 파일이면 list는 N_USE_SEG 하나(name: 경로 문자열),
+                 c: 불러온 파일의 SourceMap 번호 + 1 (불러오지 못했으면 0, modules_load가 채운다) */
+    N_USE_SEG,  /* name: 경로 낱말 (std, io) 또는 파일 경로 */
     N_USE_LIST, /* list: N_USE_ITEM */
     N_USE_ITEM, /* name: 허용할 함수 */
-    N_STRUCT, /* name, list: N_FIELD, N_METHOD */
+    N_STRUCT, /* name, list: N_FIELD, N_METHOD, flags: F_PUB */
     N_FIELD,  /* name, a: 타입 */
     N_FUNC,   /* name, a: 반환 타입, list: N_PARAM, b: 본문 N_BLOCK.
-                 flags: FF_EXTERN면 본문이 std C에 있다 (b = 0, c: 그 함수를 들인 N_USE) */
+                 flags: FF_EXTERN면 본문이 std C에 있다 (b = 0, c: 그 함수를 들인 N_USE). F_PUB */
     N_METHOD, /* N_FUNC와 같음, flags: MF_MUT */
     N_PARAM,  /* name, a: 타입, flags: PF_MOVE */
     /* 타입 */
-    N_TYPE_NAME,  /* name (int, str, Student ...) */
+    N_TYPE_NAME,  /* name (int, str, Student ...), a: 라이브러리 이름 N_NAME (geo::Point) 또는 0 */
     N_TYPE_VOID,  /* void */
     N_TYPE_ARRAY, /* a: 원소 타입 */
     N_TYPE_FAIL,  /* a: 성공 값 타입 (T | Fail) */
@@ -57,7 +58,7 @@ typedef enum {
     N_BINARY,      /* flags: 연산자 TokenKind, a, b */
     N_UNARY,       /* flags: 연산자 TokenKind, a */
     N_ARRAY_LIT,   /* list: N_ARG (원소, flags: AF_MOVE) */
-    N_STRUCT_LIT,  /* name: 타입 이름, list: N_FIELD_INIT */
+    N_STRUCT_LIT,  /* name: 타입 이름, list: N_FIELD_INIT, a: 라이브러리 이름 N_NAME (geo::Point{...}) 또는 0 */
     N_FIELD_INIT,  /* name: 필드, a: 값, flags: FIF_MOVE (name: <-v) */
     N_TRY,         /* a: 호출, b: or 값 식, c: or 블록 (try ... or { }) */
     N_FAIL_LIT,    /* a: 메시지 */
@@ -72,6 +73,7 @@ enum {
     UF_FILE = 1u << 0,
     FIF_MOVE = 1u << 0,
     FF_EXTERN = 1u << 1,
+    F_PUB = 1u << 2, /* N_FUNC, N_STRUCT: 다른 파일에서 쓸 수 있다 */
     MCF_PATH = 1u << 0,
 };
 

@@ -1,0 +1,17 @@
+// 파일 라이브러리 이름 해석 오류
+use std::io
+use "lib/priv.bbn" { Open, Hidden, Nope, Shown }
+use "lib/io.bbn"
+use "lib/sub/priv.bbn"
+
+void Main() {
+    priv::Hidden()
+    priv::Open()
+    priv::P p = priv::P{}
+    priv::Nope()
+    priv::Shown s = priv::Shown{}
+    priv::Shown()
+    priv::Open s2 = 1
+    geo::F()
+    Open()
+}

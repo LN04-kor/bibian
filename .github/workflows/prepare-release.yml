@@ -1,7 +1,7 @@
 name: prepare-release
 
 # release 브랜치를 dev의 사용자용 파일로 바꾼다 (수동 실행: Actions → prepare-release → Run workflow).
-# release에는 README.md, install.sh, install.ps1, LATEST(버전 한 줄) 네 파일만 둔다.
+# release에는 README.md, install.sh, install.ps1, LATEST(버전 한 줄), docs/(사용자 문서 INSTALL, GRAMMAR, ERRORS)를 둔다.
 # 커밋 메시지의 'Source-Commit: <sha>'를 publish 워크플로가 읽어 그 소스로 빌드한다.
 # 그다음 소유자가 GitHub에서 release 브랜치를 대상으로 태그 <버전>의 Release를 게시한다.
 on:

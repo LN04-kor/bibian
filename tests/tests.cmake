@@ -131,3 +131,13 @@ add_test(NAME emit/main_console
   COMMAND ${CMAKE_COMMAND} -DBBNC=$<TARGET_FILE:bbnc> -DSRC=${CMAKE_SOURCE_DIR}/tests/run/hello.bbn
           -P ${CMAKE_SOURCE_DIR}/tests/emit_main.cmake)
 set_tests_properties(emit/main_console PROPERTIES LABELS emit)
+
+# 사용자 문서의 예제가 실제 컴파일러와 맞는지 (tests/doc_test.c)
+add_executable(doc_test ${CMAKE_SOURCE_DIR}/tests/doc_test.c)
+foreach(doc INSTALL GRAMMAR ERRORS)
+  set(doc_work ${CMAKE_BINARY_DIR}/doc-test/${doc})
+  file(MAKE_DIRECTORY ${doc_work})
+  add_test(NAME docs/${doc} COMMAND doc_test $<TARGET_FILE:bbnc> ${CMAKE_SOURCE_DIR}/packaging/docs/${doc}.md ${doc_work})
+  set_tests_properties(docs/${doc} PROPERTIES LABELS docs
+    ENVIRONMENT "BBN_CC=${CMAKE_C_COMPILER};BBN_CFLAGS=${BBN_RUN_CFLAGS}")
+endforeach()

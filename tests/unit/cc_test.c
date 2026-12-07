@@ -49,6 +49,8 @@ static void test_classify(void) {
     CHECK(cc_classify(1, 0, "/usr/bin/ld: cannot open output file nodir/x: No such file or directory\n", false, 0) ==
           CC_FAIL_WRITE);
     CHECK(cc_classify(1, 0, "/usr/bin/ld: cannot open output file adir: Is a directory\n", false, 0) == CC_FAIL_WRITE);
+    CHECK(cc_classify(1, 0, "ld: open() failed, errno=2 (No such file or directory) for 'nodir/x'\n", false, 0) ==
+          CC_FAIL_WRITE);
     /* 디스크 가득 참 */
     CHECK(cc_classify(1, 0, "/usr/bin/ld: final link failed: No space left on device\n", false, 0) ==
           CC_FAIL_NO_SPACE);

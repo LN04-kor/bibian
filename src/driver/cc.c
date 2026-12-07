@@ -73,7 +73,8 @@ static const char *const TOOLCHAIN[] = {"cannot find 'ld'", "cannot execute '", 
                                         "cannot find crt", "cannot find -l", "error while loading shared libraries",
                                         "unable to find a linker", "linker 'ld' not found", NULL};
 static const char *const WRITE[] = {"cannot open output file", "can't open output file", "Permission denied",
-                                    "Text file busy", "Read-only file system", NULL};
+                                    "Text file busy", "Read-only file system",
+                                    "ld: open() failed" /* macOS ld (Xcode 15+) */, NULL};
 static const char *const OPTION[] = {"unrecognized command-line option", "unrecognized command line option",
                                      "unknown argument", "unrecognized option", "invalid argument '-std", NULL};
 static const char *const UNRESOLVED[] = {"undefined reference to", "Undefined symbols", "unresolved external symbol",

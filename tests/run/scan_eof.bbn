@@ -1,0 +1,8 @@
+use std.io
+
+void Main() {
+    str a <- io.Scan()
+    io.PrintLn(a)
+    str b <- io.Scan()
+    io.PrintLn(b)
+}

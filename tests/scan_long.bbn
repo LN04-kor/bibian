@@ -1,0 +1,6 @@
+use std.io
+
+void Main() {
+    str a <- io.Scan()
+    io.PrintLn(a.ByteLen())
+}

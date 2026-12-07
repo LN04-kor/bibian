@@ -83,6 +83,11 @@ set_tests_properties(run/cc_not_a_compiler PROPERTIES
   PASS_REGULAR_EXPRESSION "error: the C compiler .*(cannot tell why|does not accept an option)"
   FAIL_REGULAR_EXPRESSION "bbnc bug")
 
+# io.Scan: 아주 긴 한 줄 (입력 파일은 테스트가 만든다)
+add_test(NAME io/scan_long COMMAND ${CMAKE_COMMAND} -DBBNC=$<TARGET_FILE:bbnc> -DSRC=${CMAKE_SOURCE_DIR}/tests/scan_long.bbn
+  -DWORK=${CMAKE_CURRENT_BINARY_DIR} -P ${CMAKE_SOURCE_DIR}/tests/scan_long.cmake)
+set_tests_properties(io/scan_long PROPERTIES ENVIRONMENT "BBN_CC=${CMAKE_C_COMPILER};BBN_CFLAGS=${BBN_RUN_CFLAGS}")
+
 # 생성 C에는 use한 std 모듈만 들어간다
 add_test(NAME emit/no_unused_modules COMMAND bbnc emit-c hello.bbn WORKING_DIRECTORY ${run_dir})
 set_tests_properties(emit/no_unused_modules PROPERTIES

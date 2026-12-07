@@ -1,0 +1,15 @@
+use std::io
+use "lib/kinds.bbn"
+
+enum Shape { Line }
+
+void Main() {
+    kinds::Shape s = kinds::Pick(1)
+    kinds::Box b = kinds::Box{s: kinds::Shape.Circle}
+    Shape mine = Shape.Line
+    io::PrintLn(s, " ", b.s, " ", s == kinds::Shape.Square, " ", mine)
+    match (s) {
+        Circle { io::PrintLn("o") }
+        Square { io::PrintLn("[]") }
+    }
+}

@@ -82,6 +82,10 @@
 | T0027 | loop variable 'i' is read-only | 6 |
 | T0028 | 'S' contains itself through 'f'; use an array like 'S[]' | 6 |
 | T0029 | the result of 'F' owns memory and would be thrown away | 6 |
+| T0030 | 'match' takes an enum value, but this is 'int' | enum |
+| T0031 | enum 'Color' has no value 'X' (match 갈래) | enum |
+| T0032 | 'Red' is already handled at L:C | enum |
+| T0033 | 'match' does not handle 'Green', 'Blue'; add them or an 'else' (5개까지, 나머지는 'and N more') | enum |
 | P0020 | 'use' must come before other declarations; move it to the top | 6+ |
 | P0021 | empty list; remove '{}' to use the whole library | 6+ |
 | P0022 | 'or' block takes no name; write 'or { ... }' | 7+ |
@@ -90,6 +94,8 @@
 | P0025 | 'pub' can only mark a function or a struct / 'pub' cannot mark a member / 'use' cannot be inside 'pubSOF' ... 'pubEOF' | 0.0.3-alpha.2 |
 | P0026 | a public region is already open / 'pubEOF' has no 'pubSOF' before it / 'pubSOF' and 'pubEOF' go at the top level | 0.0.3-alpha.2 |
 | P0027 | 'pubSOF' is never closed; add 'pubEOF' after the last public declaration | 0.0.3-alpha.2 |
+| P0028 | an enum needs at least one value / expected a value name in the enum / expected ',' between enum values | enum |
+| P0029 | 'else' must be the last case / 'match' needs at least one case / put each case on its own line / expected a value name or 'else' / expected '{' to start the case | enum |
 | R0011 | unknown library; available: std::fs, std::io, std::text | 6+ |
 | R0012 | 'std::io' has no function 'X' / library 'geo' (lib/geo.bbn) has no function 'X' (struct, 목록 항목) | 6+ |
 | R0013 | 'X' is not in the list of 'use std::io { ... }' / 'use "geo.bbn" { ... }'; add it to the list | 6+ |
@@ -103,7 +109,8 @@
 | R0021 | files cannot use each other (a.bbn -> b.bbn -> a.bbn); move the shared part to another file | 0.0.3-alpha.2 |
 | R0022 | only the file you run can have 'Main'; remove it from 'x.bbn' or run that file instead | 0.0.3-alpha.2 |
 | R0023 | library name 'x' is already used at L:C; two libraries in one file need different names (rename one file) | 0.0.3-alpha.2 |
-| R0024 | pub function/struct 'F' uses 'S', which is not pub; mark 'struct S' pub too | 0.0.3-alpha.2 |
+| R0024 | pub function/struct 'F' uses 'S', which is not pub; mark 'struct S' (또는 'enum S') pub too | 0.0.3-alpha.2 |
+| R0025 | enum 'Color' has no value 'X'[; did you mean 'Y'?] | enum |
 | O0001 | 'a' was moved/freed at L:C and cannot be used; assign a new value first[ (moved in one branch) / (moved in a previous iteration)] | 7 |
 | O0002 | parameter 's' takes ownership; write 'F(<-a)' | 7 |
 | O0003 | parameter 's' only borrows; remove '<-' / 'PrintLn' only borrows its arguments | 7 |
@@ -118,4 +125,5 @@
 | O0013 | 'F' is not a 'mut' method and cannot modify field 'x' / call 'mut' method 'G'; declare it 'mut' | 8 |
 | O0020 | 's' was changed at L:C and this can still fail; return Fail before changing 's' | 8 |
 | W0002 | 'pub' is not needed inside 'pubSOF' ... 'pubEOF'; remove it | 0.0.3-alpha.2 |
+| W0003 | every value of 'Color' is already handled, so this 'else' never runs; remove it | enum |
 | W0001 | 'b' is a deep copy that is never modified; use 'x' directly or pass it as an argument | 8 |

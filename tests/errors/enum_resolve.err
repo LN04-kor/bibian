@@ -1,0 +1,13 @@
+enum_resolve.bbn:2:32: error[R0001]: 'Red' is already a value of 'Color' at 2:14
+enum_resolve.bbn:5:15: error[R0025]: enum 'Color' has no value 'Purple'
+enum_resolve.bbn:6:15: error[R0025]: enum 'Color' has no value 'Gren'; did you mean 'Green'?
+enum_resolve.bbn:7:15: error[R0009]: 'Color' is an enum, not a value; write one of its values like 'Color.Red'
+enum_resolve.bbn:8:15: error[R0005]: 'Color' is an enum, not a function; write a value like 'Color.Red'
+enum_resolve.bbn:9:15: error[R0006]: 'Color' is an enum, not a struct; write a value like 'Color.Red'
+enum_resolve.bbn:10:5: error[R0020]: 'Hidden' is not pub in 'lib/enums.bbn'; mark it 'pub' there (or put it between 'pubSOF' and 'pubEOF')
+enum_resolve.bbn:10:23: error[R0020]: 'Hidden' is not pub in 'lib/enums.bbn'; mark it 'pub' there (or put it between 'pubSOF' and 'pubEOF')
+enum_resolve.bbn:11:21: error[R0025]: enum 'Open' has no value 'B'
+enum_resolve.bbn:12:13: error[R0020]: 'Plain' is not pub in 'lib/enums.bbn'; mark it 'pub' there (or put it between 'pubSOF' and 'pubEOF')
+enum_resolve.bbn:13:9: error[R0001]: 'Color' is already declared at 2:6; choose another name
+lib/enums.bbn:6:5: error[R0024]: pub function 'Leak' uses 'Hidden', which is not pub; mark 'enum Hidden' pub too
+exit: 1

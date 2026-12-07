@@ -94,6 +94,39 @@ static NodeId struct_decl(Parser *p) {
     return st;
 }
 
+/* enum 이름 { 값, 값, ... }: 값 사이는 쉼표, 줄바꿈은 자유, 끝 쉼표 허용 */
+static NodeId enum_decl(Parser *p) {
+    p_advance(p); /* enum */
+    const Token *name = p_peek(p, 0);
+    if (!p_expect(p, TK_NAME, "P0005", "expected an enum name")) return 0;
+    NodeId en = p_node(p, N_ENUM, name->span);
+    p_get(p, en)->name = name->sym;
+    if (!p_expect(p, TK_LBRACE, "P0006", "expected '{' after the enum name")) return en;
+    NodeVec vals = {0};
+    p_skip_newlines(p);
+    if (p_at(p, TK_RBRACE))
+        p_error(p, p_peek(p, 0)->span, "P0028", "an enum needs at least one value, like 'enum %s { A, B }'",
+                sym_str(p->in, name->sym));
+    while (!p->failed && !p_at(p, TK_RBRACE)) {
+        const Token *v = p_peek(p, 0);
+        if (!p_expect(p, TK_NAME, "P0028", "expected a value name in the enum")) break;
+        NodeId val = p_node(p, N_ENUM_VALUE, v->span);
+        p_get(p, val)->name = v->sym;
+        vec_push(&vals, val);
+        p_skip_newlines(p);
+        if (!p_eat(p, TK_COMMA)) {
+            if (!p_at(p, TK_RBRACE))
+                p_error(p, p_peek(p, 0)->span, "P0028", "expected ',' between enum values");
+            break;
+        }
+        p_skip_newlines(p);
+    }
+    p_set_list(p, en, &vals);
+    vec_free(&vals);
+    if (!p->failed) p_expect(p, TK_RBRACE, "P0006", "expected '}' to close the enum");
+    return en;
+}
+
 /* use std::io [{ A, B }]  또는  use "file.bbn" */
 static NodeId use_decl(Parser *p) {
     const Token *kw = p_advance(p);
@@ -182,8 +215,8 @@ NodeId p_item(Parser *p) {
     if (p_at(p, TK_PUB)) {
         const Token *pub = p_advance(p);
         flags = F_PUB;
-        if (!p_at(p, TK_STRUCT) && !p_at_type_start(p)) {
-            p_error(p, pub->span, "P0025", "'pub' can only mark a function or a struct");
+        if (!p_at(p, TK_STRUCT) && !p_at(p, TK_ENUM) && !p_at_type_start(p)) {
+            p_error(p, pub->span, "P0025", "'pub' can only mark a function, a struct or an enum");
             return 0;
         }
     }
@@ -192,6 +225,11 @@ NodeId p_item(Parser *p) {
         if (st) p_get(p, st)->flags |= flags;
         return st;
     }
+    if (p_at(p, TK_ENUM)) {
+        NodeId en = enum_decl(p);
+        if (en) p_get(p, en)->flags |= flags;
+        return en;
+    }
     if (p_at_type_start(p)) {
         NodeId ret = p_type(p, true, true);
         if (!ret) return 0;
@@ -199,11 +237,11 @@ NodeId p_item(Parser *p) {
         if (!p_expect(p, TK_NAME, "P0005", "expected a function name")) return 0;
         if (!p_at(p, TK_LPAREN)) {
             p_error(p, p_peek(p, 0)->span, "P0013",
-                    "expected '(' after the function name; only functions and structs can be declared at top level");
+                    "expected '(' after the function name; only functions, structs and enums can be declared at top level");
             return 0;
         }
         return function_rest(p, N_FUNC, ret, name, flags);
     }
-    p_error(p, p_peek(p, 0)->span, "P0013", "expected a function or struct declaration");
+    p_error(p, p_peek(p, 0)->span, "P0013", "expected a function, struct or enum declaration");
     return 0;
 }

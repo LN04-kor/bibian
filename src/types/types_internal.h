@@ -20,6 +20,7 @@ void type_table_init(TypeTable *tt, const Resolved *res, const Interner *in, Sym
 void type_table_free(TypeTable *tt);
 TypeId type_array(TypeTable *tt, TypeId elem);
 TypeId type_struct(TypeTable *tt, DeclId decl);
+TypeId type_enum(TypeTable *tt, DeclId decl);
 TypeId type_fail_union(TypeTable *tt, TypeId elem);
 bool type_is_numeric(TypeId id);
 bool type_is_integer(TypeId id);

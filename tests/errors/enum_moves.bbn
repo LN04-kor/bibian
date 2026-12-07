@@ -1,0 +1,21 @@
+use std::io
+enum K { A, B }
+void Take(str s <-) { }
+void Main() {
+    str s <- ToStr(1)
+    K k = K.A
+    match (k) {
+        A { Take(<-s) }
+        B { }
+    }
+    io::PrintLn(s)
+    int i = 0
+    loop (true) {
+        i = i + 1
+        match (k) {
+            A { break }
+            B { }
+        }
+    }
+    io::PrintLn(i)
+}

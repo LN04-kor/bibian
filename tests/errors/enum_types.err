@@ -1,0 +1,14 @@
+enum_types.bbn:9:5: error[T0018]: 'G' must return a 'int' on every path; add a 'return' at the end
+enum_types.bbn:18:13: error[T0001]: cannot use 'Color' as 'int'; get its position with 'ToInt(Color.Red)'
+enum_types.bbn:19:14: error[T0003]: operator '<' cannot be used on 'Color'
+enum_types.bbn:20:5: error[T0033]: 'match' does not handle 'Green', 'Blue'; add them or an 'else'
+enum_types.bbn:22:9: error[T0032]: 'Red' is already handled at 21:9
+enum_types.bbn:23:9: error[T0031]: enum 'Color' has no value 'Pink'
+enum_types.bbn:25:5: error[T0033]: 'match' does not handle 'Green', 'Blue'; add them or an 'else'
+enum_types.bbn:30:9: warning[W0003]: every value of 'Color' is already handled, so this 'else' never runs; remove it
+enum_types.bbn:32:12: error[T0030]: 'match' takes an enum value, but this is 'int'
+enum_types.bbn:35:13: error[T0001]: cannot use 'i32' as 'int'; convert with 'ToInt(ToI32(c))'
+enum_types.bbn:35:19: error[T0005]: 'ToI32' cannot convert 'Color'; use 'ToInt' for its position
+enum_types.bbn:36:20: error[T0005]: 'ToStr' cannot convert 'Color'; it takes a number or a bool
+enum_types.bbn:37:15: error[T0003]: operator '+' cannot be used on 'Color'
+exit: 1

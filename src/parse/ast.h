@@ -20,6 +20,8 @@ typedef enum {
     N_USE_ITEM, /* name: 허용할 함수 */
     N_STRUCT, /* name, list: N_FIELD, N_METHOD, flags: F_PUB */
     N_FIELD,  /* name, a: 타입 */
+    N_ENUM,       /* name, list: N_ENUM_VALUE, flags: F_PUB */
+    N_ENUM_VALUE, /* name */
     N_FUNC,   /* name, a: 반환 타입, list: N_PARAM, b: 본문 N_BLOCK.
                  flags: FF_EXTERN면 본문이 std C에 있다 (b = 0, c: 그 함수를 들인 N_USE). F_PUB */
     N_METHOD, /* N_FUNC와 같음, flags: MF_MUT */
@@ -43,6 +45,8 @@ typedef enum {
     N_RETURN,    /* a: 값 (없으면 0) */
     N_FREE,      /* a: 대상 */
     N_EXPR_STMT, /* a: 호출 또는 try */
+    N_MATCH,     /* a: 대상 식, list: N_MATCH_ARM (else는 맨 끝에 하나까지) */
+    N_MATCH_ARM, /* list: N_NAME (값 이름, else면 비어 있음), b: 블록, flags: ARM_ELSE */
     /* 식 */
     N_NAME,        /* name */
     N_INT,         /* name: 원문 */
@@ -53,7 +57,7 @@ typedef enum {
     N_CALL,        /* name: 함수 이름, list: N_ARG */
     N_METHOD_CALL, /* a: 받는 값, name: 메서드, list: N_ARG. flags: MCF_PATH면 io::F(...) (a는 라이브러리 이름 N_NAME) */
     N_ARG,         /* a: 값, flags: AF_MOVE */
-    N_FIELD_ACCESS, /* a: 값, name: 필드 */
+    N_FIELD_ACCESS, /* a: 값, name: 필드. enum 값이면 a는 enum 이름 N_NAME 또는 N_TYPE_NAME (geo::Color.Red) */
     N_INDEX,       /* a: 배열, b: 위치 */
     N_BINARY,      /* flags: 연산자 TokenKind, a, b */
     N_UNARY,       /* flags: 연산자 TokenKind, a */
@@ -73,7 +77,8 @@ enum {
     UF_FILE = 1u << 0,
     FIF_MOVE = 1u << 0,
     FF_EXTERN = 1u << 1,
-    F_PUB = 1u << 2, /* N_FUNC, N_STRUCT: 다른 파일에서 쓸 수 있다 */
+    F_PUB = 1u << 2, /* N_FUNC, N_STRUCT, N_ENUM: 다른 파일에서 쓸 수 있다 */
+    ARM_ELSE = 1u << 0,
     MCF_PATH = 1u << 0,
 };
 

@@ -1,0 +1,11 @@
+3:6 FUNC Main : void
+4:11 VAR c : Color
+4:15 FIELD_ACCESS Green : Color
+5:12 NAME c : Color
+6:15 METHOD_CALL PrintLn : void
+6:27 STR : str
+7:16 METHOD_CALL PrintLn : void
+7:28 NAME c : Color
+7:31 CALL ToInt : int
+7:37 NAME c : Color
+exit: 0

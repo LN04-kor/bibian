@@ -66,6 +66,8 @@ typedef struct {
     uint32_t *sug_seen;        /* 전역 → 마지막으로 잰 질의 번호 (같은 후보를 두 번 재지 않게) */
     size_t sug_seen_cap;
     uint32_t sug_stamp;
+    struct EnumSlot *enum_map; /* (enum, 값 이름) → 순서 번호 */
+    size_t enum_map_cap, enum_map_len;
 } Resolver;
 
 static const char *const BUILTIN_NAMES[BI_COUNT] = {
@@ -111,8 +113,9 @@ const char *decl_kind_name(DeclKind k) {
         [D_NONE] = "none",     [D_STRUCT] = "struct", [D_FIELD] = "field",
         [D_FUNC] = "func",     [D_METHOD] = "method", [D_PARAM] = "param",
         [D_LOCAL] = "local",   [D_LOOP_VAR] = "loopvar", [D_BUILTIN] = "builtin", [D_MODULE] = "module",
+        [D_ENUM] = "enum",     [D_ENUM_VALUE] = "enumvalue",
     };
-    return k <= D_MODULE ? names[k] : "?";
+    return k <= D_ENUM_VALUE ? names[k] : "?";
 }
 
 static const Node *node_at(Resolver *r, NodeId id) {
@@ -228,7 +231,7 @@ static size_t edit_distance(const char *a, size_t n, const char *b, size_t m) {
 }
 
 static bool decl_is_type(const Decl *d) {
-    return d->kind == D_STRUCT || (d->kind == D_BUILTIN && builtin_is_type(d->builtin));
+    return d->kind == D_STRUCT || d->kind == D_ENUM || (d->kind == D_BUILTIN && builtin_is_type(d->builtin));
 }
 
 enum { SUGGEST_MAX_LEN = 63, SUGGEST_DEPTH = 2 };
@@ -424,6 +427,45 @@ static void unknown_name(Resolver *r, const Node *n, const char *code, const cha
         diag_error(r->diags, n->span, code, "unknown %s '%s'", what, sym_str(r->in, n->name));
 }
 
+static size_t enum_slot(const struct EnumSlot *map, size_t cap, uint64_t key) {
+    size_t i = (size_t)((key * 0x9E3779B97F4A7C15u) >> 20) & (cap - 1);
+    while (map[i].key && map[i].key != key) i = (i + 1) & (cap - 1);
+    return i;
+}
+
+static int enum_lookup(const struct EnumSlot *map, size_t cap, DeclId en, Sym name) {
+    if (!cap) return -1;
+    uint64_t key = ((uint64_t)en << 32 | name) + 1;
+    const struct EnumSlot *e = &map[enum_slot(map, cap, key)];
+    return e->key ? (int)e->index : -1;
+}
+
+static void enum_add(Resolver *r, DeclId en, Sym name, uint32_t index) {
+    if ((r->enum_map_len + 1) * 2 > r->enum_map_cap) {
+        struct EnumSlot *old = r->enum_map;
+        size_t old_cap = r->enum_map_cap;
+        r->enum_map_cap = old_cap ? old_cap * 2 : 64;
+        r->enum_map = bbn_calloc(r->enum_map_cap, sizeof *r->enum_map);
+        for (size_t i = 0; i < old_cap; i++)
+            if (old[i].key) r->enum_map[enum_slot(r->enum_map, r->enum_map_cap, old[i].key)] = old[i];
+        free(old);
+    }
+    uint64_t key = ((uint64_t)en << 32 | name) + 1;
+    r->enum_map[enum_slot(r->enum_map, r->enum_map_cap, key)] = (struct EnumSlot){key, index};
+    r->enum_map_len++;
+}
+
+/* 해석 중인 enum의 값 순서 번호 (없으면 -1). 값은 단계 2에서 만든다 */
+static int resolved_enum_index_r(Resolver *r, DeclId en, Sym name) {
+    return enum_lookup(r->enum_map, r->enum_map_cap, en, name);
+}
+
+/* 안내 문구용: enum의 첫 값 이름 */
+static const char *first_enum_value(Resolver *r, DeclId en) {
+    if (!r->member_count || !r->member_count[en]) return "Value";
+    return sym_str(r->in, decl_at(r, r->members.items[r->member_start[en]])->name);
+}
+
 static void use_type(Resolver *r, NodeId id) {
     const Node *n = node_at(r, id);
     if (n->a) { /* geo::Point */
@@ -468,6 +510,11 @@ static void use_value(Resolver *r, NodeId id) {
     }
     if (dl->kind == D_STRUCT) {
         diag_error(r->diags, n->span, "R0009", "'%s' is a struct, not a value; create it with '%s{...}'", s, s);
+        return;
+    }
+    if (dl->kind == D_ENUM) {
+        diag_error(r->diags, n->span, "R0009", "'%s' is an enum, not a value; write one of its values like '%s.%s'", s,
+                   s, first_enum_value(r, d));
         return;
     }
     if (dl->kind == D_BUILTIN) {
@@ -517,6 +564,9 @@ static void use_call(Resolver *r, NodeId id) {
         if (dl->kind == D_STRUCT)
             diag_error(r->diags, n->span, "R0005", "'%s' is a struct, not a function; create it with '%s{...}'", s,
                        s);
+        else if (dl->kind == D_ENUM)
+            diag_error(r->diags, n->span, "R0005", "'%s' is an enum, not a function; write a value like '%s.%s'", s, s,
+                       first_enum_value(r, d));
         else if (dl->kind == D_BUILTIN && builtin_is_type(dl->builtin))
             type_call(r, n, dl->builtin);
         else if (dl->kind == D_FUNC || dl->kind == D_METHOD || dl->kind == D_BUILTIN)
@@ -530,7 +580,10 @@ static void use_call(Resolver *r, NodeId id) {
 static void use_struct_lit(Resolver *r, NodeId id) {
     const Node *n = node_at(r, id);
     DeclId d = n->a ? library_struct(r, id, node_at(r, n->a)) : lookup(r, n->name);
-    if (n->a) {
+    if (d && decl_at(r, d)->kind == D_ENUM) {
+        diag_error(r->diags, n->span, "R0006", "'%s' is an enum, not a struct; write a value like '%s.%s'",
+                   sym_str(r->in, n->name), sym_str(r->in, n->name), first_enum_value(r, d));
+    } else if (n->a) {
         if (d) r->decl_of[id] = d;
     } else if (!d)
         unknown_name(r, n, "R0004", "type", true);
@@ -576,6 +629,53 @@ static void jump(Resolver *r, NodeId id, const char *word) {
     r->loop_of[id] = r->loops.items[r->loops.len - 1];
 }
 
+/* Color.Red, geo::Color.Red: 받는 쪽이 enum이면 값을 찾는다. enum 값 자리로 처리했으면 true */
+static bool enum_value(Resolver *r, NodeId id) {
+    const Node *n = node_at(r, id);
+    const Node *base = node_at(r, n->a);
+    DeclId en = 0;
+    if (base->kind == N_NAME) {
+        DeclId d = lookup(r, base->name);
+        if (!d || decl_at(r, d)->kind != D_ENUM) return false;
+        en = d;
+        r->decl_of[n->a] = d;
+    } else if (base->kind == N_TYPE_NAME) {
+        use_type(r, n->a);
+        en = r->decl_of[n->a];
+        if (!en) return true;
+        if (decl_at(r, en)->kind != D_ENUM) {
+            diag_error(r->diags, base->span, "R0009", "'%s::%s' is not an enum; only enum values come after '.' here",
+                       sym_str(r->in, node_at(r, base->a)->name), sym_str(r->in, base->name));
+            return true;
+        }
+    } else {
+        return false;
+    }
+    int k = resolved_enum_index_r(r, en, n->name);
+    if (k >= 0) {
+        r->decl_of[id] = r->members.items[r->member_start[en] + (uint32_t)k];
+        return true;
+    }
+    /* 가장 가까운 값 이름 */
+    const char *want = sym_str(r->in, n->name);
+    size_t wn = sym_len(r->in, n->name), best_d = (size_t)-1;
+    const char *best = NULL;
+    for (uint32_t i = 0; i < r->member_count[en]; i++) {
+        Sym v = decl_at(r, r->members.items[r->member_start[en] + i])->name;
+        size_t m = sym_len(r->in, v);
+        size_t dist = edit_distance(want, wn, sym_str(r->in, v), m);
+        if (dist * 3 <= (wn > m ? wn : m) && dist < best_d) {
+            best_d = dist;
+            best = sym_str(r->in, v);
+        }
+    }
+    const char *en_name = sym_str(r->in, decl_at(r, en)->name);
+    if (best)
+        diag_error(r->diags, n->span, "R0025", "enum '%s' has no value '%s'; did you mean '%s'?", en_name, want, best);
+    else
+        diag_error(r->diags, n->span, "R0025", "enum '%s' has no value '%s'", en_name, want);
+    return true;
+}
 
 static void resolve_node(Resolver *r, NodeId id) {
     if (!id) return;
@@ -611,6 +711,13 @@ static void resolve_node(Resolver *r, NodeId id) {
         for (uint32_t i = 0; i < n->count; i++) resolve_node(r, ast_child(r->ast, n, i));
         break;
     case N_TYPE_NAME: use_type(r, id); break;
+    case N_FIELD_ACCESS:
+        if (!enum_value(r, id)) resolve_node(r, n->a);
+        break;
+    case N_MATCH:
+        resolve_node(r, n->a);
+        for (uint32_t i = 0; i < n->count; i++) resolve_node(r, node_at(r, ast_child(r->ast, n, i))->b);
+        break;
     default:
         resolve_node(r, n->a);
         resolve_node(r, n->b);
@@ -632,10 +739,10 @@ static void check_exposed(Resolver *r, NodeId type, const Node *owner, const cha
     }
     if (t->kind != N_TYPE_NAME || t->a) return;
     DeclId d = r->decl_of[type];
-    if (!d || decl_at(r, d)->kind != D_STRUCT || is_pub(r, d)) return;
+    if (!d || (decl_at(r, d)->kind != D_STRUCT && decl_at(r, d)->kind != D_ENUM) || is_pub(r, d)) return;
     const char *s = sym_str(r->in, t->name);
-    diag_error(r->diags, t->span, "R0024", "pub %s '%s' uses '%s', which is not pub; mark 'struct %s' pub too", what,
-               sym_str(r->in, owner->name), s, s);
+    diag_error(r->diags, t->span, "R0024", "pub %s '%s' uses '%s', which is not pub; mark '%s %s' pub too", what,
+               sym_str(r->in, owner->name), s, decl_at(r, d)->kind == D_ENUM ? "enum" : "struct", s);
 }
 
 static void function(Resolver *r, NodeId id) {
@@ -713,6 +820,7 @@ static DeclId library_find(Resolver *r, const UseInfo *u, Sym name, Span at, boo
     const char *s = sym_str(r->in, name);
     DeclId d = global_in(r, u->target, name);
     DeclKind want = want_struct ? D_STRUCT : D_FUNC;
+    if (d && want_struct && decl_at(r, d)->kind == D_ENUM) want = D_ENUM;
     if (!d || decl_at(r, d)->kind != want) {
         if (d && want_struct)
             diag_error(r->diags, at, "R0004", "'%s::%s' is a function, not a type", mod, s);
@@ -916,6 +1024,30 @@ static void declare_members(Resolver *r, NodeId st) {
     r->member_count[owner] = (uint32_t)r->members.len - r->member_start[owner];
 }
 
+/* enum 값: 같은 enum 안에서만 겹치면 안 된다 (Color.Red로만 쓰므로 다른 이름과는 겹쳐도 된다) */
+static void declare_enum_values(Resolver *r, NodeId en) {
+    const Node *e = node_at(r, en);
+    DeclId owner = r->decl_of[en];
+    if (!owner) return; /* 이름이 겹친 enum */
+    r->member_start[owner] = (uint32_t)r->members.len;
+    for (uint32_t i = 0; i < e->count; i++) {
+        NodeId v = ast_child(r->ast, e, i);
+        const Node *vn = node_at(r, v);
+        int old = resolved_enum_index_r(r, owner, vn->name);
+        DeclId id = new_decl(r, D_ENUM_VALUE, vn->name, v, owner, BI_NONE);
+        if (old >= 0) {
+            uint32_t line, col;
+            source_line_col(r->sm, decl_span(r, r->members.items[r->member_start[owner] + (uint32_t)old]), &line, &col);
+            diag_error(r->diags, vn->span, "R0001", "'%s' is already a value of '%s' at %u:%u", sym_str(r->in, vn->name),
+                       sym_str(r->in, e->name), line, col);
+            continue;
+        }
+        enum_add(r, owner, vn->name, (uint32_t)(r->members.len - r->member_start[owner]));
+        vec_push(&r->members, id);
+    }
+    r->member_count[owner] = (uint32_t)r->members.len - r->member_start[owner];
+}
+
 static void struct_bodies(Resolver *r, NodeId st) {
     const Node *s = node_at(r, st);
     DeclId owner = r->decl_of[st];
@@ -965,7 +1097,7 @@ Resolved *resolve_file(Arena *arena, const Ast *ast, const SourceMap *sm, Intern
         r.cur_file = ast_node(ast, it)->span.file;
         if (k == N_USE) use_decl(&r, it);
         else if (k == N_FUNC && (ast_node(ast, it)->flags & FF_EXTERN)) extern_decl(&r, it);
-        else declare_global(&r, k == N_STRUCT ? D_STRUCT : D_FUNC, it);
+        else declare_global(&r, k == N_STRUCT ? D_STRUCT : k == N_ENUM ? D_ENUM : D_FUNC, it);
     }
 
     /* 1-1. 파일 라이브러리의 허용 목록: 있는 이름이고 pub인지 */
@@ -976,8 +1108,9 @@ Resolved *resolve_file(Arena *arena, const Ast *ast, const SourceMap *sm, Intern
         for (uint32_t j = 0; j < lst->count; j++) {
             const Node *itm = ast_node(ast, ast_child(ast, lst, j));
             DeclId d = global_in(&r, u->target, itm->name);
-            if (!d || (decl_at(&r, d)->kind != D_FUNC && decl_at(&r, d)->kind != D_STRUCT))
-                diag_error(diags, itm->span, "R0012", "library '%s' (%s) has no function or struct '%s'",
+            if (!d || (decl_at(&r, d)->kind != D_FUNC && decl_at(&r, d)->kind != D_STRUCT &&
+                       decl_at(&r, d)->kind != D_ENUM))
+                diag_error(diags, itm->span, "R0012", "library '%s' (%s) has no function, struct or enum '%s'",
                            sym_str(in, decl_at(&r, u->module)->name), path_of(&r, u->target), sym_str(in, itm->name));
             else if (!is_pub(&r, d))
                 diag_error(diags, itm->span, "R0020", "'%s' is not pub in '%s'; mark it 'pub' there (or put it between 'pubSOF' and 'pubEOF')",
@@ -993,6 +1126,7 @@ Resolved *resolve_file(Arena *arena, const Ast *ast, const SourceMap *sm, Intern
         NodeId it = ast_child(ast, file, i);
         r.cur_file = ast_node(ast, it)->span.file;
         if (ast_node(ast, it)->kind == N_STRUCT) declare_members(&r, it);
+        else if (ast_node(ast, it)->kind == N_ENUM) declare_enum_values(&r, it);
     }
 
     /* 3. 본문 */
@@ -1002,7 +1136,7 @@ Resolved *resolve_file(Arena *arena, const Ast *ast, const SourceMap *sm, Intern
         r.cur_file = ast_node(ast, it)->span.file;
         if (k == N_STRUCT) struct_bodies(&r, it);
         else if (k == N_FUNC && (ast_node(ast, it)->flags & FF_EXTERN)) extern_signature(&r, it);
-        else if (k != N_USE) function(&r, it);
+        else if (k != N_USE && k != N_ENUM) function(&r, it);
     }
 
     Resolved *res = arena_alloc(arena, sizeof *res);
@@ -1042,6 +1176,10 @@ Resolved *resolve_file(Arena *arena, const Ast *ast, const SourceMap *sm, Intern
     memcpy(res->member_start, r.member_start, members_cap * sizeof *res->member_start);
     memcpy(res->member_count, r.member_count, members_cap * sizeof *res->member_count);
 
+    res->enum_map_cap = r.enum_map_cap;
+    res->enum_map = arena_alloc(arena, (r.enum_map_cap ? r.enum_map_cap : 1) * sizeof *res->enum_map);
+    if (r.enum_map_cap) memcpy(res->enum_map, r.enum_map, r.enum_map_cap * sizeof *res->enum_map);
+    free(r.enum_map);
     free(r.decl_of);
     free(r.loop_of);
     free(r.member_start);
@@ -1072,8 +1210,12 @@ NodeId resolved_loop(const Resolved *r, NodeId node) {
     return node < r->node_count ? r->loop_of[node] : 0;
 }
 
+int resolved_enum_index(const Resolved *r, DeclId en, Sym name) {
+    return enum_lookup(r->enum_map, r->enum_map_cap, en, name);
+}
+
 const DeclId *resolved_members(const Resolved *r, DeclId st, uint32_t *count) {
-    if (st >= r->decl_count || r->decls[st].kind != D_STRUCT) {
+    if (st >= r->decl_count || (r->decls[st].kind != D_STRUCT && r->decls[st].kind != D_ENUM)) {
         *count = 0;
         return r->members;
     }

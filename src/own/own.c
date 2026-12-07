@@ -643,6 +643,22 @@ static void stmt(Own *o, NodeId id) {
         st_free(&then_s);
         break;
     }
+    case N_MATCH: {
+        /* 갈래 중 하나만 돈다 (빠짐없음은 types가 확인했다): 갈래마다 같은 시작 상태에서 돌고 합친다 */
+        ex(o, n->a);
+        State before = st_copy(o, &o->cur);
+        State joined = st_copy(o, &o->cur);
+        joined.reachable = false;
+        for (uint32_t i = 0; i < n->count; i++) {
+            st_assign(o, &o->cur, &before);
+            stmt(o, nd(o, ast_child(o->ast, n, i))->b);
+            st_merge(o, &joined, &o->cur, WHY_BRANCH);
+        }
+        if (n->count) st_assign(o, &o->cur, &joined);
+        st_free(&before);
+        st_free(&joined);
+        break;
+    }
     case N_LOOP_WHILE: loop(o, n->a, n->b, is_true(o, n->a)); break;
     case N_LOOP_RANGE: {
         const Node *var = nd(o, n->a);

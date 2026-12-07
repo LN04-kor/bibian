@@ -205,6 +205,13 @@ static double parse_float(const char *s) {
 
 static IrPlace lower_place(Lower *l, NodeId id);
 
+/* Color.Red: 선언 순서 번호 */
+static IrVal enum_val(Lower *l, NodeId id) {
+    const Decl *v = decl(l, decl_of(l, id));
+    int k = resolved_enum_index(l->res, v->owner, v->name);
+    return int_val(typed_expr(l->typed, id), (uint64_t)(k < 0 ? 0 : k));
+}
+
 /* 값을 칸에 넣는다. move: '<-'. 소유 값의 임시 칸은 언제나 옮긴다 (복사하지 않는다). */
 static void store(Lower *l, IrPlace dst, IrVal v, bool move, Span sp) {
     IrInst in = {0};
@@ -356,8 +363,10 @@ static IrVal lower_expr(Lower *l, NodeId id) {
         v.kind = V_STR;
         v.str = n->name;
         return v;
-    case N_NAME:
     case N_FIELD_ACCESS:
+        if (decl(l, decl_of(l, id))->kind == D_ENUM_VALUE) return enum_val(l, id);
+        return place_val(lower_place(l, id));
+    case N_NAME:
     case N_INDEX: return place_val(lower_place(l, id));
     case N_UNARY:
         if (n->flags == TK_MINUS && nd(l, n->a)->kind == N_INT)
@@ -458,6 +467,7 @@ static IrPlace lower_place(Lower *l, NodeId id) {
         return slot_place(l, l->slot_of[d]);
     }
     case N_FIELD_ACCESS: {
+        if (decl(l, decl_of(l, id))->kind == D_ENUM_VALUE) return to_place(l, enum_val(l, id), n->span);
         IrVal base = lower_expr(l, n->a);
         IrPlace bp = to_place(l, base, nd(l, n->a)->span);
         IrProj pj = {0};
@@ -540,6 +550,37 @@ static void lower_if(Lower *l, NodeId id) {
         lower_block_stmts(l, n->c); /* else if: N_IF 문장 하나 */
     }
     l->cur = save;
+    emit(l, &in);
+}
+
+/* match: 대상을 한 번 계산하고 IR_SWITCH 하나로. 갈래가 아무리 많아도 IR이 깊어지지 않는다 */
+static void lower_match(Lower *l, NodeId id) {
+    const Node *n = nd(l, id);
+    TypeId t = typed_expr(l->typed, n->a);
+    DeclId en = tinfo(l, t)->decl;
+    IrInst in = {0};
+    in.op = IR_SWITCH;
+    in.span = n->span;
+    in.a = lower_expr(l, n->a);
+    in.ncases = n->count;
+    in.cases = alloc(l, (n->count ? n->count : 1) * sizeof *in.cases);
+    IrBlock *save = l->cur;
+    for (uint32_t i = 0; i < n->count; i++) {
+        const Node *arm = nd(l, ast_child(l->ast, n, i));
+        IrCase *c = &in.cases[i];
+        uint64_t *vals = alloc(l, (arm->count ? arm->count : 1) * sizeof *vals);
+        for (uint32_t j = 0; j < arm->count; j++) {
+            int k = resolved_enum_index(l->res, en, nd(l, ast_child(l->ast, arm, j))->name);
+            vals[j] = (uint64_t)(k < 0 ? 0 : k);
+        }
+        c->vals = vals;
+        c->nvals = arm->count;
+        c->is_default = (arm->flags & ARM_ELSE) || i + 1 == n->count;
+        c->body = new_block(l);
+        l->cur = c->body;
+        lower_block_stmts(l, arm->b);
+        l->cur = save;
+    }
     emit(l, &in);
 }
 
@@ -694,6 +735,7 @@ static void lower_stmt(Lower *l, NodeId id) {
         }
         break;
     case N_IF: lower_if(l, id); break;
+    case N_MATCH: lower_match(l, id); break;
     case N_LOOP_WHILE: lower_while(l, id); break;
     case N_LOOP_RANGE: {
         /* 반복 변수와 끝 값은 반복을 감싸는 범위에 둔다 */
@@ -839,6 +881,10 @@ static void block_free(IrBlock *b) {
         if (in->alt) {
             block_free(in->alt);
             free(in->alt);
+        }
+        for (uint32_t k = 0; k < in->ncases; k++) { /* IR_SWITCH 갈래 (cases 배열은 아레나) */
+            block_free(in->cases[k].body);
+            free(in->cases[k].body);
         }
     }
     vec_free(b);

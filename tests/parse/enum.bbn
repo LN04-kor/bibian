@@ -1,0 +1,15 @@
+pub enum Color { Red, Green, Blue }
+enum Dir {
+    North,
+    South,
+}
+void Main() {
+    Color c = Color.Red
+    geo::Shape s = geo::Shape.Circle
+    match (c) {
+        Red, Green {
+            c = Color.Blue
+        }
+        else { }
+    }
+}

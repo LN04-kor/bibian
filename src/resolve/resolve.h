@@ -30,6 +30,8 @@ typedef enum {
     D_LOOP_VAR, /* loop range(int i = a until b)의 i (N_RANGE_VAR), 읽기 전용 */
     D_BUILTIN,
     D_MODULE, /* use std::io 의 io (N_USE). 값과 다른 이름 공간 */
+    D_ENUM,       /* N_ENUM. 타입이다 */
+    D_ENUM_VALUE, /* N_ENUM_VALUE, owner: enum. Color.Red로만 쓴다 (전역 이름이 아니다) */
 } DeclKind;
 
 typedef enum {
@@ -82,19 +84,28 @@ typedef struct {
     NodeId main_func; /* Main 함수 (없으면 0) */
     DeclId *members;  /* 구조체 멤버(필드, 메서드), 구조체마다 선언 순서의 연속 구간 */
     uint32_t *member_start, *member_count; /* DeclId(구조체) → members 구간 */
+    struct EnumSlot {
+        uint64_t key;   /* (enum DeclId << 32 | 값 이름) + 1, 0은 빈 칸 */
+        uint32_t index; /* 값의 순서 번호 */
+    } *enum_map;        /* enum 값 찾기 O(1) (값이 많은 enum에서 선형 탐색은 제곱이 된다) */
+    size_t enum_map_cap; /* 2의 거듭제곱 (0이면 enum 없음) */
 } Resolved;
 
 /* 이름을 쓰는 노드: N_NAME, N_CALL, N_STRUCT_LIT, N_TYPE_NAME, 그리고 모듈 함수 호출인 N_METHOD_CALL
  * (io::PrintLn: MCF_PATH인 N_METHOD_CALL, 받는 값 N_NAME은 모듈을 가리킨다).
- * 선언 노드: N_STRUCT, N_FIELD, N_FUNC, N_METHOD, N_PARAM, N_VAR, N_RANGE_VAR, N_USE.
+ * enum 값 Color.Red, geo::Color.Red는 N_FIELD_ACCESS가 D_ENUM_VALUE를 가리킨다 (받는 쪽 이름은 D_ENUM).
+ * match 갈래의 값 이름은 대상의 타입이 정하므로 types 단계가 푼다.
+ * 선언 노드: N_STRUCT, N_FIELD, N_FUNC, N_METHOD, N_PARAM, N_VAR, N_RANGE_VAR, N_USE, N_ENUM, N_ENUM_VALUE.
  * 오류가 있어도 결과를 돌려준다 (해석하지 못한 자리는 0). */
 Resolved *resolve_file(Arena *arena, const Ast *ast, const SourceMap *sm, Interner *in, Diags *diags);
 
 DeclId resolved_decl(const Resolved *r, NodeId node);
 const Decl *resolved_get(const Resolved *r, DeclId id);
 NodeId resolved_loop(const Resolved *r, NodeId node);
-/* 구조체의 멤버 선언들 (*count개). 구조체가 아니면 0개. */
+/* 구조체의 멤버 선언들, enum의 값 선언들 (*count개, 선언 순서). 둘 다 아니면 0개. */
 const DeclId *resolved_members(const Resolved *r, DeclId st, uint32_t *count);
+/* enum의 값 name의 순서 번호 (0부터). 없으면 -1 */
+int resolved_enum_index(const Resolved *r, DeclId en, Sym name);
 bool builtin_is_type(Builtin b);
 bool builtin_is_conversion(Builtin b);
 /* 변환 함수가 만드는 타입 (BI_TOI32 → BI_I32), 타입을 만드는 변환 함수 (BI_I32 → BI_TOI32, 없으면 BI_NONE) */

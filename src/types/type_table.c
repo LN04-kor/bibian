@@ -25,7 +25,7 @@ void type_table_free(TypeTable *tt) {
 
 /* 같은 타입 찾기: 종류마다 (원소 TypeId 또는 구조체 DeclId) → TypeId 표. 선형 탐색은 타입 수의 제곱. */
 static TypeId *slot_of(TypeTable *tt, TypeKind kind, uint32_t key) {
-    int k = kind == TY_ARRAY ? 0 : kind == TY_STRUCT ? 1 : 2;
+    int k = kind == TY_ARRAY ? 0 : (kind == TY_STRUCT || kind == TY_ENUM) ? 1 : 2; /* 구조체·enum은 DeclId가 다르다 */
     if (key >= tt->index_cap[k]) {
         uint32_t cap = tt->index_cap[k] ? tt->index_cap[k] : 64;
         while (cap <= key) cap *= 2;
@@ -37,7 +37,7 @@ static TypeId *slot_of(TypeTable *tt, TypeKind kind, uint32_t key) {
 }
 
 static TypeId intern_type(TypeTable *tt, TypeKind kind, TypeId elem, DeclId decl) {
-    TypeId *slot = slot_of(tt, kind, kind == TY_STRUCT ? decl : elem);
+    TypeId *slot = slot_of(tt, kind, (kind == TY_STRUCT || kind == TY_ENUM) ? decl : elem);
     if (*slot) return *slot;
     TypeInfo t = {kind, elem, decl};
     vec_push(&tt->types, t);
@@ -51,6 +51,10 @@ TypeId type_array(TypeTable *tt, TypeId elem) {
 
 TypeId type_struct(TypeTable *tt, DeclId decl) {
     return intern_type(tt, TY_STRUCT, 0, decl);
+}
+
+TypeId type_enum(TypeTable *tt, DeclId decl) {
+    return intern_type(tt, TY_ENUM, 0, decl);
 }
 
 TypeId type_fail_union(TypeTable *tt, TypeId elem) {
@@ -194,7 +198,8 @@ void type_string(const TypeTable *tt, const Interner *in, TypeId id, Buf *out) {
         type_string(tt, in, t->elem, out);
         buf_puts(out, "[]");
         break;
-    case TY_STRUCT: buf_puts(out, sym_str(in, tt->res->decls[t->decl].name)); break;
+    case TY_STRUCT:
+    case TY_ENUM: buf_puts(out, sym_str(in, tt->res->decls[t->decl].name)); break;
     case TY_FAIL_UNION:
         type_string(tt, in, t->elem, out);
         buf_puts(out, " | Fail");

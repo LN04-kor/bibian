@@ -1,0 +1,11 @@
+func Main
+  slot c: Color (local)
+  slot t2: int (temp)
+  SET c = 1
+  SWITCH c
+  CASE 0
+    CALL PrintLn("r")
+  CASE default
+    CALL t2 = ToInt(c)
+    CALL PrintLn(c, t2)
+exit: 0

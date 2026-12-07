@@ -1,6 +1,6 @@
 # 표준 라이브러리 분리와 입력 (0.0.3) 설계
 
-상태: 초안 (2026-12-07). "[결정]"은 소유자가 정한 것, "[Claude 판단]"은 Claude가 권하는 것으로 소유자 확인이 필요하다.
+상태: 결정 반영 (2026-12-07 11:28 KST), 구현 계획 검토 대기. "[결정]"은 소유자가 정한 것, "[Claude 판단]"은 Claude가 권하는 것으로 소유자 확인이 필요하다.
 
 ## 1. 왜
 
@@ -51,7 +51,7 @@ runtime/
   std/
     io.c            std.io:  Print, PrintLn (intrinsic), Scan
     fs.c            std.fs:  ReadFile
-    text.c          std.text: Words, Split
+    text.c          std.text: Split
 ```
 
 빌드(`cmake/embed.cmake`)는 `runtime/std/*.c`를 모두 찾아 bbnc 안에 문자열로 넣고, 모듈 이름(파일 이름)과 짝지은 표를 만든다. bbnc는 지금처럼 실행 파일 하나다. 모듈 파일이 늘어도 CMake를 고칠 필요가 없다 (`file(GLOB ... CONFIGURE_DEPENDS)`).
@@ -78,13 +78,14 @@ BBN_FN bool bbn_std_fs_ReadFile(bbn_str *bbn_out, bbn_str *bbn_err, bbn_str path
 
 ## 6. C 호출 규약 [Claude 판단]
 
-사용자 함수가 이미 쓰는 규약을 그대로 쓴다. 그래서 `emit_c`의 사용자 함수 호출 경로를 이름만 바꿔 재사용한다.
+사용자 함수가 이미 쓰는 규약에 호출 위치 하나만 더한다. 그래서 `emit_c`의 사용자 함수 호출 경로를 이름과 첫 인자만 바꿔 재사용한다.
 
 | bibian | C |
 |---|---|
-| `T F(A a, B b)` | `T bbn_std_m_F(A a, B b)` |
-| `T \| Fail F(A a)` | `bool bbn_std_m_F(T *bbn_out, bbn_str *bbn_err, A a)`. 성공이면 true와 `*bbn_out`, 실패면 false와 `*bbn_err`(이유 문자열, 호출자가 소유) |
-| `void \| Fail F(A a)` | `bool bbn_std_m_F(bbn_str *bbn_err, A a)` |
+| `T F(A a, B b)` | `T bbn_std_m_F(const char *bbn_where, A a, B b)` |
+| `T \| Fail F(A a)` | `bool bbn_std_m_F(const char *bbn_where, T *bbn_out, bbn_str *bbn_err, A a)`. 성공이면 true와 `*bbn_out`, 실패면 false와 `*bbn_err`(이유 문자열, 호출자가 소유) |
+| `void \| Fail F(A a)` | `bool bbn_std_m_F(const char *bbn_where, bbn_str *bbn_err, A a)` |
+| 위치 | 모든 std C 함수의 첫 매개변수는 `const char *bbn_where`(호출 위치 `"file.bbn:3:9"`)다. 런타임 오류(`Scan`의 입력 끝, `Split`의 빈 구분자)를 위치와 함께 내기 위해서다. 사용자 함수에는 없다 [Claude 판단] |
 | 매개변수 | 읽기 전용 빌림. 값으로 넘긴다 (str, 배열은 구조체 복사이고 내용은 복사하지 않는다). 구현은 받은 것을 해제하거나 보관하지 않는다 |
 | 반환값 | 소유권이 호출자에게 간다 (str, 배열은 새로 할당한 것) |
 
@@ -126,40 +127,45 @@ void Main() {
 }
 ```
 
-## 9. ToInt(str) [결정 2026-12-07]
+## 9. 변환: ToInt(str), ToFloat(str), ToStr [결정 2026-12-07 11:19~11:28 KST]
 
-- 기존 `ToInt`(코어 변환)가 `str`도 받는다. 반환은 `int`이고 실패는 런타임 오류다 (`Fail` 아님) [결정: 카드 11:19]. 이전 명세에는 없었다 (오류 문서는 `ToInt("5")`를 T0005 예로 들었다). 이번에 추가한다.
-- 받는 형식 [Claude 판단, 확인 필요]: 앞뒤 공백 허용, 선택적 부호(`-`, `+`), 10진 숫자 하나 이상. `0x`, 밑줄, 소수점은 오류. 범위 밖도 오류.
-- 다른 `To…`도 같은 규칙으로 `str`을 받는다 (`ToI32("7")`, `ToU8("255")`, `ToFloat("3.5")`) [Claude 판단: 하나만 받으면 예외 규칙이 된다]. `ToFloat`은 `1e3` 허용, `nan`/`inf`는 오류.
+- `ToInt`와 `ToFloat`가 `str`도 받는다. 반환은 `int`/`float`, 실패는 런타임 오류(`Fail` 아님) [결정]. 이전 명세에는 없었다 (오류 문서는 `ToInt("5")`를 T0005 예로 들었다).
+- 받는 형식 [결정]: 앞뒤 공백(스페이스, 탭) 허용, 선택 부호(`-`, `+`), 10진 숫자 하나 이상. `0x`, 밑줄은 오류. `ToInt`에서 소수점은 오류. 범위 밖도 오류. `ToFloat`은 `1e3` 허용, `nan`/`inf` 불허.
 - 오류 문구 예: `input.bbn:4:15: runtime error: cannot convert "abc" to 'int'`.
-- 코어 변환이므로 `use` 없이 쓴다. 구현은 코어 런타임에 둔다.
+- `ToStr(x)` 추가: 정수, `float`, `bool`을 `str`로 바꾼다. 결과는 새 문자열(호출자 소유). `float`은 `PrintLn`과 같은 형식(소수점 아래 6자리, 끝의 0 정리) [Claude 판단]. 이미 `str`인 값은 T0005 (복사는 `=`로).
+- 코어 변환이므로 `use` 없이 쓴다. 구현은 코어 런타임.
+- 방향 [결정 11:28]: 변환 함수는 장기적으로 `ToInt`, `ToFloat`, `ToStr`, `ToType` 넷만 둔다. `ToType(값, 타입)`이 그 밖의 타입(`i32`, `u8`, 사용자 타입)을 맡는다. `ToI8`~`ToU64`는 `ToType`이 생길 때까지 **그대로 둔다** (지금 지우면 `i32` 등으로 바꿀 방법이 없다). 이들은 이번에 `str`을 받지 않는다.
 
-## 9a. 배열 입력: std.text [결정 2026-12-07 11:21 KST]
+## 9a. 배열 입력: text.Split [결정 2026-12-07 11:21, 11:28 KST]
 
 - 한 줄 입력만 지원한다. 여러 줄에 걸친 값(공백 단위 읽기)은 지원하지 않는다 [결정]. C의 `scanf`+`fgets` 혼용 함정을 들이지 않는다.
-- 입력 함수가 아니라 문자열 함수로 나눈다 (조합 방식, A안) [결정]. 변환은 반복문에서 원소마다 `ToInt`.
-- bibian은 같은 이름의 함수를 여러 개 둘 수 없으므로(중복 정의 없음) 이름을 둘로 나눈다 [Claude 판단, 확인 필요]:
+- 입력 함수가 아니라 문자열 함수로 나눈다 (조합 방식) [결정]. 변환은 반복문에서 원소마다 `ToInt`.
+- 함수는 하나 [결정]:
 
 ```
 use std.text
-str[] Words(str s)             // 공백(스페이스, 탭)으로 나눈다. 연속 공백은 하나, 앞뒤 공백은 무시. 빈 줄 → 빈 배열
-str[] Split(str s, str sep)    // sep으로 정확히 나눈다. "1,,2" → ["1", "", "2"]. sep이 빈 문자열이면 런타임 오류
+str[] Split(str s, str sep)   // sep으로 나누고, 빈 조각은 버린다
 ```
+
+- 빈 조각은 구분자와 상관없이 항상 버린다 [결정]. 그래서 `Split("  1  2 ", " ")` → `["1", "2"]`, `Split("1,,2", ",")` → `["1", "2"]`, `Split("", ",")` → `[]`. 구분자에 따라 동작이 바뀌는 특례는 없다.
+- 대가: 빈 칸을 살려야 하는 형식(CSV의 빈 필드)은 표현할 수 없다. 탭은 공백으로 보지 않는다 (`" "`와 다른 구분자).
+- `sep`이 빈 문자열이면 런타임 오류.
 
 ```
 use std.io
 use std.text
 
 void Main() {
-    str[] w = text.Words(io.Scan())
-    int[] nums = []
+    str[] w = text.Split(io.Scan(), " ")
+    int sum = 0
     loop range(int i = 0 until w.Len()) {
-        nums.Push(ToInt(w[i]))
+        sum = sum + ToInt(w[i])
     }
+    io.PrintLn(sum)
 }
 ```
 
-비용: `Words`/`Split`은 배열 하나와 원소 문자열마다 할당한다 (원소는 새 문자열). 반환은 호출자 소유.
+비용: `Split`은 배열 하나와 조각마다 새 문자열을 할당한다. 반환은 호출자 소유.
 
 ## 10. 오류와 테스트
 
@@ -173,12 +179,12 @@ void Main() {
 
 1. std 표 + 시그니처 입구 + 외부 함수 선언 (`fs.ReadFile`을 옮겨서 동작이 같은지 확인. 사용자에게 보이는 변화 없음)
 2. 필요한 모듈만 생성 C에 넣기
-3. `io.Scan`
-4. `ToInt` 등 변환이 `str`을 받기
-5. `std.text`의 `Words`, `Split`
+3. `ToInt`/`ToFloat`가 `str`을 받기, `ToStr`
+4. `io.Scan`
+5. `std.text`의 `Split`
 6. 버전 0.0.3-alpha.1
 
-## 12. 확인할 것
+## 12. 나중에
 
-1. `Words`/`Split` 두 이름 (9a절).
-2. `ToInt(str)`의 앞뒤 공백 허용, 다른 `To…`도 `str` 받기 (9절).
+- `ToType(값, 타입)`과 `ToI8`~`ToU64` 정리.
+- Fail 이유를 읽는 방법, 그리고 입력 끝을 Fail로 돌려주는 입력 함수.

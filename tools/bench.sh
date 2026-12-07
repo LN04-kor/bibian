@@ -53,10 +53,10 @@ peak_cmd() {
 # gen <종류> <N> <파일>
 gen() {
   awk -v kind="$1" -v n="$2" 'BEGIN {
-    print "use std.io\n"
+    print "use std::io\n"
     if (kind == "funcs") {
       for (i = 0; i < n; i++) printf "int F%d(int a) {\n    int x = a + %d\n    return x * 2\n}\n", i, i
-      print "void Main() {\n    io.PrintLn(F1(2))\n}"
+      print "void Main() {\n    io::PrintLn(F1(2))\n}"
     } else if (kind == "unknown") {
       for (i = 0; i < n; i++) printf "int F%d(int a) {\n    int x%d = a + 1\n    return y%d + x%d\n}\n", i, i, i, i
       print "void Main() {\n}"
@@ -66,21 +66,21 @@ gen() {
     } else if (kind == "assign") {
       print "void Main() {\n    int a = 0"
       for (i = 0; i < n; i++) printf "    a = a + %d\n", i % 7
-      print "    io.PrintLn(a)\n}"
+      print "    io::PrintLn(a)\n}"
     } else if (kind == "locals") {
       print "void Main() {"
       for (i = 0; i < n; i++) printf "    int v%d = %d\n", i, i % 7
-      print "    io.PrintLn(v0)\n}"
+      print "    io::PrintLn(v0)\n}"
     } else if (kind == "nested") {
       print "void Main() {\n    int a = 0"
       for (i = 0; i < n; i++) print "    if (a < 100) {"
       print "    a = a + 1"
       for (i = 0; i < n; i++) print "    }"
-      print "    io.PrintLn(a)\n}"
+      print "    io::PrintLn(a)\n}"
     } else if (kind == "chain") {
       printf "void Main() {\n    int a = 1\n    int b = a"
       for (i = 0; i < n; i++) printf " + 1"
-      print "\n    io.PrintLn(b)\n}"
+      print "\n    io::PrintLn(b)\n}"
     } else if (kind == "owned") {
       print "void Main() {"
       for (i = 0; i < n; i++) printf "    str s%d = \"x\"\n    str t%d = s%d\n    t%d = \"y\"\n", i, i, i, i
@@ -163,7 +163,7 @@ run_case array_move 'void Main() {
     int[] b <- a
     b.Push(1)
 }'
-run_case fib32 'use std.io
+run_case fib32 'use std::io
 
 int Fib(int n) {
     if (n < 2) {
@@ -173,7 +173,7 @@ int Fib(int n) {
 }
 
 void Main() {
-    io.PrintLn(Fib(32))
+    io::PrintLn(Fib(32))
 }'
 
 [ -n "${GITHUB_STEP_SUMMARY:-}" ] && cat "$MD" >> "$GITHUB_STEP_SUMMARY"

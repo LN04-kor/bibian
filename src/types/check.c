@@ -227,12 +227,14 @@ static void args_unchecked(Checker *c, const Node *call) {
     for (uint32_t i = 0; i < call->count; i++) expr(c, arg_value(c, call, i), 0, 0);
 }
 
+static const char *callee_name(Checker *c, NodeId call);
+
 /* 함수·메서드 선언 fn의 매개변수와 인자를 맞춘다. 반환 타입을 돌려준다. */
 static TypeId call_user(Checker *c, NodeId at, const Node *call, NodeId fn) {
     const Node *f = nd(c, fn);
     c->callee[at] = decl_of(c, fn);
     if (call->count != f->count) {
-        diag_error(c->diags, nd(c, at)->span, "T0004", "'%s' takes %u argument%s, but %u %s given", sym(c, f->name),
+        diag_error(c->diags, nd(c, at)->span, "T0004", "'%s' takes %u argument%s, but %u %s given", callee_name(c, at),
                    f->count, f->count == 1 ? "" : "s", call->count, call->count == 1 ? "was" : "were");
         args_unchecked(c, call);
     } else {

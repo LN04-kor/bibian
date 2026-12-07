@@ -1,6 +1,7 @@
 # runtime/std/*.c를 bbnc 안에 넣을 헤더로 만든다. 모듈 이름 = 파일 이름(.c 뗌), 이름순.
-#   cmake -DDIR=runtime/std -DOUT=build/generated/bbn_std_embed.h -P cmake/embed_std.cmake
-file(GLOB files "${DIR}/*.c")
+#   cmake "-DFILES=<runtime/std/*.c 목록>" -DOUT=build/generated/bbn_std_embed.h -P cmake/embed_std.cmake
+# 파일 목록을 명령줄로 받는다: 파일을 지우거나 더하면 명령줄이 바뀌어 다시 만든다.
+set(files ${FILES})
 list(SORT files)
 set(body "/* 자동 생성: runtime/std 폴더의 C 파일들 (cmake/embed_std.cmake). 고치지 말 것 */\n")
 set(names "")

@@ -2,7 +2,7 @@
  * "//bbn " 줄은 bibian 시그니처다 (src/std/std.h). */
 
 //bbn str | Fail ReadFile(str path)
-BBN_FN bool bbn_std_fs_ReadFile(const char *bbn_where, bbn_str *out, bbn_str *err, bbn_str path) {
+BBN_FN bool bbn_std_fs_ReadFile(const char *bbn_where, bbn_str *bbn_out, bbn_str *bbn_err, bbn_str path) {
     (void)bbn_where;
     char *cpath = bbn_alloc((size_t)path.len + 1);
     memcpy(cpath, path.ptr, (size_t)path.len);
@@ -11,7 +11,7 @@ BBN_FN bool bbn_std_fs_ReadFile(const char *bbn_where, bbn_str *out, bbn_str *er
     free(cpath);
     if (!f) {
         const char *why = errno == ENOENT ? "no such file '" : "cannot open '";
-        *err = bbn_str_from(why, strlen(why), path.ptr, (size_t)path.len, "'", 1);
+        *bbn_err = bbn_str_from(why, strlen(why), path.ptr, (size_t)path.len, "'", 1);
         return false;
     }
     bbn_str s = {0};
@@ -34,9 +34,9 @@ BBN_FN bool bbn_std_fs_ReadFile(const char *bbn_where, bbn_str *out, bbn_str *er
     if (bad) {
         bbn_str_free(&s);
         const char *why = "cannot read '";
-        *err = bbn_str_from(why, strlen(why), path.ptr, (size_t)path.len, "'", 1);
+        *bbn_err = bbn_str_from(why, strlen(why), path.ptr, (size_t)path.len, "'", 1);
         return false;
     }
-    *out = s;
+    *bbn_out = s;
     return true;
 }

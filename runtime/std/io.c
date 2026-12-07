@@ -21,18 +21,23 @@ static void bbn_io_push(bbn_str *s, const char *p, size_t n) {
 }
 
 #if defined(_WIN32)
-/* 콘솔이면 UTF-16으로 읽어 UTF-8로 바꾼다 (코드 페이지 65001 + 바이트 읽기는 비 ASCII가 깨지는 콘솔이 있다).
- * 읽은 것이 없으면(입력 끝) false. 줄 끝 '\n'은 넣지 않고 eol에 알린다 */
+/* 표준 입력이 콘솔이 아니면 false (호출자가 바이트로 읽는다). 콘솔이면 UTF-16으로 한 줄 읽어 UTF-8로 s에 넣고
+ * true. *ok는 한 줄을 읽었는지 (입력 끝이면 false). 코드 페이지 65001 + 바이트 읽기는 비 ASCII가 깨지는 콘솔이 있다.
+ * 줄 입력 모드를 잠시 켜고(Enter까지 읽기) 끝나면 되돌린다. 읽기 경계에서 갈린 서로게이트 쌍은 다음 읽기와 합친다. */
 static bool bbn_io_console_line(HANDLE h, bbn_str *s, bool *ok) {
     DWORD mode;
-    if (!GetConsoleMode(h, &mode)) return false; /* 콘솔이 아니다 */
+    if (!GetConsoleMode(h, &mode)) return false;
+    SetConsoleMode(h, mode | ENABLE_LINE_INPUT | ENABLE_ECHO_INPUT | ENABLE_PROCESSED_INPUT);
     *ok = false;
     bool any = false;
+    wchar_t w[1025];
+    DWORD carry = 0; /* w[0]에 남겨 둔 앞 읽기의 상위 서로게이트 수 (0 또는 1) */
     for (;;) {
-        wchar_t w[1024];
         DWORD got = 0;
-        if (!ReadConsoleW(h, w, 1024, &got, NULL) || got == 0) break;
+        if (!ReadConsoleW(h, w + carry, 1024, &got, NULL) || got == 0) break;
         any = true;
+        got += carry;
+        carry = 0;
         DWORD n = got;
         bool eol = false;
         for (DWORD i = 0; i < got; i++) {
@@ -43,19 +48,28 @@ static bool bbn_io_console_line(HANDLE h, bbn_str *s, bool *ok) {
             }
         }
         if (s->len == 0 && n > 0 && w[0] == 0x1A) break; /* 줄 첫머리 Ctrl+Z: 입력 끝 */
+        if (!eol && n > 0 && w[n - 1] >= 0xD800 && w[n - 1] <= 0xDBFF) {
+            n--; /* 짝이 다음 읽기에 있다 */
+            carry = 1;
+        }
         if (n > 0) {
             int need = WideCharToMultiByte(CP_UTF8, 0, w, (int)n, NULL, 0, NULL, NULL);
-            char *buf = bbn_alloc((size_t)need);
-            WideCharToMultiByte(CP_UTF8, 0, w, (int)n, buf, need, NULL, NULL);
-            bbn_io_push(s, buf, (size_t)need);
-            free(buf);
+            if (need > 0) {
+                char *buf = bbn_alloc((size_t)need);
+                WideCharToMultiByte(CP_UTF8, 0, w, (int)n, buf, need, NULL, NULL);
+                bbn_io_push(s, buf, (size_t)need);
+                free(buf);
+            }
         }
+        if (carry) w[0] = w[n];
         if (eol) {
             *ok = true;
+            SetConsoleMode(h, mode);
             return true;
         }
     }
     *ok = any && s->len > 0;
+    SetConsoleMode(h, mode);
     return true;
 }
 #endif

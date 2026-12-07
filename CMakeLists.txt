@@ -42,7 +42,7 @@ set(BBN_STD_EMBED ${CMAKE_BINARY_DIR}/generated/bbn_std_embed.h)
 add_custom_command(
   OUTPUT ${BBN_STD_EMBED}
   COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_BINARY_DIR}/generated
-  COMMAND ${CMAKE_COMMAND} -DDIR=${CMAKE_SOURCE_DIR}/runtime/std -DOUT=${BBN_STD_EMBED}
+  COMMAND ${CMAKE_COMMAND} "-DFILES=${BBN_STD_FILES}" -DOUT=${BBN_STD_EMBED}
           -P ${CMAKE_SOURCE_DIR}/cmake/embed_std.cmake
   DEPENDS ${BBN_STD_FILES} ${CMAKE_SOURCE_DIR}/cmake/embed_std.cmake
   VERBATIM)

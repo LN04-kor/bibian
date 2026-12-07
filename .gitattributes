@@ -1,3 +1,4 @@
 * text=auto eol=lf
 *.ps1 text eol=crlf
 tests/lex/crlf.bbn text eol=crlf
+tests/run/scan_crlf.in -text

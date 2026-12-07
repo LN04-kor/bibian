@@ -1,0 +1,38 @@
+use std::io
+enum Color { Red, Green, Blue }
+int F(Color c) {
+    match (c) {
+        Red { return 1 }
+        else { return 2 }
+    }
+}
+int G(Color c) {
+    match (c) {
+        Red { return 1 }
+        Green { }
+        Blue { return 3 }
+    }
+}
+void Main() {
+    Color c = Color.Red
+    int y = Color.Red
+    bool z = Color.Red < Color.Blue
+    match (c) {
+        Red { }
+        Red { }
+        Pink { }
+    }
+    match (c) {
+        Red { }
+    }
+    match (c) {
+        Red, Green, Blue { }
+        else { }
+    }
+    match (3) {
+        Red { }
+    }
+    int k = ToI32(c)
+    str s <- ToStr(c)
+    Color e = c + c
+}

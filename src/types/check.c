@@ -87,6 +87,9 @@ static bool expect(Checker *c, NodeId at, TypeId got, TypeId want) {
     else if (type_is_numeric(got) && type_is_numeric(want))
         diag_error(c->diags, nd(c, at)->span, "T0001", "cannot use '%s' as '%s'; convert with '%s(%s)'", g, w,
                    type_conversion_name(want), src_text(c, at));
+    else if (kind_of(c, got) == TY_ENUM && want == T_INT)
+        diag_error(c->diags, nd(c, at)->span, "T0001", "cannot use '%s' as 'int'; get its position with 'ToInt(%s)'", g,
+                   src_text(c, at));
     else
         diag_error(c->diags, nd(c, at)->span, "T0001", "cannot use '%s' as '%s'", g, w);
     return false;
@@ -111,6 +114,7 @@ static TypeId type_of_node(Checker *c, NodeId id) {
     case N_TYPE_NAME: {
         const Decl *d = decl(c, decl_of(c, id));
         if (d->kind == D_STRUCT) return type_struct(&c->tt, decl_of(c, id));
+        if (d->kind == D_ENUM) return type_enum(&c->tt, decl_of(c, id));
         return type_of_builtin(d->builtin);
     }
     default: return T_ERROR;
@@ -195,7 +199,7 @@ static TypeId binary(Checker *c, NodeId id, TypeId want) {
     if (t == T_ERROR) return T_ERROR;
     bool ok;
     if (arith) ok = op == TK_PERCENT ? type_is_integer(t) : type_is_numeric(t);
-    else if (op == TK_EQEQ || op == TK_NOTEQ) ok = type_is_numeric(t) || t == T_BOOL || t == T_STR;
+    else if (op == TK_EQEQ || op == TK_NOTEQ) ok = type_is_numeric(t) || t == T_BOOL || t == T_STR || kind_of(c, t) == TY_ENUM;
     else ok = type_is_numeric(t); /* < <= > >= */
     if (!ok) {
         diag_error(c->diags, n->span, "T0003", "operator '%s' cannot be used on '%s'", op_text(n), ts(c, t));
@@ -255,7 +259,7 @@ static TypeId call_builtin(Checker *c, NodeId id, Builtin b) {
         for (uint32_t i = 0; i < n->count; i++) {
             NodeId v = arg_value(c, n, i);
             TypeId t = expr(c, v, 0, 0);
-            if (t != T_ERROR && !type_is_numeric(t) && t != T_BOOL && t != T_STR)
+            if (t != T_ERROR && !type_is_numeric(t) && t != T_BOOL && t != T_STR && kind_of(c, t) != TY_ENUM)
                 diag_error(c->diags, nd(c, v)->span, "T0005", "'%s' cannot print '%s'; print its parts instead", name,
                            ts(c, t));
         }
@@ -280,7 +284,11 @@ static TypeId call_builtin(Checker *c, NodeId id, Builtin b) {
         NodeId v = arg_value(c, n, 0);
         TypeId t = expr(c, v, 0, 0);
         bool takes_str = b == BI_TOINT || b == BI_TOFLOAT; /* 문자열 해석 (실패는 런타임 오류) */
-        if (t != T_ERROR && !type_is_numeric(t) && !(takes_str && t == T_STR))
+        if (b == BI_TOINT && kind_of(c, t) == TY_ENUM) return to; /* 순서 번호 */
+        if (t != T_ERROR && kind_of(c, t) == TY_ENUM)
+            diag_error(c->diags, nd(c, v)->span, "T0005", "'%s' cannot convert '%s'; use 'ToInt' for its position",
+                       name, ts(c, t));
+        else if (t != T_ERROR && !type_is_numeric(t) && !(takes_str && t == T_STR))
             diag_error(c->diags, nd(c, v)->span, "T0005", "'%s' cannot convert '%s'; it takes a number%s", name,
                        ts(c, t), takes_str ? " or a str" : "");
         return to;
@@ -387,6 +395,10 @@ static TypeId method_call(Checker *c, NodeId id, unsigned fl) {
 
 static TypeId field_access(Checker *c, NodeId id) {
     const Node *n = nd(c, id);
+    const Decl *vd = decl(c, decl_of(c, id));
+    if (vd->kind == D_ENUM_VALUE) return type_enum(&c->tt, vd->owner);
+    const Node *base = nd(c, n->a);
+    if (base->kind == N_TYPE_NAME || decl(c, decl_of(c, n->a))->kind == D_ENUM) return T_ERROR; /* 이미 알렸다 */
     TypeId recv = expr(c, n->a, 0, 0);
     const char *name = sym(c, n->name);
     if (recv == T_ERROR) return T_ERROR;
@@ -665,6 +677,62 @@ static void expr_stmt(Checker *c, NodeId value) {
                    callee_name(c, v), ts(c, t));
 }
 
+/* match (x) { ... }: x는 enum, 갈래 값은 그 enum의 값, 겹치지 않고 빠짐없이 (else가 있으면 나머지) */
+static void match_stmt(Checker *c, NodeId id) {
+    const Node *n = nd(c, id);
+    TypeId t = expr(c, n->a, 0, 0);
+    bool ok = t != T_ERROR;
+    if (ok && kind_of(c, t) != TY_ENUM) {
+        diag_error(c->diags, nd(c, n->a)->span, "T0030", "'match' takes an enum value, but this is '%s'", ts(c, t));
+        ok = false;
+    }
+    DeclId en = ok ? type_info(&c->tt, t)->decl : 0;
+    uint32_t nv = 0;
+    resolved_members(c->res, en, &nv);
+    NodeId *seen = ok ? bbn_calloc(nv ? nv : 1, sizeof *seen) : NULL;
+    NodeId else_arm = 0;
+    for (uint32_t i = 0; i < n->count; i++) {
+        NodeId arm = ast_child(c->ast, n, i);
+        const Node *a = nd(c, arm);
+        if (a->flags & ARM_ELSE) else_arm = arm;
+        for (uint32_t j = 0; ok && j < a->count; j++) {
+            const Node *v = nd(c, ast_child(c->ast, a, j));
+            int k = resolved_enum_index(c->res, en, v->name);
+            if (k < 0) {
+                diag_error(c->diags, v->span, "T0031", "enum '%s' has no value '%s'", ts(c, t), sym(c, v->name));
+            } else if (seen[k]) {
+                uint32_t line, col;
+                source_line_col(c->sm, nd(c, seen[k])->span, &line, &col);
+                diag_error(c->diags, v->span, "T0032", "'%s' is already handled at %u:%u", sym(c, v->name), line, col);
+            } else {
+                seen[k] = ast_child(c->ast, a, j);
+            }
+        }
+        stmt(c, a->b);
+    }
+    if (ok) {
+        uint32_t nmem;
+        const DeclId *mem = resolved_members(c->res, en, &nmem);
+        Buf missing = {0};
+        uint32_t count = 0;
+        for (uint32_t k = 0; k < nv; k++) {
+            if (seen[k]) continue;
+            if (count < 5) buf_printf(&missing, "%s'%s'", count ? ", " : "", sym(c, decl(c, mem[k])->name));
+            count++;
+        }
+        if (count > 5) buf_printf(&missing, " and %u more", count - 5);
+        buf_putc(&missing, '\0');
+        if (count && !else_arm)
+            diag_error(c->diags, n->span, "T0033", "'match' does not handle %s; add %s or an 'else'", missing.data,
+                       count == 1 ? "it" : "them");
+        else if (!count && else_arm)
+            diag_warning(c->diags, nd(c, else_arm)->span, "W0003",
+                         "every value of '%s' is already handled, so this 'else' never runs; remove it", ts(c, t));
+        buf_free(&missing);
+    }
+    free(seen);
+}
+
 static void stmt(Checker *c, NodeId id) {
     if (!id) return;
     const Node *n = nd(c, id);
@@ -687,6 +755,7 @@ static void stmt(Checker *c, NodeId id) {
         break;
     case N_LOOP_RANGE: range_loop(c, id); break;
     case N_RETURN: return_stmt(c, id); break;
+    case N_MATCH: match_stmt(c, id); break;
     case N_FREE: free_stmt(c, id); break;
     case N_EXPR_STMT: expr_stmt(c, n->a); break;
     case N_BREAK:
@@ -713,6 +782,10 @@ static bool terminates(Checker *c, NodeId id) {
             if (terminates(c, ast_child(c->ast, n, i))) return true;
         return false;
     case N_IF: return n->c && terminates(c, n->b) && terminates(c, n->c);
+    case N_MATCH: /* 빠짐없음은 match_stmt가 확인한다 */
+        for (uint32_t i = 0; i < n->count; i++)
+            if (!terminates(c, nd(c, ast_child(c->ast, n, i))->b)) return false;
+        return n->count > 0;
     case N_LOOP_WHILE:
         return nd(c, n->a)->kind == N_BOOL && nd(c, n->a)->flags && !has_break(c, id);
     default: return false;
@@ -800,6 +873,8 @@ static void declarations(Checker *c) {
         const Decl *dl = decl(c, d);
         if (dl->kind == D_FIELD || dl->kind == D_PARAM || dl->kind == D_FUNC || dl->kind == D_METHOD)
             c->decl_type[d] = type_of_node(c, nd(c, dl->node)->a);
+        else if (dl->kind == D_ENUM_VALUE)
+            c->decl_type[d] = type_enum(&c->tt, dl->owner);
     }
     uint32_t *comp = struct_components(c);
     for (DeclId d = 1; d < r->decl_count; d++) {

@@ -333,6 +333,30 @@ void Main() {
 example.bbn:1:5: error[T0018]: 'Sign' must return a 'int' on every path; add a 'return' at the end
 ```
 
+### match가 빠뜨린 값 — T0033
+
+`enum`에 값을 더하면, 그 값을 다루지 않는 `match`가 모두 오류로 나옵니다. 고칠 곳을 컴파일러가 찾아 주는 것입니다.
+
+```bbn
+enum Light { Red, Yellow, Green }
+
+int Wait(Light l) {
+    match (l) {
+        Red { return 30 }
+        Green { return 0 }
+    }
+}
+
+void Main() {
+}
+```
+
+```text
+example.bbn:4:5: error[T0033]: 'match' does not handle 'Yellow'; add it or an 'else'
+```
+
+고치기: `Yellow { return 5 }`를 더합니다. 나머지를 한꺼번에 다루려면 `else { return 5 }`를 씁니다. 다만 `else`가 있으면 나중에 값을 더해도 컴파일러가 알려 주지 않습니다.
+
 ### else 위치 — P0014
 
 ```bbn
@@ -415,6 +439,8 @@ example.bbn:5:13: warning[W0001]: 'b' is a deep copy that is never modified; use
 | P0025 | `pub`을 잘못된 곳에 씀, 공개 영역 안의 `use` | `pub`은 맨 바깥의 함수와 구조체에만 붙입니다. 필드·메서드는 `pub struct`면 모두 공개입니다. `use`는 파일 맨 위로. |
 | P0026 | `pubSOF`/`pubEOF`의 짝이나 위치가 틀림 | 영역은 겹칠 수 없습니다. `pubEOF` 앞에는 `pubSOF`가 있어야 하고, 둘 다 맨 바깥에 한 줄씩 씁니다. |
 | P0027 | `pubSOF`를 닫지 않음 | 마지막 공개 선언 뒤에 `pubEOF`를 씁니다. |
+| P0028 | `enum` 모양이 틀림 (값이 없음, 쉼표 빠짐) | `enum Color { Red, Green }`처럼 값을 쉼표로 나눠 씁니다. |
+| P0029 | `match` 모양이 틀림 | 갈래마다 한 줄에 `Red { }`, 여러 값은 `Red, Green { }`, `else { }`는 맨 끝에 하나. |
 
 ### R: 이름
 
@@ -424,12 +450,12 @@ example.bbn:5:13: warning[W0001]: 'b' is a deep copy that is never modified; use
 | R0002 | 모르는 이름 | 오타를 고칩니다(비슷한 이름을 알려 줍니다). 라이브러리 함수면 `use`를 더합니다. |
 | R0003 | `Main`이 없음 | `void Main() { }`을 더합니다. |
 | R0004 | 모르는 타입 | 타입 이름을 고칩니다. |
-| R0005 | 함수가 아닌 것을 부름 | 구조체는 `S{...}`로 만듭니다. 타입 변환은 `ToInt(x)`처럼 함수로 합니다. |
+| R0005 | 함수가 아닌 것을 부름 | 구조체는 `S{...}`로 만듭니다. enum은 `Color.Red`처럼 값을 씁니다. 타입 변환은 `ToInt(x)`처럼 함수로 합니다. |
 | R0006 | 구조체가 아닌 것으로 `{...}` | 구조체 이름을 씁니다. |
 | R0008 | 반복 밖의 `break`/`continue` | `loop` 안에서만 씁니다. |
-| R0009 | 값이 아닌 것을 값으로 씀 | 함수는 `F(...)`로 부르고, 라이브러리는 `io::F(...)`로 씁니다. |
+| R0009 | 값이 아닌 것을 값으로 씀 | 함수는 `F(...)`로 부르고, 라이브러리는 `io::F(...)`로 씁니다. enum은 `Color.Red`처럼 값 하나를 씁니다. |
 | R0011 | 모르는 라이브러리 | 메시지가 보여 주는 목록(`std::fs`, `std::io`, `std::text`)에서 고릅니다. |
-| R0012 | 라이브러리에 없는 함수·구조체 | 이름을 확인합니다 ([GRAMMAR.md 13절](GRAMMAR.md#13-표준-라이브러리)). |
+| R0012 | 라이브러리에 없는 함수·구조체 | 이름을 확인합니다 ([GRAMMAR.md 14절](GRAMMAR.md#14-표준-라이브러리)). |
 | R0013 | `use ... { }` 목록에 없는 함수 | 목록에 더하거나 목록을 지웁니다. |
 | R0015 | 옛 표기 `io.F(...)` | `io::F(...)`로 씁니다. |
 | R0016 | `use` 하지 않은 라이브러리를 씀 | 맨 위에 `use std::이름` 또는 내 파일이면 `use "이름.bbn"`을 더합니다. |
@@ -440,7 +466,8 @@ example.bbn:5:13: warning[W0001]: 'b' is a deep copy that is never modified; use
 | R0021 | 파일끼리 서로 가져옴 | 함께 쓰는 부분을 세 번째 파일로 옮깁니다. |
 | R0022 | 가져온 파일에 `Main`이 있음 | `Main`을 지우거나, 그 파일을 직접 실행합니다. |
 | R0023 | 한 파일에서 같은 라이브러리 이름을 두 번 씀 (`a/geo.bbn`과 `b/geo.bbn`, 또는 `std::io`와 `io.bbn`) | 파일 이름 하나를 바꿉니다. |
-| R0024 | `pub` 함수·구조체가 숨긴 구조체를 드러냄 | 그 구조체에도 `pub`을 붙입니다. |
+| R0024 | `pub` 함수·구조체가 숨긴 구조체나 enum을 드러냄 | 그 구조체나 enum에도 `pub`을 붙입니다. |
+| R0025 | enum에 없는 값 (`Color.Purple`) | 값 이름을 고칩니다(비슷한 이름을 알려 줍니다). |
 
 ### T: 타입
 
@@ -475,6 +502,10 @@ example.bbn:5:13: warning[W0001]: 'b' is a deep copy that is never modified; use
 | T0027 | 반복 변수에 대입 | 반복 변수는 읽기 전용입니다. 다른 변수를 씁니다. |
 | T0028 | 구조체가 자기 자신을 담음 | 배열로 담습니다: `S[] children`. |
 | T0029 | 소유 값을 돌려주는 호출의 결과를 버림 | `<-`로 받습니다. |
+| T0030 | `match`에 enum이 아닌 값을 줌 | `match`는 enum 값만 받습니다. 숫자는 `if`로 나눕니다. |
+| T0031 | `match` 갈래의 값이 그 enum에 없음 | 값 이름을 고칩니다. |
+| T0032 | 같은 값을 두 갈래에서 다룸 | 하나를 지웁니다. |
+| T0033 | `match`가 다루지 않는 값이 있음 | 빠진 값의 갈래를 더하거나 `else { }`를 더합니다. |
 
 ### O: 소유권
 
@@ -500,6 +531,7 @@ example.bbn:5:13: warning[W0001]: 'b' is a deep copy that is never modified; use
 |---|---|---|
 | W0001 | 한 번도 바꾸지 않는 깊은 복사 | 원래 값을 직접 쓰거나 함수 인자로 빌려줍니다. |
 | W0002 | `pubSOF` … `pubEOF` 안의 `pub` | 영역 안은 이미 공개라 `pub`을 지웁니다. |
+| W0003 | 모든 값을 이미 다룬 `match`의 `else` | 절대 실행되지 않으니 `else`를 지웁니다. |
 
 ## 4. 실행 중 오류
 

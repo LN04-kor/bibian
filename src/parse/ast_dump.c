@@ -7,6 +7,10 @@ static const char *const KIND_NAMES[N_KIND_COUNT] = {
     [N_FILE] = "FILE",
     [N_STRUCT] = "STRUCT",
     [N_FIELD] = "FIELD",
+    [N_ENUM] = "ENUM",
+    [N_ENUM_VALUE] = "ENUM_VALUE",
+    [N_MATCH] = "MATCH",
+    [N_MATCH_ARM] = "ARM",
     [N_FUNC] = "FUNC",
     [N_METHOD] = "METHOD",
     [N_PARAM] = "PARAM",
@@ -127,6 +131,7 @@ static void node(Dumper *d, NodeId id, int depth, const char *label) {
         }
         break;
     case N_STRUCT:
+    case N_ENUM:
         buf_printf(out, "%s %s", (n->flags & F_PUB) ? " pub" : "", sym_str(in, n->name));
         break;
     case N_STRUCT_LIT:
@@ -134,6 +139,10 @@ static void node(Dumper *d, NodeId id, int depth, const char *label) {
         if (n->a) buf_printf(out, "%s::", sym_str(in, ast_node(d->ast, n->a)->name));
         buf_puts(out, sym_str(in, n->name));
         break;
+    case N_MATCH_ARM:
+        if (n->flags & ARM_ELSE) buf_puts(out, " else");
+        break;
+    case N_ENUM_VALUE:
     case N_USE_SEG:
     case N_USE_ITEM:
     case N_NAME:
@@ -244,6 +253,10 @@ static void node(Dumper *d, NodeId id, int depth, const char *label) {
         break;
     case N_STRUCT_LIT:
         for (uint32_t i = 0; i < n->count; i++) node(d, ast_child(d->ast, n, i), c, NULL);
+        break;
+    case N_MATCH_ARM:
+        for (uint32_t i = 0; i < n->count; i++) node(d, ast_child(d->ast, n, i), c, NULL);
+        child(d, n->b, c, "body");
         break;
     case N_TRY:
         child(d, n->a, c, NULL);

@@ -1,0 +1,14 @@
+use "lib/enums.bbn"
+enum Color { Red, Green, Blue, Red }
+
+void Main() {
+    Color c = Color.Purple
+    Color d = Color.Gren
+    Color x = Color
+    Color f = Color()
+    Color g = Color{}
+    enums::Hidden h = enums::Hidden.A
+    enums::Open o = enums::Open.B
+    int p = enums::Plain.x
+    int Color = 3
+}

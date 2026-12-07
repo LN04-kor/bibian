@@ -21,6 +21,8 @@ Pair Make(int a, int b) {
 void Hello() {
     io::PrintLn("hello from region")
 }
+
+enum Side { Left, Right }
 pubEOF
 
 pub int Third() {                // 영역 밖에서는 pub

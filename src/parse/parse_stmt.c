@@ -124,6 +124,75 @@ static NodeId loop_stmt(Parser *p) {
     return n;
 }
 
+/* match (식) { 값, 값 { } ... else { } }: 갈래마다 한 줄에서 시작, else는 맨 끝 */
+static NodeId match_stmt(Parser *p) {
+    const Token *kw = p_advance(p);
+    NodeId n = p_node(p, N_MATCH, kw->span);
+    NodeId subj = paren_cond(p, "match");
+    if (!subj) return n;
+    p_get(p, n)->a = subj;
+    if (!p_expect(p, TK_LBRACE, "P0006", "expected '{' after 'match (...)'")) return n;
+    NodeVec arms = {0};
+    bool seen_else = false;
+    p_skip_newlines(p);
+    while (!p->failed && !p_at(p, TK_RBRACE) && !p_at(p, TK_EOF)) {
+        const Token *start = p_peek(p, 0);
+        if (seen_else) {
+            p_error(p, start->span, "P0029", "'else' must be the last case of 'match'");
+            break;
+        }
+        NodeId arm = p_node(p, N_MATCH_ARM, start->span);
+        NodeVec names = {0};
+        if (p_eat(p, TK_ELSE)) {
+            p_get(p, arm)->flags |= ARM_ELSE;
+            seen_else = true;
+        } else {
+            for (;;) {
+                const Token *v = p_peek(p, 0);
+                if (!p_expect(p, TK_NAME, "P0029", "expected a value name or 'else' in 'match', like 'Red { }'")) break;
+                NodeId nm = p_node(p, N_NAME, v->span);
+                p_get(p, nm)->name = v->sym;
+                vec_push(&names, nm);
+                if (!p_eat(p, TK_COMMA)) break;
+                p_skip_newlines(p);
+            }
+        }
+        p_set_list(p, arm, &names);
+        vec_free(&names);
+        if (p->failed) break;
+        if (!p_at(p, TK_LBRACE)) {
+            p_error(p, p_peek(p, 0)->span, "P0029", "expected '{' to start the case");
+            break;
+        }
+        p_set_b(p, arm, p_block(p));
+        vec_push(&arms, arm);
+        if (p->failed) break;
+        if (!p_at(p, TK_NEWLINE) && !p_at(p, TK_RBRACE)) {
+            p_error(p, p_peek(p, 0)->span, "P0029", "put each case of 'match' on its own line");
+            break;
+        }
+        p_skip_newlines(p);
+    }
+    size_t narms = arms.len;
+    p_set_list(p, n, &arms);
+    vec_free(&arms);
+    if (!p->failed && !narms && p_at(p, TK_RBRACE))
+        p_error(p, p_peek(p, 0)->span, "P0029", "'match' needs at least one case");
+    if (p->failed) {
+        /* 오류 뒤에는 match를 닫는 '}'까지 건너뛴다 (다음 문장부터 다시 읽는다) */
+        int depth = 1;
+        while (!p_at(p, TK_EOF)) {
+            if (p_at(p, TK_LBRACE)) depth++;
+            if (p_at(p, TK_RBRACE) && --depth == 0) break;
+            p_advance(p);
+        }
+        if (p_at(p, TK_RBRACE)) p_advance(p);
+        return n;
+    }
+    p_expect(p, TK_RBRACE, "P0006", "expected '}' to close 'match'");
+    return n;
+}
+
 static NodeId free_stmt(Parser *p) {
     const Token *kw = p_advance(p);
     NodeId n = p_node(p, N_FREE, kw->span);
@@ -228,6 +297,8 @@ static NodeId statement(Parser *p) {
     }
     case TK_FREE:
         return free_stmt(p);
+    case TK_MATCH:
+        return match_stmt(p);
 
     default:
         return simple_statement(p);

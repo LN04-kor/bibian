@@ -1,0 +1,2 @@
+enum_moves.bbn:11:17: error[O0001]: 's' was moved at 8:20 and cannot be used; assign a new value first (moved in one branch)
+exit: 1

@@ -1,0 +1,26 @@
+use std::io
+
+enum Step { Go, Skip, Stop }
+
+int Score(Step s) {
+    match (s) {
+        Go { return 2 }
+        Skip { return 1 }
+        Stop { return 0 }
+    }
+}
+
+void Main() {
+    Step[] plan = [Step.Go, Step.Skip, Step.Go, Step.Stop, Step.Go]
+    int total = 0
+    loop range(int i = 0 until plan.Len()) {
+        match (plan[i]) {
+            Skip { continue }
+            Stop { break }
+            else { }
+        }
+        total = total + Score(plan[i])
+        io::PrintLn(i, " ", plan[i], " ", ToInt(plan[i]))
+    }
+    io::PrintLn("total ", total)
+}

@@ -1,0 +1,12 @@
+pub enum Shape { Circle, Square }
+
+pub struct Box {
+    Shape s
+}
+
+pub Shape Pick(int i) {
+    if (i == 0) {
+        return Shape.Circle
+    }
+    return Shape.Square
+}

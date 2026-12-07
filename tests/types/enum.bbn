@@ -1,0 +1,9 @@
+use std::io
+enum Color { Red, Green }
+void Main() {
+    Color c = Color.Green
+    match (c) {
+        Red { io::PrintLn("r") }
+        else { io::PrintLn(c, ToInt(c)) }
+    }
+}

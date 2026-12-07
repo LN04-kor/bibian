@@ -7,6 +7,13 @@
 #include "bbn_rt_embed.h"
 #include "std/std.h"
 
+/* 지금 반복: continue 표, 그 안에서 연 switch 수 (switch 안의 break는 goto로 반복을 나간다) */
+typedef struct {
+    int label;
+    int switches;
+    bool end_used;
+} EmitLoop;
+
 typedef struct {
     const Ir *ir;
     const TypeTable *tt;
@@ -15,7 +22,7 @@ typedef struct {
     const IrFunc *f;
     int depth;
     int next_label;
-    Vec(int) loops;
+    Vec(EmitLoop) loops;
 } Emit;
 
 /* ---------- 타입 ---------- */
@@ -32,6 +39,13 @@ static void struct_cname(const Emit *e, DeclId st, Buf *out) {
     buf_puts(out, "bbn_S_");
     file_tag(e, st, out);
     buf_puts(out, sym_str(e->in, resolved_get(e->ir->res, st)->name));
+}
+
+/* enum 값 이름 표: bbn_E_<파일>Color[k] */
+static void enum_names_cname(const Emit *e, DeclId en, Buf *out) {
+    buf_puts(out, "bbn_E_");
+    file_tag(e, en, out);
+    buf_puts(out, sym_str(e->in, resolved_get(e->ir->res, en)->name));
 }
 
 static const TypeInfo *ti(Emit *e, TypeId t) {
@@ -103,6 +117,7 @@ static void ctype(Emit *e, TypeId t, Buf *out) {
     const TypeInfo *i = ti(e, t);
     if (i->kind == TY_ARRAY) buf_puts(out, "bbn_arr");
     else if (i->kind == TY_STRUCT) struct_cname(e, i->decl, out);
+    else if (i->kind == TY_ENUM) buf_puts(out, "uint32_t");
     else buf_puts(out, "void");
 }
 
@@ -336,7 +351,13 @@ static void emit_print(Emit *e, const IrInst *in) {
         if (is_int(t)) line(e, is_signed(t) ? "bbn_print_i((int64_t)(%s));" : "bbn_print_u((uint64_t)(%s));", a.data);
         else if (t == T_FLOAT) line(e, "bbn_print_f(%s);", a.data);
         else if (t == T_BOOL) line(e, "bbn_print_b(%s);", a.data);
-        else line(e, "bbn_print_s(%s);", a.data);
+        else if (ti(e, t)->kind == TY_ENUM) {
+            Buf nm = {0};
+            enum_names_cname(e, ti(e, t)->decl, &nm);
+            buf_putc(&nm, '\0');
+            line(e, "bbn_print_s(%s[%s]);", nm.data, a.data);
+            buf_free(&nm);
+        } else line(e, "bbn_print_s(%s);", a.data);
     }
     if (in->builtin == BI_PRINTLN) line(e, "putchar('\\n');");
     buf_free(&a);
@@ -618,7 +639,8 @@ static void inst(Emit *e, const IrInst *in) {
         break;
     case IR_LOOP: {
         int label = e->next_label++;
-        vec_push(&e->loops, label);
+        EmitLoop lp = {label, 0, false};
+        vec_push(&e->loops, lp);
         line(e, "for (;;) {");
         e->depth++;
         block(e, in->body);
@@ -626,16 +648,47 @@ static void inst(Emit *e, const IrInst *in) {
         block(e, in->alt);
         e->depth--;
         line(e, "}");
+        if (e->loops.items[e->loops.len - 1].end_used) line(e, "bbn_end_%d:;", label);
         e->loops.len--;
         break;
     }
-    case IR_BREAK:
-        emit_frees(e, in);
-        line(e, "break;");
+    case IR_SWITCH: {
+        EmitLoop *lp = e->loops.len ? &e->loops.items[e->loops.len - 1] : NULL;
+        if (lp) lp->switches++;
+        line(e, "switch (%s) {", vs(e, &in->a, &a));
+        for (uint32_t i = 0; i < in->ncases; i++) {
+            const IrCase *c = &in->cases[i];
+            Buf labels = {0};
+            for (uint32_t j = 0; j < c->nvals; j++)
+                buf_printf(&labels, "%scase %lluu:", j ? " " : "", (unsigned long long)c->vals[j]);
+            if (c->is_default) buf_printf(&labels, "%sdefault:", c->nvals ? " " : "");
+            buf_putc(&labels, '\0');
+            line(e, "%s {", labels.data);
+            buf_free(&labels);
+            e->depth++;
+            block(e, c->body);
+            line(e, "break;");
+            e->depth--;
+            line(e, "}");
+        }
+        line(e, "}");
+        if (lp) e->loops.items[e->loops.len - 1].switches--;
         break;
+    }
+    case IR_BREAK: {
+        emit_frees(e, in);
+        EmitLoop *lp = &e->loops.items[e->loops.len - 1];
+        if (lp->switches) {
+            lp->end_used = true;
+            line(e, "goto bbn_end_%d;", lp->label);
+        } else {
+            line(e, "break;");
+        }
+        break;
+    }
     case IR_CONTINUE:
         emit_frees(e, in);
-        line(e, "goto bbn_next_%d;", e->loops.items[e->loops.len - 1]);
+        line(e, "goto bbn_next_%d;", e->loops.items[e->loops.len - 1].label);
         break;
     case IR_RETURN:
         emit_frees(e, in);
@@ -859,6 +912,21 @@ void emit_c(const Ir *ir, Buf *out) {
             buf_puts(out, ";\n");
         }
     buf_putc(out, '\n');
+    for (TypeId t = 0; t < nt; t++) { /* enum 값 이름 (출력용) */
+        if (ti(&e, t)->kind != TY_ENUM) continue;
+        uint32_t nv;
+        const DeclId *vals = resolved_members(ir->res, ti(&e, t)->decl, &nv);
+        buf_puts(out, "static const bbn_str ");
+        enum_names_cname(&e, ti(&e, t)->decl, out);
+        buf_puts(out, "[] __attribute__((unused)) = {");
+        for (uint32_t k = 0; k < nv; k++) {
+            Sym v = resolved_get(ir->res, vals[k])->name;
+            buf_puts(out, k ? ", {(char *)" : "{(char *)");
+            c_string(out, sym_str(e.in, v), sym_len(e.in, v));
+            buf_printf(out, ", %llu, -1}", (unsigned long long)sym_len(e.in, v));
+        }
+        buf_puts(out, "};\n");
+    }
     uint8_t *done = bbn_calloc(nt ? nt : 1, 1);
     for (TypeId t = 0; t < nt; t++)
         if (ti(&e, t)->kind == TY_STRUCT) struct_def(&e, t, done);

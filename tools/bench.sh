@@ -93,6 +93,15 @@ gen() {
         printf "use \"%s/m%d.bbn\"\n", base ".lib", i
       }
       print "void Main() {\n    io::PrintLn(m0::F(1))\n}"
+    } else if (kind == "enum") {
+      # 값 n개인 enum, 값마다 쓰는 자리 하나, 갈래 n개인 match 하나
+      printf "enum E {"
+      for (i = 0; i < n; i++) printf "%s V%d", (i ? "," : ""), i
+      print " }\nvoid Main() {\n    E c = E.V0"
+      for (i = 0; i < n; i++) printf "    c = E.V%d\n", i
+      print "    int s = 0\n    match (c) {"
+      for (i = 0; i < n; i++) printf "        V%d { s = s + %d }\n", i, i % 7
+      print "    }\n    io::PrintLn(s, c)\n}"
     } else if (kind == "owned") {
       print "void Main() {"
       for (i = 0; i < n; i++) printf "    str s%d = \"x\"\n    str t%d = s%d\n    t%d = \"y\"\n", i, i, i, i
@@ -136,6 +145,8 @@ scale nested check 20000
 scale chain check 100000
 scale owned check 100000
 scale files check 8000
+scale enum check 40000
+scale enum emit-c 20000
 
 # ---------- 실행 성능 ----------
 {

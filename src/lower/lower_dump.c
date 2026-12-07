@@ -156,6 +156,10 @@ static void inst(const Ir *ir, const IrFunc *f, const IrInst *in, int depth, Buf
         }
         frees(ir, f, in, out);
         break;
+    case IR_SWITCH:
+        buf_puts(out, "SWITCH ");
+        val_string(ir, f, &in->a, out);
+        break;
     case IR_FAIL:
         buf_puts(out, "FAIL ");
         val_string(ir, f, &in->a, out);
@@ -169,6 +173,16 @@ static void inst(const Ir *ir, const IrFunc *f, const IrInst *in, int depth, Buf
             indent(out, depth);
             buf_puts(out, "ELSE\n");
             block(ir, f, in->alt, depth + 1, out);
+        }
+    } else if (in->op == IR_SWITCH) {
+        for (uint32_t i = 0; i < in->ncases; i++) {
+            const IrCase *c = &in->cases[i];
+            indent(out, depth);
+            buf_puts(out, "CASE");
+            for (uint32_t j = 0; j < c->nvals; j++) buf_printf(out, "%s %llu", j ? "," : "", (unsigned long long)c->vals[j]);
+            if (c->is_default) buf_puts(out, " default");
+            buf_putc(out, '\n');
+            block(ir, f, c->body, depth + 1, out);
         }
     } else if (in->op == IR_LOOP) {
         block(ir, f, in->body, depth + 1, out);

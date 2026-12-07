@@ -76,6 +76,7 @@ typedef enum {
     IR_CONTINUE,
     IR_RETURN,   /* 성공 반환, a: 값 (없으면 V_NONE) */
     IR_FAIL,     /* 실패 반환, a: 메시지 str */
+    IR_SWITCH,   /* match: a의 값에 맞는 갈래 하나 (cases). 갈래 안의 break는 바깥 반복에 걸린다 */
 } IrOp;
 
 typedef enum { FAIL_NONE, FAIL_PROPAGATE, FAIL_HANDLE } IrFailMode;
@@ -87,6 +88,13 @@ typedef struct {
 
 typedef struct IrInst IrInst;
 typedef Vec(IrInst) IrBlock;
+
+typedef struct {
+    const uint64_t *vals; /* enum 값 순서 번호 */
+    uint32_t nvals;
+    bool is_default;      /* else, 또는 else 없는 match의 마지막 갈래 (빠짐없음은 types가 확인했다) */
+    IrBlock *body;
+} IrCase;
 
 struct IrInst {
     IrOp op;
@@ -108,6 +116,9 @@ struct IrInst {
     SlotId err;      /* 실패 메시지를 받을 칸 */
     /* 하위 블록: IR_IF (참, 거짓), IR_LOOP (본문, 다음), IR_CALL (성공 뒤, 실패 처리) */
     IrBlock *body, *alt;
+    /* IR_SWITCH */
+    IrCase *cases;
+    uint32_t ncases;
     /* 점프(break, continue, return, 실패) 전에 해제할 칸, 순서대로 */
     SlotId *frees;
     uint32_t nfrees;

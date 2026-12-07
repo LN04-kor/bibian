@@ -160,7 +160,7 @@ static void file_items(Parser *p, NodeVec *items) {
         NodeId item = p->failed ? 0 : p_item(p);
         if (item && open) {
             Node *it = p_get(p, item);
-            if (it->kind == N_FUNC || it->kind == N_STRUCT) it->flags |= F_PUB;
+            if (it->kind == N_FUNC || it->kind == N_STRUCT || it->kind == N_ENUM) it->flags |= F_PUB;
         }
         if (item) vec_push(items, item);
         if (p->failed || !p_at(p, TK_NEWLINE)) {

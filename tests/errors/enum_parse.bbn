@@ -1,0 +1,18 @@
+enum Empty { }
+enum Bad { A B }
+void Main() {
+    match (c) {
+        else { }
+        Red { }
+    }
+    match (c) { }
+    match (c) {
+        Red { } Green { }
+    }
+    match (c) {
+        3 { }
+    }
+    match c {
+        Red { }
+    }
+}

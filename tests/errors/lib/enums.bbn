@@ -1,0 +1,8 @@
+pub enum Open { A }
+enum Hidden { A }
+struct Plain {
+    int x
+}
+pub Hidden Leak() {
+    return Hidden.A
+}

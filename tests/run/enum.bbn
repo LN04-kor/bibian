@@ -1,0 +1,43 @@
+use std::io
+
+enum Color { Red, Green, Blue }
+
+enum Dir {
+    North,
+    South,
+}
+
+struct Pen {
+    Color c
+    int w
+}
+
+str Name(Color c) {
+    match (c) {
+        Red { return "warm" }
+        Green, Blue { return "cool" }
+    }
+}
+
+void Main() {
+    Color c = Color.Blue
+    Pen p = Pen{c: Color.Green, w: 2}
+    io::PrintLn(c, " ", p.c, " ", ToInt(c), " ", c == Color.Blue, " ", c != p.c)
+    Color[] all = [Color.Red, Color.Green, Color.Blue]
+    loop range(int i = 0 until all.Len()) {
+        str n <- Name(all[i])
+        io::PrintLn(all[i], " ", n)
+        match (all[i]) {
+            Red { continue }
+            else { io::PrintLn("  not red") }
+        }
+    }
+    Dir d = Dir.South
+    match (d) {
+        North { io::PrintLn("N") }
+        South { io::PrintLn("S") }
+    }
+    Pen q = p
+    q.c = Color.Red
+    io::PrintLn(p.c, q.c)
+}

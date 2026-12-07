@@ -1,0 +1,29 @@
+FILE 1:1
+  ENUM 1:10 pub Color
+    ENUM_VALUE 1:18 Red
+    ENUM_VALUE 1:23 Green
+    ENUM_VALUE 1:30 Blue
+  ENUM 2:6 Dir
+    ENUM_VALUE 3:5 North
+    ENUM_VALUE 4:5 South
+  FUNC 6:6 Main -> void
+    body: BLOCK 6:13
+      VAR 7:11 c Color
+        init: FIELD_ACCESS 7:15 Red
+          NAME 7:15 Color
+      VAR 8:16 s geo::Shape
+        init: FIELD_ACCESS 8:20 Circle
+          TYPE 8:20 geo::Shape
+      MATCH 9:5
+        NAME 9:12 c
+        ARM 10:9
+          NAME 10:9 Red
+          NAME 10:14 Green
+          body: BLOCK 10:20
+            ASSIGN 11:13
+              target: NAME 11:13 c
+              value: FIELD_ACCESS 11:17 Blue
+                NAME 11:17 Color
+        ARM 13:9 else
+          body: BLOCK 13:14
+exit: 0

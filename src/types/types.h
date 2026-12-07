@@ -10,6 +10,8 @@
  *   - 소유 값을 돌려주는 호출은 `<-`로 받는다. `<-`는 소유 타입에만, 변수나 호출에서만.
  *   - Drop이 있는 값(또는 그런 값을 품은 값)은 `=`로 복사할 수 없다.
  *   - 반복 변수는 읽기 전용.
+ *   - enum 값은 ==, != 로만 비교하고, ToInt로 순서 번호를 얻는다. match는 enum만 받고 모든 값을 다뤄야 한다
+ *     (else가 있으면 나머지). 갈래의 값 이름은 대상 enum에서 찾는다.
  * 이동 상태, 빌림, mut 검사는 own 단계가 한다. */
 #ifndef BBN_TYPES_H
 #define BBN_TYPES_H
@@ -36,6 +38,7 @@ typedef enum {
     TY_ARRAY,      /* elem */
     TY_STRUCT,     /* decl */
     TY_FAIL_UNION, /* elem: 성공 값 타입 (T | Fail) */
+    TY_ENUM,       /* decl. 값은 선언 순서 번호 (C에서는 uint32_t) */
 } TypeKind;
 
 /* 고정 번호: TypeId는 같은 TypeKind 값이다 (TY_ERROR..TY_FAIL). */
@@ -45,7 +48,7 @@ enum { T_ERROR = TY_ERROR, T_INT, T_U8, T_BOOL, T_FLOAT, T_STR, T_VOID, T_FAIL, 
 typedef struct {
     TypeKind kind;
     TypeId elem; /* TY_ARRAY, TY_FAIL_UNION */
-    DeclId decl; /* TY_STRUCT */
+    DeclId decl; /* TY_STRUCT, TY_ENUM */
 } TypeInfo;
 
 typedef struct TypeTable TypeTable;

@@ -100,9 +100,16 @@ static NodeId postfix(Parser *p, NodeId e) {
                 if (!e) return 0;
                 continue;
             }
+            if (p_at(p, TK_DOT)) { /* geo::Color.Red: 라이브러리의 enum 값 */
+                NodeId t = p_node(p, N_TYPE_NAME, p_join(p_get(p, e)->span, name->span));
+                p_get(p, t)->name = name->sym;
+                p_get(p, t)->a = e;
+                e = t;
+                continue;
+            }
             if (!p_at(p, TK_LPAREN)) {
                 p_error(p, p_peek(p, 0)->span, "P0024",
-                        "expected '(' or '{' after '%s::%s'; '::' calls a library function or makes its struct",
+                        "expected '(', '{' or '.' after '%s::%s'; '::' calls a library function, makes its struct or names its enum",
                         sym_str(p->in, p_get(p, e)->name), sym_str(p->in, name->sym));
                 return 0;
             }

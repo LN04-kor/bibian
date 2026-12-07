@@ -58,6 +58,31 @@ void Main() {
 bbnc run hello.bbn
 ```
 
+### 입력 받기
+
+`io.Scan()`은 엔터까지 한 줄을 읽습니다. 숫자는 `ToInt`, `ToFloat`로 바꿉니다. 한 줄에 여러 값을 넣으면 `text.Split`으로 나눕니다.
+
+```
+use std.io
+use std.text
+
+void Main() {
+    io.Print("나이: ")
+    int age = ToInt(io.Scan())
+    io.PrintLn("내년에 ", age + 1, "살")
+
+    io.Print("숫자들: ")
+    str[] w <- text.Split(io.Scan(), " ")
+    int sum = 0
+    loop range(int i = 0 until w.Len()) {
+        sum = sum + ToInt(w[i])
+    }
+    io.PrintLn("합계 ", sum)
+}
+```
+
+숫자가 아닌 값을 넣거나 입력이 끝났는데 읽으면 프로그램은 오류 위치를 알려 주고 끝납니다.
+
 ## 자주 쓰는 명령
 
 | 명령 | 하는 일 |

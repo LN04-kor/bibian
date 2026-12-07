@@ -252,7 +252,8 @@ BBN_FN double bbn_str_to_float(bbn_str s, const char *where) {
     if (i != end) bbn_str_conv_fail(s, "float", where);
     char small[64];
     char *buf = end - lo < (int64_t)sizeof small ? small : bbn_alloc((size_t)(end - lo) + 1);
-    memcpy(buf, s.ptr + lo, (size_t)(end - lo));
+    /* memcpy 대신 반복: 상수 문자열에서 gcc -O2가 도달할 수 없는 큰 버퍼 경로로 stringop-overread를 경고한다 */
+    for (int64_t k = 0; k < end - lo; k++) buf[k] = s.ptr[lo + k];
     buf[end - lo] = '\0';
     double v = strtod(buf, NULL);
     if (buf != small) free(buf);

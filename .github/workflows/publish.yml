@@ -2,7 +2,7 @@ name: publish
 
 # 출시 절차 (docs/BRANCHES.md "출시"):
 #   1. dev에서 CMakeLists.txt 버전을 올린다.
-#   2. prepare-release 워크플로(수동 실행)가 release 브랜치를 README.md, install.sh, install.ps1, LATEST로 바꾼다.
+#   2. prepare-release 워크플로(수동 실행)가 release 브랜치를 README.md, install.sh, install.ps1, LATEST, docs/로 바꾼다.
 #      그 커밋 메시지의 'Source-Commit: <sha>'가 빌드할 dev 커밋이다.
 #   3. 소유자가 GitHub에서 release 브랜치를 대상으로, 태그 <전체 버전>(v 없이, 예: 0.0.1-alpha.4)으로 Release를 게시한다.
 #   4. 게시하면 이 워크플로가 자동으로 돈다: 그 소스를 OS마다 테스트·빌드해 Release에 파일과 SHA256SUMS를 붙인다.

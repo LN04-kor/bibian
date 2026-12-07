@@ -1,6 +1,6 @@
 # 진단 코드
 
-개발용 등록부입니다. 사용자용 설명(예제, 실제 출력, 고치는 법)은 [reference/errors.md](reference/errors.md)에 있습니다. 코드를 추가하거나 메시지를 바꾸면 두 곳을 함께 고칩니다.
+개발용 등록부입니다. 사용자용 설명(예제, 실제 출력, 고치는 법)은 [packaging/docs/ERRORS.md](../packaging/docs/ERRORS.md)에 있고, 그 예제는 테스트(docs/ERRORS)가 실제 컴파일러로 확인합니다. 코드를 추가하거나 메시지를 바꾸면 두 곳을 함께 고칩니다.
 
 형식: `<path>:<line>:<col>: error[<CODE>]: <message>` (경고는 `warning`). 메시지는 영어이며 고칠 방법을 포함한다.
 

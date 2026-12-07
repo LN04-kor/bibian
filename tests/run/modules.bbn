@@ -1,0 +1,22 @@
+// 사용자 라이브러리: 하위 폴더, 구조체·메서드·Drop, 같은 이름의 비공개 함수, 라이브러리끼리 가져오기
+use std::io
+use "lib/geo.bbn"
+use "lib/shapes.bbn" { Area, Box }
+
+int Square(int v) {           // geo.bbn에도 Square가 있다 (파일마다 이름 공간이 따로)
+    return v * 100
+}
+
+void Main() {
+    geo::Point p = geo::Point{x: 3, y: 4}
+    p.Move(1)
+    io::PrintLn(geo::Dist2(p), " ", p.Sum(), " ", Square(2))
+    geo::Point[] ps = [geo::Origin(), geo::Point{x: 1, y: 1}]
+    io::PrintLn(ps.Len(), " ", ps[1].Sum())
+    shapes::Box b = shapes::Box{corner: geo::Origin(), size: 5}
+    io::PrintLn(shapes::Area(b))
+    if (true) {
+        geo::Handle h = geo::Handle{name: "h"}
+    }
+    io::PrintLn("end")
+}

@@ -86,13 +86,22 @@
 | P0021 | empty list; remove '{}' to use the whole library | 6+ |
 | P0022 | 'or' block takes no name; write 'or { ... }' | 7+ |
 | P0023 | nesting is too deep (more than 1000 levels); split the expression or block | 6+ |
-| P0024 | library paths use '::'; write 'use std::io' / expected '(' after 'io::F' / only a library name can come before '::' | 0.0.3 |
+| P0024 | library paths use '::'; write 'use std::io' / expected '(' or '{' after 'io::F' / only a library name can come before '::' | 0.0.3 |
+| P0025 | 'pub' can only mark a function or a struct / 'pub' cannot mark a member | 0.0.3-alpha.2 |
 | R0011 | unknown library; available: std::fs, std::io, std::text | 6+ |
-| R0012 | 'std::io' has no function 'X' | 6+ |
-| R0013 | 'X' is not in the list of 'use std::io { ... }'; add it to the list | 6+ |
-| R0014 | using files is not supported yet (planned for v0.2) | 6+ |
+| R0012 | 'std::io' has no function 'X' / library 'geo' (lib/geo.bbn) has no function 'X' (struct, 목록 항목) | 6+ |
+| R0013 | 'X' is not in the list of 'use std::io { ... }' / 'use "geo.bbn" { ... }'; add it to the list | 6+ |
+| R0014 | (폐지: 0.0.3-alpha.2에서 파일 라이브러리 지원) | 6+ |
 | R0015 | 'io' is a library; write 'io::F(...)' (옛 표기 io.F) | 0.0.3 |
-| R0016 | library 'fs' is not used; add 'use std::fs' at the top / unknown library 'x' | 0.0.3 |
+| R0016 | library 'fs' is not used; add 'use std::fs' at the top / unknown library 'x'; for your own file add 'use "x.bbn"' | 0.0.3 |
+| R0017 | cannot read 'lib/geo.bbn'; check the file name / ... (looked for 'dir/lib/geo.bbn'); the path is relative to this file | 0.0.3-alpha.2 |
+| R0018 | 'my-lib' cannot be a library name; rename the file using letters, digits and '_' | 0.0.3-alpha.2 |
+| R0019 | write the path relative to this file with '/' (절대 경로, '\\') / a library file must end in '.bbn' | 0.0.3-alpha.2 |
+| R0020 | 'X' is not pub in 'lib/geo.bbn'; mark it 'pub' there to use it here | 0.0.3-alpha.2 |
+| R0021 | files cannot use each other (a.bbn -> b.bbn -> a.bbn); move the shared part to another file | 0.0.3-alpha.2 |
+| R0022 | only the file you run can have 'Main'; remove it from 'x.bbn' or run that file instead | 0.0.3-alpha.2 |
+| R0023 | library name 'x' is already used at L:C; two libraries in one file need different names (rename one file) | 0.0.3-alpha.2 |
+| R0024 | pub function/struct 'F' uses 'S', which is not pub; mark 'struct S' pub too | 0.0.3-alpha.2 |
 | O0001 | 'a' was moved/freed at L:C and cannot be used; assign a new value first[ (moved in one branch) / (moved in a previous iteration)] | 7 |
 | O0002 | parameter 's' takes ownership; write 'F(<-a)' | 7 |
 | O0003 | parameter 's' only borrows; remove '<-' / 'PrintLn' only borrows its arguments | 7 |

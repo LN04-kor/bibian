@@ -1,0 +1,11 @@
+use "lib/geo.bbn" { Point, Dist2 }
+
+pub struct Box {
+    geo::Point corner
+    geo::Point[] more
+}
+
+pub geo::Point | Fail Make(geo::Point p <-) {
+    geo::Point q = geo::Point{x: 1, y: 2}
+    return geo::Dist2(q)
+}

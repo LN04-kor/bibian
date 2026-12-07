@@ -1,0 +1,24 @@
+FILE 1:1
+  USE 1:1 "lib/geo.bbn"
+    USE_SEG 1:5 lib/geo.bbn
+    only: USE_LIST 1:19
+      USE_ITEM 1:21 Point
+      USE_ITEM 1:28 Dist2
+  STRUCT 3:12 pub Box
+    FIELD 4:16 corner geo::Point
+    FIELD 5:18 more geo::Point[]
+  FUNC 8:23 pub Make -> geo::Point|Fail
+    PARAM 8:39 p geo::Point move
+    body: BLOCK 8:45
+      VAR 9:16 q geo::Point
+        init: STRUCT_LIT 9:20 geo::Point
+          FIELD_INIT 9:31 x
+            INT 9:34 1
+          FIELD_INIT 9:37 y
+            INT 9:40 2
+      RETURN 10:5
+        METHOD_CALL 10:12 ::Dist2
+          recv: NAME 10:12 geo
+          ARG 10:23
+            NAME 10:23 q
+exit: 0

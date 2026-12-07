@@ -1,0 +1,9 @@
+// pub은 맨 바깥의 함수와 구조체에만
+pub struct Open {
+    pub int a
+}
+
+pub use "x.bbn"
+
+void Main() {
+}

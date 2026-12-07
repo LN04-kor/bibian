@@ -1,2 +1,2 @@
-parse_path_call.bbn:4:16: error[P0024]: expected '(' after 'io::PrintLn'; '::' calls a library function
+parse_path_call.bbn:4:16: error[P0024]: expected '(' or '{' after 'io::PrintLn'; '::' calls a library function or makes its struct
 exit: 1

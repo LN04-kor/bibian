@@ -1,0 +1,5 @@
+// 서로 가져오기 (lib/cyc_a.bbn -> lib/cyc_b.bbn -> lib/cyc_a.bbn)
+use "lib/cyc_a.bbn"
+
+void Main() {
+}

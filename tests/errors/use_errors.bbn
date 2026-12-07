@@ -1,7 +1,6 @@
 use std::io { PrintLn }
 use std::net
 use std::fs { ReadFile, WriteFile }
-use "util.bbn"
 use std::io
 
 void Main() {

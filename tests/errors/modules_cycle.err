@@ -1,0 +1,2 @@
+lib/cyc_b.bbn:1:1: error[R0021]: files cannot use each other (lib/cyc_a.bbn -> lib/cyc_b.bbn -> lib/cyc_a.bbn); move the shared part to another file
+exit: 1

@@ -1,0 +1,34 @@
+use std::io
+
+pub struct Point {
+    int x
+    int y
+
+    int Sum() {
+        return x + y
+    }
+
+    mut void Move(int dx) {
+        x = x + dx
+    }
+}
+
+pub struct Handle {
+    str name
+
+    mut void Drop() {
+        io::PrintLn("drop ", name)
+    }
+}
+
+pub int Dist2(Point p) {
+    return Square(p.x) + Square(p.y)
+}
+
+pub Point Origin() {
+    return Point{x: 0, y: 0}
+}
+
+int Square(int v) {
+    return v * v
+}

@@ -83,6 +83,8 @@ void p_args(Parser *p, NodeId call) {
     vec_free(&args);
 }
 
+static NodeId struct_literal_rest(Parser *p, const Token *name, NodeId lib);
+
 static NodeId postfix(Parser *p, NodeId e) {
     for (;;) {
         if (p_at(p, TK_COLONCOLON)) { /* io::F(...): 라이브러리 함수 호출 */
@@ -93,8 +95,14 @@ static NodeId postfix(Parser *p, NodeId e) {
             }
             const Token *name = p_peek(p, 0);
             if (!p_expect(p, TK_NAME, "P0005", "expected a function name after '::'")) return 0;
+            if (p_at(p, TK_LBRACE)) { /* geo::Point{...} */
+                e = struct_literal_rest(p, name, e);
+                if (!e) return 0;
+                continue;
+            }
             if (!p_at(p, TK_LPAREN)) {
-                p_error(p, p_peek(p, 0)->span, "P0024", "expected '(' after '%s::%s'; '::' calls a library function",
+                p_error(p, p_peek(p, 0)->span, "P0024",
+                        "expected '(' or '{' after '%s::%s'; '::' calls a library function or makes its struct",
                         sym_str(p->in, p_get(p, e)->name), sym_str(p->in, name->sym));
                 return 0;
             }
@@ -184,11 +192,13 @@ static NodeId array_literal(Parser *p) {
     return p->failed ? 0 : n;
 }
 
-static NodeId struct_literal(Parser *p) {
-    const Token *name = p_advance(p);
+/* 이름 '{' 다음부터. lib는 geo::Point{...}의 라이브러리 이름 노드 (없으면 0) */
+static NodeId struct_literal_rest(Parser *p, const Token *name, NodeId lib) {
     p_advance(p); /* '{' */
-    NodeId n = p_node(p, N_STRUCT_LIT, name->span);
+    Span start = lib ? p_join(p_get(p, lib)->span, name->span) : name->span;
+    NodeId n = p_node(p, N_STRUCT_LIT, start);
     p_get(p, n)->name = name->sym;
+    p_get(p, n)->a = lib;
     NodeVec fields = {0};
     p_skip_newlines(p);
     while (!p_at(p, TK_RBRACE)) {
@@ -209,7 +219,7 @@ static NodeId struct_literal(Parser *p) {
     }
     const Token *close = p_peek(p, 0);
     if (!p->failed && p_expect(p, TK_RBRACE, "P0006", "expected '}' to close the struct literal"))
-        p_get(p, n)->span = p_join(name->span, close->span);
+        p_get(p, n)->span = p_join(start, close->span);
     p_set_list(p, n, &fields);
     vec_free(&fields);
     return p->failed ? 0 : n;
@@ -219,7 +229,7 @@ static NodeId primary(Parser *p) {
     const Token *t = p_peek(p, 0);
     switch (t->kind) {
     case TK_NAME:
-        if (p_kind(p, 1) == TK_LBRACE) return struct_literal(p);
+        if (p_kind(p, 1) == TK_LBRACE) return struct_literal_rest(p, p_advance(p), 0);
         return literal(p, N_NAME);
     case TK_INT: return literal(p, N_INT);
     case TK_FLOAT: return literal(p, N_FLOAT);

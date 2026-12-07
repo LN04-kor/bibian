@@ -27,6 +27,7 @@ KW(FALSE, "false")
 KW(FAIL, "Fail")
 KW(FREE, "free")
 KW(USE, "use")
+KW(PUB, "pub")
 
 PUNCT(ARROW, "<-")
 PUNCT(OROR, "||")

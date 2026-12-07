@@ -9,7 +9,9 @@
  *   - break/continue는 가장 안쪽 반복에 연결된다. 범위 반복의 시작·끝 값에서는 반복 변수가 보이지 않는다.
  *   - 라이브러리 함수는 use 한 모듈 이름을 붙여서만 부른다 (io::PrintLn). std 함수는 std_attach가 붙인
  *     본문 없는 N_FUNC(FF_EXTERN)이고 전역 이름이 아니다. Print, PrintLn만 내장(Builtin)이다. use에 { 목록 }이 있으면
- *     목록의 함수만 부를 수 있다. 자동으로 보이는 라이브러리 함수는 없다 (Spec 6.11). */
+ *     목록의 함수만 부를 수 있다. 자동으로 보이는 라이브러리 함수는 없다 (Spec 6.11).
+ *   - 파일 라이브러리 (use "lib/geo.bbn", modules_load가 읽어 붙였다): 파일마다 전역 이름 공간이 따로다.
+ *     다른 파일의 이름은 geo::F(...), geo::Point로만 쓰고, pub인 것만 보인다. Main은 실행한 파일에만 있다. */
 #ifndef BBN_RESOLVE_H
 #define BBN_RESOLVE_H
 

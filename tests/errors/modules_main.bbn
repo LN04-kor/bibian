@@ -1,0 +1,5 @@
+// 가져온 파일에 Main이 있으면 오류 (실행 시작점은 bbnc에 준 파일 하나)
+use "lib/has_main.bbn"
+
+void Main() {
+}

@@ -1,0 +1,27 @@
+use std.io
+
+str Make() {
+    str s = " 12 "
+    return s
+}
+
+void Main() {
+    io.PrintLn(ToInt("42"))
+    io.PrintLn(ToInt(" -7\t"))
+    io.PrintLn(ToInt("+5"))
+    io.PrintLn(ToInt("-9223372036854775808"))
+    io.PrintLn(ToInt("9223372036854775807"))
+    io.PrintLn(ToInt(Make()) + 1)
+    io.PrintLn(ToFloat("3.5"))
+    io.PrintLn(ToFloat("1e3"))
+    io.PrintLn(ToFloat(" -0.25 "))
+    io.PrintLn(ToFloat("7"))
+    str a <- ToStr(12)
+    str b <- ToStr(ToU8(200))
+    str c <- ToStr(2.5)
+    str d <- ToStr(true)
+    str e <- ToStr(-0.0)
+    str f <- ToStr(-9223372036854775807 - 1)
+    io.PrintLn(a, " ", b, " ", c, " ", d, " ", e, " ", f)
+    io.PrintLn(ToStr(5), ToInt(ToStr(41)) + 1)
+}

@@ -277,10 +277,25 @@ static TypeId call_builtin(Checker *c, NodeId id, Builtin b) {
         }
         NodeId v = arg_value(c, n, 0);
         TypeId t = expr(c, v, 0, 0);
-        if (t != T_ERROR && !type_is_numeric(t))
-            diag_error(c->diags, nd(c, v)->span, "T0005", "'%s' cannot convert '%s'; it takes a number", name,
-                       ts(c, t));
+        bool takes_str = b == BI_TOINT || b == BI_TOFLOAT; /* 문자열 해석 (실패는 런타임 오류) */
+        if (t != T_ERROR && !type_is_numeric(t) && !(takes_str && t == T_STR))
+            diag_error(c->diags, nd(c, v)->span, "T0005", "'%s' cannot convert '%s'; it takes a number%s", name,
+                       ts(c, t), takes_str ? " or a str" : "");
         return to;
+    }
+    case BI_TOSTR: {
+        if (n->count != 1) {
+            diag_error(c->diags, n->span, "T0004", "'%s' takes 1 argument, but %u %s given", name, n->count,
+                       n->count == 1 ? "was" : "were");
+            args_unchecked(c, n);
+            return T_STR;
+        }
+        NodeId v = arg_value(c, n, 0);
+        TypeId t = expr(c, v, 0, 0);
+        if (t != T_ERROR && !type_is_numeric(t) && t != T_BOOL)
+            diag_error(c->diags, nd(c, v)->span, "T0005", "'ToStr' cannot convert '%s'; it takes a number or a bool",
+                       ts(c, t));
+        return T_STR;
     }
     default:
         args_unchecked(c, n);

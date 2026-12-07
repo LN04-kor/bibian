@@ -339,7 +339,15 @@ static void emit_convert(Emit *e, const IrInst *in) {
     buf_putc(&name, '\0');
     Buf ty = {0};
     ts(e, to, &ty);
-    if (to == T_FLOAT) {
+    if (to == T_STR) { /* ToStr */
+        if (from == T_FLOAT) line(e, "%s = bbn_to_str_f(%s);", d.data, a.data);
+        else if (from == T_BOOL) line(e, "%s = bbn_to_str_b(%s);", d.data, a.data);
+        else if (is_signed(from)) line(e, "%s = bbn_to_str_i((int64_t)(%s));", d.data, a.data);
+        else line(e, "%s = bbn_to_str_u((uint64_t)(%s));", d.data, a.data);
+    } else if (from == T_STR) { /* ToInt(str), ToFloat(str) */
+        if (to == T_FLOAT) line(e, "%s = bbn_str_to_float(%s, %s);", d.data, a.data, w.data);
+        else line(e, "%s = bbn_str_to_int(%s, %s);", d.data, a.data, w.data);
+    } else if (to == T_FLOAT) {
         line(e, "%s = (double)(%s);", d.data, a.data);
     } else if (from == T_FLOAT) {
         const char *lo = is_signed(to) ? int_min(to) : "0";
@@ -405,7 +413,7 @@ static void emit_call(Emit *e, const IrInst *in) {
         emit_print(e, in);
         return;
     }
-    if (in->builtin >= BI_TOINT && in->builtin <= BI_TOFLOAT) {
+    if ((in->builtin >= BI_TOINT && in->builtin <= BI_TOFLOAT) || in->builtin == BI_TOSTR) {
         emit_convert(e, in);
         return;
     }

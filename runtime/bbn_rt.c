@@ -147,15 +147,20 @@ BBN_FN void bbn_print_u(uint64_t v) {
     printf("%llu", (unsigned long long)v);
 }
 
-/* 기본 소수점 아래 6자리(C의 %f), 끝의 0은 정리하되 소수점 아래 한 자리는 남긴다 */
-BBN_FN void bbn_print_f(double v) {
-    char buf[512];
-    snprintf(buf, sizeof buf, "%f", v);
+/* 실수 서식: 기본 소수점 아래 6자리(C의 %f), 끝의 0은 정리하되 소수점 아래 한 자리는 남긴다.
+ * PrintLn과 ToStr이 같이 쓴다. buf는 512바이트 이상 */
+BBN_FN void bbn_format_f(char *buf, size_t cap, double v) {
+    snprintf(buf, cap, "%f", v);
     char *dot = strchr(buf, '.');
     if (dot) {
         char *end = buf + strlen(buf) - 1;
         while (end > dot + 1 && *end == '0') *end-- = '\0';
     }
+}
+
+BBN_FN void bbn_print_f(double v) {
+    char buf[512];
+    bbn_format_f(buf, sizeof buf, v);
     fputs(buf, stdout);
 }
 
@@ -168,6 +173,91 @@ BBN_FN void bbn_print_s(bbn_str s) {
 }
 
 /* ---------- 변환 ---------- */
+
+/* ToStr */
+BBN_FN bbn_str bbn_to_str_cstr(const char *buf) {
+    return bbn_str_from(buf, strlen(buf), "", 0, "", 0);
+}
+BBN_FN bbn_str bbn_to_str_i(int64_t v) {
+    char buf[32];
+    snprintf(buf, sizeof buf, "%lld", (long long)v);
+    return bbn_to_str_cstr(buf);
+}
+BBN_FN bbn_str bbn_to_str_u(uint64_t v) {
+    char buf[32];
+    snprintf(buf, sizeof buf, "%llu", (unsigned long long)v);
+    return bbn_to_str_cstr(buf);
+}
+BBN_FN bbn_str bbn_to_str_f(double v) {
+    char buf[512];
+    bbn_format_f(buf, sizeof buf, v);
+    return bbn_to_str_cstr(buf);
+}
+BBN_FN bbn_str bbn_to_str_b(bool v) {
+    return bbn_to_str_cstr(v ? "true" : "false");
+}
+
+/* ToInt(str), ToFloat(str): 앞뒤 공백(스페이스, 탭) 허용, 선택 부호, 10진 숫자. 틀리면 런타임 오류 */
+__attribute__((noreturn, unused)) static void bbn_str_conv_fail(bbn_str s, const char *ty, const char *where) {
+    int n = s.len > 40 ? 40 : (int)s.len;
+    bbn_panic(where, "cannot convert \"%.*s%s\" to '%s'", n, s.ptr ? s.ptr : "", s.len > 40 ? "..." : "", ty);
+}
+
+BBN_FN void bbn_str_trim(bbn_str s, int64_t *lo, int64_t *hi) {
+    int64_t a = 0, b = s.len;
+    while (a < b && (s.ptr[a] == ' ' || s.ptr[a] == '\t')) a++;
+    while (b > a && (s.ptr[b - 1] == ' ' || s.ptr[b - 1] == '\t')) b--;
+    *lo = a;
+    *hi = b;
+}
+
+BBN_FN int64_t bbn_str_to_int(bbn_str s, const char *where) {
+    int64_t i, end;
+    bbn_str_trim(s, &i, &end);
+    bool neg = false;
+    if (i < end && (s.ptr[i] == '+' || s.ptr[i] == '-')) neg = s.ptr[i++] == '-';
+    if (i >= end) bbn_str_conv_fail(s, "int", where);
+    uint64_t v = 0, limit = neg ? (uint64_t)INT64_MAX + 1 : (uint64_t)INT64_MAX;
+    for (; i < end; i++) {
+        char c = s.ptr[i];
+        if (c < '0' || c > '9') bbn_str_conv_fail(s, "int", where);
+        uint64_t d = (uint64_t)(c - '0');
+        if (v > (limit - d) / 10) bbn_str_conv_fail(s, "int", where);
+        v = v * 10 + d;
+    }
+    return neg ? (int64_t)(0 - v) : (int64_t)v;
+}
+
+BBN_FN double bbn_str_to_float(bbn_str s, const char *where) {
+    int64_t lo, end;
+    bbn_str_trim(s, &lo, &end);
+    /* 형식: [+-] 숫자+ [. 숫자*] [(e|E) [+-] 숫자+]  또는 [+-] . 숫자+ ... */
+    int64_t i = lo;
+    if (i < end && (s.ptr[i] == '+' || s.ptr[i] == '-')) i++;
+    int64_t digits = 0;
+    while (i < end && s.ptr[i] >= '0' && s.ptr[i] <= '9') i++, digits++;
+    if (i < end && s.ptr[i] == '.') {
+        i++;
+        while (i < end && s.ptr[i] >= '0' && s.ptr[i] <= '9') i++, digits++;
+    }
+    if (digits == 0) bbn_str_conv_fail(s, "float", where);
+    if (i < end && (s.ptr[i] == 'e' || s.ptr[i] == 'E')) {
+        i++;
+        if (i < end && (s.ptr[i] == '+' || s.ptr[i] == '-')) i++;
+        int64_t ed = 0;
+        while (i < end && s.ptr[i] >= '0' && s.ptr[i] <= '9') i++, ed++;
+        if (ed == 0) bbn_str_conv_fail(s, "float", where);
+    }
+    if (i != end) bbn_str_conv_fail(s, "float", where);
+    char small[64];
+    char *buf = end - lo < (int64_t)sizeof small ? small : bbn_alloc((size_t)(end - lo) + 1);
+    memcpy(buf, s.ptr + lo, (size_t)(end - lo));
+    buf[end - lo] = '\0';
+    double v = strtod(buf, NULL);
+    if (buf != small) free(buf);
+    if (v > 1.7976931348623157e308 || v < -1.7976931348623157e308) bbn_str_conv_fail(s, "float", where);
+    return v;
+}
 
 BBN_FN int64_t bbn_conv_s(int64_t v, int64_t lo, int64_t hi, const char *ty, const char *where) {
     if (v < lo || v > hi) bbn_panic(where, "value %lld out of range for '%s'", (long long)v, ty);

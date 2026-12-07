@@ -1,0 +1,2 @@
+convert_str_range.bbn:4:16: runtime error: cannot convert "9223372036854775808" to 'int'
+exit: 101

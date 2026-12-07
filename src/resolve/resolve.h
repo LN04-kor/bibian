@@ -35,6 +35,7 @@ typedef enum {
     /* 함수 */
     BI_PRINT,
     BI_PRINTLN,
+    BI_TOSTR, /* 숫자·bool → str */
     /* 변환 (BI_TOINT..BI_TOFLOAT, 순서는 아래 타입과 같다) */
     BI_TOINT,
     BI_TOI8,

@@ -1,0 +1,4 @@
+convert_types.bbn:2:19: error[T0005]: 'ToI32' cannot convert 'str'; it takes a number
+convert_types.bbn:3:20: error[T0005]: 'ToStr' cannot convert 'str'; it takes a number or a bool
+convert_types.bbn:4:19: error[T0005]: 'ToInt' cannot convert 'bool'; it takes a number or a str
+exit: 1

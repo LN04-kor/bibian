@@ -57,7 +57,7 @@
 | T0002 | integer literal N does not fit in 'T' (min to max) / in 'int' | 6 |
 | T0003 | operator 'op' cannot be used on 'T' | 6 |
 | T0004 | 'F' takes N arguments, but M were given | 6 |
-| T0005 | 'ToInt' cannot convert 'T'; it takes a number / 'PrintLn' cannot print 'T' | 6 |
+| T0005 | 'ToI32' cannot convert 'T'; it takes a number / 'ToInt' ... a number or a str / 'ToStr' ... a number or a bool / 'PrintLn' cannot print 'T' | 6 |
 | T0006 | 'T' has no method 'm' / 'x' is a field of 'T', not a method | 6 |
 | T0007 | 'T' has no field 'x' / 'm' is a method; call it with 'm()' | 6 |
 | T0008 | cannot index 'T' (str는 'ByteAt(i)' 안내) | 6 |

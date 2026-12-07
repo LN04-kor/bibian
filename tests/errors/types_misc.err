@@ -15,7 +15,6 @@ types_misc.bbn:40:11: error[T0012]: missing field 'y'; every field of 'P' must b
 types_misc.bbn:40:19: error[T0013]: field 'x' is given twice
 types_misc.bbn:41:5: error[T0029]: the result of 'Name' owns memory and would be thrown away; receive it with 'str x <- ...'
 types_misc.bbn:42:13: error[T0023]: 'Name' returns an owned 'str'; receive it with '<-'
-types_misc.bbn:44:19: error[T0005]: 'ToInt' cannot convert 'str'; it takes a number
 types_misc.bbn:45:16: error[T0005]: 'PrintLn' cannot print 'P'; print its parts instead
 types_misc.bbn:46:12: error[T0019]: 'Main' returns nothing; remove the value
 exit: 1

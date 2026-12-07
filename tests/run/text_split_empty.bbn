@@ -1,0 +1,5 @@
+use std.text
+
+void Main() {
+    str[] a <- text.Split("a b", "")
+}

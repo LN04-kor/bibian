@@ -1,0 +1,2 @@
+text_split_empty.bbn:4:16: runtime error: Split separator is empty
+exit: 101

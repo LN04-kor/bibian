@@ -224,6 +224,10 @@ static NodeId statement(Parser *p) {
     }
     case TK_FREE:
         return free_stmt(p);
+    case TK_PUBSOF:
+    case TK_PUBEOF:
+        p_error(p, t->span, "P0026", "'pubSOF' and 'pubEOF' go at the top level, outside structs and functions");
+        return 0;
     default:
         return simple_statement(p);
     }

@@ -725,7 +725,7 @@ static DeclId library_find(Resolver *r, const UseInfo *u, Sym name, Span at, boo
         return 0;
     }
     if (!is_pub(r, d)) {
-        diag_error(r->diags, at, "R0020", "'%s' is not pub in '%s'; mark it 'pub' there to use it here", s,
+        diag_error(r->diags, at, "R0020", "'%s' is not pub in '%s'; mark it 'pub' there (or put it between 'pubSOF' and 'pubEOF')", s,
                    path_of(r, u->target));
         return 0;
     }
@@ -980,7 +980,7 @@ Resolved *resolve_file(Arena *arena, const Ast *ast, const SourceMap *sm, Intern
                 diag_error(diags, itm->span, "R0012", "library '%s' (%s) has no function or struct '%s'",
                            sym_str(in, decl_at(&r, u->module)->name), path_of(&r, u->target), sym_str(in, itm->name));
             else if (!is_pub(&r, d))
-                diag_error(diags, itm->span, "R0020", "'%s' is not pub in '%s'; mark it 'pub' there to use it here",
+                diag_error(diags, itm->span, "R0020", "'%s' is not pub in '%s'; mark it 'pub' there (or put it between 'pubSOF' and 'pubEOF')",
                            sym_str(in, itm->name), path_of(&r, u->target));
         }
     }

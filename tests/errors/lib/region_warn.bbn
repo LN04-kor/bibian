@@ -1,0 +1,9 @@
+pubSOF
+pub int Shown() {
+    return 1
+}
+pubEOF
+
+int Hidden() {
+    return 2
+}

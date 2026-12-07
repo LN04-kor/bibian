@@ -1,0 +1,3 @@
+modules_region.bbn:5:13: error[R0020]: 'Hidden' is not pub in 'lib/region_warn.bbn'; mark it 'pub' there (or put it between 'pubSOF' and 'pubEOF')
+lib/region_warn.bbn:2:1: warning[W0002]: 'pub' is not needed inside 'pubSOF' ... 'pubEOF'; remove it
+exit: 1

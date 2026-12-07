@@ -1,0 +1,9 @@
+// pubSOF ... pubEOF 사이의 선언은 pub이다
+use std::io
+use "lib/region.bbn"
+
+void Main() {
+    region::Pair p = region::Make(2, 5)
+    io::PrintLn(p.Sum(), " ", region::Third())
+    region::Hello()
+}

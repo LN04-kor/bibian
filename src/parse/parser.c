@@ -153,6 +153,44 @@ Ast *parse_file(Arena *arena, const TokenList *toks, const Interner *in, Diags *
     return ast;
 }
 
+void parse_externs(Arena *arena, Ast *ast, const TokenList *toks, const Interner *in, Diags *diags, NodeId use) {
+    Parser p;
+    memset(&p, 0, sizeof p);
+    p.toks = toks->items;
+    p.len = toks->len;
+    p.diags = diags;
+    p.in = in;
+    for (size_t i = 0; i < ast->node_count; i++) vec_push(&p.nodes, ast->nodes[i]);
+    for (size_t i = 0; i < ast->list_len; i++) vec_push(&p.lists, ast->lists[i]);
+
+    const Node *file = &ast->nodes[ast->root];
+    NodeVec items = {0};
+    for (uint32_t i = 0; i < file->count; i++) vec_push(&items, ast->lists[file->list + i]);
+    p_skip_newlines(&p);
+    while (!p_at(&p, TK_EOF)) {
+        size_t before = p.pos;
+        p.failed = false;
+        NodeId item = p_extern_item(&p, use);
+        if (item && !p.failed) vec_push(&items, item);
+        if (!p.failed && !p_at(&p, TK_NEWLINE) && !p_at(&p, TK_EOF))
+            p_error(&p, p_peek(&p, 0)->span, "P0009", "expected end of a std signature");
+        if (p.failed) p_sync_statement(&p);
+        p_skip_newlines(&p);
+        if (p.pos == before) p_advance(&p);
+    }
+    p_set_list(&p, ast->root, &items);
+    vec_free(&items);
+
+    ast->node_count = p.nodes.len;
+    ast->nodes = arena_alloc(arena, p.nodes.len * sizeof *ast->nodes);
+    memcpy(ast->nodes, p.nodes.items, p.nodes.len * sizeof *ast->nodes);
+    ast->list_len = p.lists.len;
+    ast->lists = arena_alloc(arena, (p.lists.len ? p.lists.len : 1) * sizeof *ast->lists);
+    if (p.lists.len) memcpy(ast->lists, p.lists.items, p.lists.len * sizeof *ast->lists);
+    vec_free(&p.nodes);
+    vec_free(&p.lists);
+}
+
 bool p_enter(Parser *p, Span at) {
     if (p->depth >= P_MAX_DEPTH) {
         if (!p->too_deep)

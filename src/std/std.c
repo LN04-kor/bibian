@@ -4,6 +4,8 @@
 #include <string.h>
 
 #include "bbn_std_embed.h"
+#include "lex/lex.h"
+#include "parse/parse.h"
 
 static const char MARK[] = "//bbn ";
 static const char INTRINSIC[] = "intrinsic ";
@@ -65,4 +67,40 @@ bool std_has_intrinsic(int m, const char *name) {
     IntrinsicQuery q = {name, false};
     each_mark(m, find_intrinsic, &q);
     return q.found;
+}
+
+int std_use_module(const Ast *ast, const Interner *in, NodeId use) {
+    const Node *n = ast_node(ast, use);
+    if (n->kind != N_USE || (n->flags & UF_FILE) || n->count != 2) return -1;
+    if (strcmp(sym_str(in, ast_node(ast, ast_child(ast, n, 0))->name), "std") != 0) return -1;
+    return std_module_find(sym_str(in, n->name));
+}
+
+void std_attach(Arena *arena, Ast *ast, SourceMap *sm, Interner *in, Diags *diags) {
+    bool seen[BBN_STD_COUNT ? BBN_STD_COUNT : 1] = {0};
+    /* 붙이는 동안 N_FILE 목록이 바뀌므로 use 노드를 먼저 모은다 */
+    Vec(NodeId) uses = {0};
+    const Node *file = ast_node(ast, ast->root);
+    for (uint32_t i = 0; i < file->count; i++) {
+        NodeId id = ast_child(ast, file, i);
+        if (ast_node(ast, id)->kind == N_USE) vec_push(&uses, id);
+    }
+    for (size_t i = 0; i < uses.len; i++) {
+        int m = std_use_module(ast, in, uses.items[i]);
+        if (m < 0 || seen[m]) continue;
+        seen[m] = true;
+        Buf text = {0}, path = {0};
+        std_signatures(m, &text);
+        if (!text.len) {
+            buf_free(&text);
+            continue;
+        }
+        buf_printf(&path, "<std.%s>", std_module_name(m));
+        uint32_t f = source_add(sm, path.data, text.data, text.len);
+        TokenList toks = lex_file(arena, sm, f, in, diags);
+        parse_externs(arena, ast, &toks, in, diags, uses.items[i]);
+        buf_free(&text);
+        buf_free(&path);
+    }
+    vec_free(&uses);
 }

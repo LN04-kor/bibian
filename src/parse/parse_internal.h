@@ -73,6 +73,8 @@ NodeId p_type(Parser *p, bool allow_fail, bool allow_void);
 
 /* parse_item.c */
 NodeId p_item(Parser *p);
+/* std 시그니처 한 줄: 본문 없는 N_FUNC (FF_EXTERN, c = use) */
+NodeId p_extern_item(Parser *p, NodeId use);
 
 /* parse_stmt.c */
 NodeId p_block(Parser *p);

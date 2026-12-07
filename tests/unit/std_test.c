@@ -1,6 +1,9 @@
 /* std 단위 테스트: 내장한 std 모듈 표와 시그니처. 실패하면 위치를 출력하고 1로 끝난다. */
 #include "std/std.h"
 
+#include "lex/lex.h"
+#include "parse/parse.h"
+
 #include <stdio.h>
 #include <string.h>
 
@@ -75,9 +78,70 @@ static void test_pairs(void) {
     }
 }
 
+/* 소스를 읽고 std_attach. 외부 함수 개수를 돌려주고, 마지막 외부 함수를 *last에 */
+static int attach_count(const char *text, NodeId *last, const Ast **out_ast, int *errors) {
+    static Arena arena;
+    static Interner in;
+    static SourceMap sm;
+    static bool init;
+    if (!init) {
+        arena_init(&arena);
+        interner_init(&in);
+        sourcemap_init(&sm);
+        init = true;
+    }
+    Diags d;
+    diag_init(&d);
+    uint32_t f = source_add(&sm, "t.bbn", text, strlen(text));
+    TokenList toks = lex_file(&arena, &sm, f, &in, &d);
+    Ast *ast = parse_file(&arena, &toks, &in, &d);
+    std_attach(&arena, ast, &sm, &in, &d);
+    *errors = diag_error_count(&d);
+    int n = 0;
+    *last = 0;
+    const Node *file = ast_node(ast, ast->root);
+    for (uint32_t i = 0; i < file->count; i++) {
+        NodeId id = ast_child(ast, file, i);
+        const Node *fn = ast_node(ast, id);
+        if (fn->kind == N_FUNC && (fn->flags & FF_EXTERN)) {
+            n++;
+            *last = id;
+        }
+    }
+    *out_ast = ast;
+    return n;
+}
+
+static void test_attach(void) {
+    NodeId last;
+    const Ast *ast;
+    int errors;
+    CHECK(attach_count("use std.fs\nvoid Main() {\n}\n", &last, &ast, &errors) == 1);
+    CHECK(errors == 0);
+    if (last) {
+        const Node *fn = ast_node(ast, last);
+        CHECK(fn->b == 0);
+        CHECK(fn->count == 1);
+        CHECK(ast_node(ast, fn->c)->kind == N_USE);
+        CHECK(ast_node(ast, fn->a)->kind == N_TYPE_FAIL);
+    }
+    /* io에는 intrinsic만 있다 (Scan 전) — 모듈의 외부 함수 수만큼 */
+    int io = std_module_find("io");
+    Buf b = {0};
+    std_signatures(io, &b);
+    int io_funcs = 0;
+    for (size_t i = 0; i < b.len; i++) io_funcs += b.data[i] == '\n';
+    buf_free(&b);
+    CHECK(attach_count("use std.io\nvoid Main() {\n}\n", &last, &ast, &errors) == io_funcs);
+    /* 같은 모듈 두 번, 없는 모듈: 한 번만 붙고 오류는 resolve가 낸다 */
+    CHECK(attach_count("use std.fs\nuse std.fs\nuse std.nope\nvoid Main() {\n}\n", &last, &ast, &errors) == 1);
+    CHECK(errors == 0);
+}
+
 int main(void) {
     test_table();
     test_pairs();
+    test_attach();
     if (failures) {
         fprintf(stderr, "%d check(s) failed\n", failures);
         return 1;

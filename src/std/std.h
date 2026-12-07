@@ -10,6 +10,7 @@
 #include <stdbool.h>
 
 #include "base/base.h"
+#include "parse/ast.h"
 
 int std_module_count(void);
 /* 모듈 이름 (파일 이름에서 .c를 뗀 것, 예 "fs") */
@@ -22,5 +23,12 @@ int std_module_find(const char *name);
 void std_signatures(int m, Buf *out);
 /* "//bbn intrinsic <name>" 줄이 있는가 */
 bool std_has_intrinsic(int m, const char *name);
+
+/* use std.<m> 노드가 가리키는 모듈 번호. std 모듈 use가 아니거나 없는 모듈이면 -1 */
+int std_use_module(const Ast *ast, const Interner *in, NodeId use);
+
+/* AST의 use std.<m>마다(모듈마다 한 번) 그 시그니처를 가상 파일 "<std.m>"로 읽어
+ * 본문 없는 함수(N_FUNC, FF_EXTERN, c = 그 N_USE)로 AST 끝에 붙인다. 없는 모듈은 건너뛴다 (resolve가 알린다). */
+void std_attach(Arena *arena, Ast *ast, SourceMap *sm, Interner *in, Diags *diags);
 
 #endif

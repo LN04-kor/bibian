@@ -19,7 +19,8 @@ typedef enum {
     N_USE_ITEM, /* name: 허용할 함수 */
     N_STRUCT, /* name, list: N_FIELD, N_METHOD */
     N_FIELD,  /* name, a: 타입 */
-    N_FUNC,   /* name, a: 반환 타입, list: N_PARAM, b: 본문 N_BLOCK */
+    N_FUNC,   /* name, a: 반환 타입, list: N_PARAM, b: 본문 N_BLOCK.
+                 flags: FF_EXTERN면 본문이 std C에 있다 (b = 0, c: 그 함수를 들인 N_USE) */
     N_METHOD, /* N_FUNC와 같음, flags: MF_MUT */
     N_PARAM,  /* name, a: 타입, flags: PF_MOVE */
     /* 타입 */
@@ -70,6 +71,7 @@ enum {
     AF_MOVE = 1u << 0,
     UF_FILE = 1u << 0,
     FIF_MOVE = 1u << 0,
+    FF_EXTERN = 1u << 1,
 };
 
 typedef struct {

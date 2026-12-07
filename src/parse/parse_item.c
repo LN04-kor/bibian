@@ -136,6 +136,31 @@ static NodeId use_decl(Parser *p) {
     return n;
 }
 
+NodeId p_extern_item(Parser *p, NodeId use) {
+    NodeId ret = p_type(p, true, true);
+    if (!ret) return 0;
+    const Token *name = p_peek(p, 0);
+    if (!p_expect(p, TK_NAME, "P0005", "expected a function name")) return 0;
+    if (!p_at(p, TK_LPAREN)) {
+        p_error(p, p_peek(p, 0)->span, "P0013", "expected '(' after the function name");
+        return 0;
+    }
+    NodeId fn = p_node(p, N_FUNC, name->span);
+    p_get(p, fn)->name = name->sym;
+    p_get(p, fn)->a = ret;
+    p_get(p, fn)->flags = FF_EXTERN;
+    p_get(p, fn)->c = use;
+    p_advance(p); /* '(' */
+    params(p, fn);
+    if (p->failed) return fn;
+    const Node *f = p_get(p, fn);
+    for (uint32_t i = 0; i < f->count; i++) {
+        const Node *prm = p_get(p, p->lists.items[f->list + i]);
+        if (prm->flags & PF_MOVE) p_error(p, prm->span, "P0013", "a std function cannot take a moved parameter");
+    }
+    return fn;
+}
+
 NodeId p_item(Parser *p) {
     if (p_at(p, TK_USE)) return use_decl(p);
     if (p_at(p, TK_STRUCT)) return struct_decl(p);

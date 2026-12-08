@@ -1,7 +1,7 @@
 types_misc.bbn:4:10: error[T0028]: 'Node' contains itself through 'next'; use an array like 'Node[]'
 types_misc.bbn:7:10: error[T0026]: 'Drop' must be 'mut void Drop()'
 types_misc.bbn:16:5: error[T0018]: 'NoReturn' must return a 'int' on every path; add a 'return' at the end
-types_misc.bbn:26:6: error[T0021]: 'Main' must be 'void Main()' or 'void | Fail Main()'
+types_misc.bbn:26:6: error[T0021]: 'Main' must be 'void Main()' or 'int Main()' (the exit code), optionally with '| Fail'
 types_misc.bbn:27:15: error[T0017]: 'Fail(...)' can only be returned from a function that returns '... | Fail'
 types_misc.bbn:28:5: error[T0004]: 'NoReturn' takes 1 argument, but 2 were given
 types_misc.bbn:30:5: error[T0006]: 'int[]' has no method 'Pop'

@@ -495,7 +495,7 @@ example.bbn:5:13: warning[W0001]: 'b' is a deep copy that is never modified; use
 | T0018 | 어떤 경로에서 `return`이 없음 | 함수 끝에 `return`을 더합니다. |
 | T0019 | 반환 값이 틀림 | 반환 타입에 맞는 값을 돌려주거나, `void` 함수에서는 값을 뺍니다. |
 | T0020 | `Drop`이 있는 값을 `=`로 복사 | `<-`로 옮깁니다. |
-| T0021 | `Main` 모양이 틀림 | `void Main()` 또는 `void \| Fail Main()`. 매개변수는 없습니다. |
+| T0021 | `Main` 모양이 틀림 | `void Main()`, `int Main()`(종료 코드), 또는 `\| Fail`을 붙인 형태. 매개변수는 없습니다. |
 | T0022 | 대입할 수 없는 곳 (상수 포함) / `free`에 변수가 아님 / 상수나 호출 결과에 `Append`, `Push` | 변수, 필드, 원소에만 대입합니다. 상수는 바꿀 수 없으니 변수에 담아 씁니다. |
 | T0023 | 새 소유 값을 `=`로 받음 | `<-`로 받습니다: `str s <- ToType(1, str)`. |
 | T0024 | 메모리를 소유하지 않는 값에 `<-` / `free` | `=`를 씁니다. `free`는 필요 없습니다. |
@@ -547,6 +547,7 @@ example.bbn:5:13: warning[W0001]: 'b' is a deep copy that is never modified; use
 | `index N out of range for length L` | 배열·문자열 범위 밖 | `i < xs.Len()`을 먼저 확인합니다. |
 | `integer overflow in '+'` | 정수 넘침 | 더 큰 타입(`i64`)을 쓰거나 값의 범위를 확인합니다. |
 | `integer overflow in 'Abs'` | 가장 작은 음수의 `Abs` (`i8`의 -128 등) | 더 큰 타입으로 바꾼 뒤 `Abs`를 씁니다. |
+| `exit code N out of range (0 to 255)` | `int Main()`이 0~255 밖의 값을 돌려줌 | 종료 코드는 0~255로 정합니다. |
 | `division by zero` | 0으로 나누기, `%` | 나누기 전에 0인지 확인합니다. |
 | `shift count out of range for '<<' (must be 0 to N)` | 미는 횟수가 음수이거나 타입 비트 수 이상 | 횟수를 0~N 안으로 맞춥니다. |
 | `value N out of range for 'T'` | `ToType(300, u8)`처럼 변환 범위 밖 | 범위를 확인한 뒤 변환합니다. |

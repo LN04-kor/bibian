@@ -73,7 +73,7 @@
 | T0018 | 'F' must return a 'T' on every path | 6 |
 | T0019 | 'F' must return a 'T' / 'F' returns nothing; remove the value | 6 |
 | T0020 | 'S' has Drop and cannot be copied with '='; move it with '<-' | 6 |
-| T0021 | 'Main' must be 'void Main()' or 'void \| Fail Main()' | 6 |
+| T0021 | 'Main' must be 'void Main()' or 'int Main()' (the exit code), optionally with '\| Fail' | 6, main-code |
 | T0022 | cannot assign to this / 'free' takes a variable / Append or Push on a constant or a non-place | 6, append |
 | T0023 | 'F' returns an owned 'T'; receive it with '<-' | 6 |
 | T0024 | 'T' does not own memory; use '=' instead of '<-' / 'free' is not needed | 6 |

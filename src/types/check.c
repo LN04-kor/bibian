@@ -1221,8 +1221,11 @@ static void declarations(Checker *c) {
     if (r->main_func) {
         const Node *m = nd(c, r->main_func);
         TypeId t = c->decl_type[decl_of(c, r->main_func)];
-        bool ok = m->count == 0 && (t == T_VOID || (kind_of(c, t) == TY_FAIL_UNION && type_info(&c->tt, t)->elem == T_VOID));
-        if (!ok) diag_error(c->diags, m->span, "T0021", "'Main' must be 'void Main()' or 'void | Fail Main()'");
+        TypeId rt = kind_of(c, t) == TY_FAIL_UNION ? type_info(&c->tt, t)->elem : t;
+        bool ok = m->count == 0 && (rt == T_VOID || rt == T_INT);
+        if (!ok)
+            diag_error(c->diags, m->span, "T0021",
+                       "'Main' must be 'void Main()' or 'int Main()' (the exit code), optionally with '| Fail'");
     }
 }
 

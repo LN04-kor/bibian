@@ -1031,19 +1031,43 @@ void emit_c(const Ir *ir, Buf *out) {
     for (size_t i = 0; i < ir->funcs.len; i++)
         if (ir->funcs.items[i].node == ir->res->main_func) main_f = &ir->funcs.items[i];
     buf_puts(out, "int main(void) {\n    bbn_rt_console_init();\n");
+    /* int Main(): 돌려준 값이 종료 코드. 모든 OS에서 같게 0~255만 받는다 */
+    bool code = false;
+    if (main_f) {
+        code = main_f->ret == T_INT;
+    }
+    Buf mw = {0};
+    if (code) {
+        where(&e, ast_node(ir->ast, main_f->node)->span, &mw);
+        buf_putc(&mw, '\0');
+        buf_puts(out, "    int64_t bbn_code = 0;\n");
+    }
+    const char *code_arg = code ? "&bbn_code, " : "";
     if (main_f && main_f->fails) {
-        buf_puts(out, "    bbn_str bbn_err = {0};\n"
-                      "    if (!bbn_f_Main(&bbn_err)) {\n"
-                      "        fflush(stdout);\n"
+        buf_printf(out, "    bbn_str bbn_err = {0};\n"
+                        "    if (!bbn_f_Main(%s&bbn_err)) {\n", code_arg);
+        buf_puts(out, "        fflush(stdout);\n"
                       "        fputs(\"error: \", stderr);\n"
                       "        if (bbn_err.len) fwrite(bbn_err.ptr, 1, (size_t)bbn_err.len, stderr);\n"
                       "        fputc('\\n', stderr);\n"
                       "        bbn_str_free(&bbn_err);\n"
                       "        return 1;\n"
                       "    }\n");
+    } else if (code) {
+        buf_puts(out, "    bbn_code = bbn_f_Main();\n");
     } else {
         buf_puts(out, "    bbn_f_Main();\n");
     }
-    buf_puts(out, "    return 0;\n}\n");
+    if (code) {
+        buf_printf(out,
+                   "    fflush(stdout);\n"
+                   "    if (bbn_code < 0 || bbn_code > 255)\n"
+                   "        bbn_panic(%s, \"exit code %%lld out of range (0 to 255)\", (long long)bbn_code);\n"
+                   "    return (int)bbn_code;\n}\n",
+                   mw.data);
+    } else {
+        buf_puts(out, "    return 0;\n}\n");
+    }
+    buf_free(&mw);
     vec_free(&e.loops);
 }

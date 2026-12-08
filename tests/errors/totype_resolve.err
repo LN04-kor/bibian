@@ -1,0 +1,7 @@
+totype_resolve.bbn:6:13: error[R0002]: 'ToInt' was replaced by 'ToType'; write 'ToType(x, int)'
+totype_resolve.bbn:7:14: error[R0002]: 'ToStr' was replaced by 'ToType'; write 'ToType(x, str)'
+totype_resolve.bbn:8:15: error[R0002]: 'ToFloat' was replaced by 'ToType'; write 'ToType(x, float)'
+totype_resolve.bbn:10:25: error[R0004]: the second argument of 'ToType' is a type, like 'ToType(x, int)'
+totype_resolve.bbn:11:25: error[R0004]: unknown type 'itn'; did you mean 'int'?
+totype_resolve.bbn:12:27: error[R0004]: the second argument of 'ToType' is a type, like 'ToType(x, int)'
+exit: 1

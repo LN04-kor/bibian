@@ -1,0 +1,8 @@
+totype_types.bbn:10:13: error[T0004]: 'ToType' takes 2 arguments, a value and a type, but 1 was given
+totype_types.bbn:11:13: error[T0004]: 'ToType' takes 2 arguments, a value and a type, but 3 were given
+totype_types.bbn:12:24: error[T0005]: 'ToType' cannot convert to 'bool'; it converts to a number or 'str' (for a bool, compare: 'x != 0')
+totype_types.bbn:13:25: error[T0005]: 'ToType' cannot convert to 'Point'; it converts to a number or 'str'
+totype_types.bbn:14:25: error[T0005]: 'ToType' cannot convert to enum 'Color'; write a value like 'Color.Red'
+totype_types.bbn:16:21: error[T0005]: 'ToType' cannot convert 'str' to 'str'; it is already a 'str', copy it with 'str y = x'
+totype_types.bbn:17:20: error[T0005]: 'ToType' cannot convert 'bool' to 'int'; a bool does not convert to a number, use 'if'
+exit: 1

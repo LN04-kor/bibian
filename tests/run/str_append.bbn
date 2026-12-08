@@ -14,7 +14,7 @@ void Main() {
     str s = "ab"
     s.Append("cd")
     s.Append(s)
-    s.Append(ToStr(42))
+    s.Append(ToType(42, str))
     s.Append("")
     io::PrintLn(s, " ", s.ByteLen())
     str e = ""

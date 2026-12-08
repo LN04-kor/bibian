@@ -46,7 +46,8 @@
 36:9 call PrintLn -> builtin
 38:5 type int -> builtin
 38:9 decl local n
-38:13 call ToInt -> builtin
+38:13 call ToType -> builtin
+38:25 name int -> builtin
 39:5 name io -> module io 1:1
 39:5 call PrintLn -> builtin
 39:17 name kim -> local kim 33:13

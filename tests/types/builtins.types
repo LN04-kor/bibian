@@ -25,10 +25,10 @@
 9:35 NAME text : str
 9:35 METHOD_CALL ByteLen : int
 9:51 NAME first : u8
-9:58 CALL ToU8 : u8
-9:63 INT 65 : int
-9:68 CALL ToFloat : float
-9:76 INT 2 : int
+9:58 CALL ToType : u8
+9:65 INT 65 : int
+9:74 CALL ToType : float
+9:81 INT 2 : int
 10:9 VAR copy : str
 10:16 NAME text : str
 11:10 NAME copy : str

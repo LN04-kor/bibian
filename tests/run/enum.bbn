@@ -22,7 +22,7 @@ str Name(Color c) {
 void Main() {
     Color c = Color.Blue
     Pen p = Pen{c: Color.Green, w: 2}
-    io::PrintLn(c, " ", p.c, " ", ToInt(c), " ", c == Color.Blue, " ", c != p.c)
+    io::PrintLn(c, " ", p.c, " ", ToType(c, int), " ", c == Color.Blue, " ", c != p.c)
     Color[] all = [Color.Red, Color.Green, Color.Blue]
     loop range(int i = 0 until all.Len()) {
         str n <- Name(all[i])

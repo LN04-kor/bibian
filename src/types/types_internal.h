@@ -29,8 +29,6 @@ bool type_is_unsigned(TypeId id);
 void type_int_range(TypeId id, int64_t *min, uint64_t *max);
 /* 내장 타입 이름 → TypeId (타입이 아니면 T_ERROR) */
 TypeId type_of_builtin(Builtin b);
-/* 숫자 타입으로 바꾸는 변환 함수 이름 (ToInt, ToI32, ToFloat ...) */
-const char *type_conversion_name(TypeId id);
 /* 구조체의 멤버 선언 (없으면 0) */
 DeclId struct_member(const TypeTable *tt, DeclId st, Sym name);
 

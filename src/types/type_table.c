@@ -112,21 +112,6 @@ TypeId type_of_builtin(Builtin b) {
     }
 }
 
-const char *type_conversion_name(TypeId id) {
-    switch (id) {
-    case T_INT: return "ToInt";
-    case T_I8: return "ToI8";
-    case T_I16: return "ToI16";
-    case T_I32: return "ToI32";
-    case T_U8: return "ToU8";
-    case T_U16: return "ToU16";
-    case T_U32: return "ToU32";
-    case T_U64: return "ToU64";
-    case T_FLOAT: return "ToFloat";
-    default: return NULL;
-    }
-}
-
 DeclId struct_member(const TypeTable *tt, DeclId st, Sym name) {
     uint32_t n;
     const DeclId *m = resolved_members(tt->res, st, &n);

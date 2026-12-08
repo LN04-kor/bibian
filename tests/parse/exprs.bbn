@@ -7,7 +7,7 @@ void Main() {
     u8 c = 'x'
     str s = "hi"
     bool t = true
-    int n = ToInt(c)
+    int n = ToType(c, int)
     int m = list[i].scores.Len()
     Point p = Point{
         x: 1,

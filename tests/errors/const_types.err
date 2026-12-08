@@ -4,7 +4,7 @@ const_types.bbn:6:15: error[T0036]: division by zero in a constant
 const_types.bbn:7:14: error[T0036]: this constant overflows 'u8'
 const_types.bbn:8:15: error[T0034]: a constant can only use literals, other constants, enum values and operators
 const_types.bbn:9:7: error[T0034]: a constant can be a number, 'bool', 'str' or an enum, not 'int[]'
-const_types.bbn:10:15: error[T0001]: cannot use 'float' as 'int'; convert with 'ToInt(1.5)'
+const_types.bbn:10:15: error[T0001]: cannot use 'float' as 'int'; convert with 'ToType(1.5, int)'
 const_types.bbn:16:5: error[T0022]: 'A' is a constant and cannot be changed; use a variable
 const_types.bbn:17:10: error[T0022]: 'free' takes a variable
 const_types.bbn:18:14: error[T0025]: '<-' moves from a variable or a call result; use '=' for a new value

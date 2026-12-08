@@ -40,8 +40,9 @@ typedef enum {
     /* 함수 */
     BI_PRINT,
     BI_PRINTLN,
-    BI_TOSTR, /* 숫자·bool → str */
-    /* 변환 (BI_TOINT..BI_TOFLOAT, 순서는 아래 타입과 같다) */
+    BI_TOTYPE, /* ToType(값, 타입): 사용자가 쓰는 유일한 변환. types가 아래 BI_TO...중 하나로 정한다 */
+    BI_TOSTR,  /* 숫자·bool → str (내부용, 이름으로 부를 수 없다) */
+    /* 변환 (BI_TOINT..BI_TOFLOAT, 순서는 아래 타입과 같다). 내부용, 이름으로 부를 수 없다 */
     BI_TOINT,
     BI_TOI8,
     BI_TOI16,

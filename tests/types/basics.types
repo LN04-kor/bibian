@@ -12,15 +12,15 @@
 9:8 VAR c : u8
 9:12 CHAR : u8
 10:9 VAR code : int
-10:16 CALL ToInt : int
+10:16 CALL ToType : int
 10:16 BINARY + : int
-10:22 NAME c : u8
-10:27 NAME n : int
+10:23 NAME c : u8
+10:33 NAME n : int
 11:11 VAR f : float
 11:15 FLOAT 1.5 : float
 11:15 BINARY * : float
-11:21 CALL ToFloat : float
-11:29 NAME code : int
+11:21 CALL ToType : float
+11:28 NAME code : int
 12:10 VAR ok : bool
 12:15 NAME n : int
 12:15 BINARY < : bool

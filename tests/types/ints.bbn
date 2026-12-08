@@ -14,9 +14,9 @@ void Main() {
     i64 g = -9223372036854775808
     int h = g
     i32 k = Add(1, 2)
-    int m = ToInt(k) + h
-    u8 n = ToU8(d)
-    i32 p = ToI32(3.7)
+    int m = ToType(k, int) + h
+    u8 n = ToType(d, u8)
+    i32 p = ToType(3.7, i32)
     io::PrintLn(a, b, c, d, e, f, m, n, p)
     loop range(u32 i = 0 until e) {
     }

@@ -188,7 +188,7 @@ const float RATE = 0.25
 const str TITLE = "report"
 
 void Main() {
-    io::PrintLn(TITLE, " ", HALF, " ", ToFloat(MAX) * RATE)
+    io::PrintLn(TITLE, " ", HALF, " ", ToType(MAX, float) * RATE)
 }
 ```
 
@@ -197,7 +197,7 @@ report 50 25.0
 ```
 
 - 타입은 숫자, `bool`, `str`, enum만 됩니다. 배열과 구조체는 상수가 될 수 없습니다.
-- 값에는 리터럴, 다른 상수, enum 값, 연산자만 씁니다. 함수 호출(`ToFloat` 포함)은 안 됩니다. 선언 순서는 상관없습니다.
+- 값에는 리터럴, 다른 상수, enum 값, 연산자만 씁니다. 함수 호출(`ToType` 포함)은 안 됩니다. 선언 순서는 상관없습니다.
 - 계산이 넘치거나 0으로 나누면 컴파일 오류입니다 (T0036).
 - 상수에는 대입할 수 없고 `<-`로 옮길 수도 없습니다. 리터럴처럼 씁니다.
 - 함수 안에는 `const`를 쓸 수 없습니다. 바꿀 수 있는 전역 변수는 없습니다.
@@ -205,24 +205,24 @@ report 50 25.0
 
 ## 5. 변환
 
-암묵 변환은 없습니다. 변환은 함수로만 합니다.
+암묵 변환은 없습니다. 변환은 `ToType(값, 타입)` 하나로만 합니다. 두 번째 인자 자리에는 값이 아니라 타입 이름을 씁니다.
 
-| 함수 | 받는 것 | 결과 |
+| 쓰는 법 | 받는 것 | 결과 |
 |---|---|---|
-| `ToInt(x)` | 정수, 실수(소수점 아래 버림), `str`(앞뒤 공백 허용) | `int` |
-| `ToFloat(x)` | 정수, 실수, `str` | `float` |
-| `ToStr(x)` | 정수, 실수, `bool` | `str` |
-| `ToI8` ~ `ToI64`, `ToU8` ~ `ToU64` | 정수, 실수 | 그 타입 (범위를 넘으면 실행 중 오류) |
+| `ToType(x, int)` | 정수, 실수(소수점 아래 버림), `str`(앞뒤 공백 허용) | `int` |
+| `ToType(x, float)` | 정수, 실수, `str` | `float` |
+| `ToType(x, str)` | 정수, 실수, `bool` | `str` |
+| `ToType(x, i8)` ~ `ToType(x, u64)` | 정수, 실수 | 그 타입 (범위를 넘으면 실행 중 오류) |
 
 ```bbn
 use std::io
 
 void Main() {
-    int a = ToInt(" 42 ")
-    float b = ToFloat("2.5")
-    int c = ToInt(3.9)
-    u8 d = ToU8(200)
-    str s <- ToStr(a + 1)
+    int a = ToType(" 42 ", int)
+    float b = ToType("2.5", float)
+    int c = ToType(3.9, int)
+    u8 d = ToType(200, u8)
+    str s <- ToType(a + 1, str)
     io::PrintLn(a, " ", b, " ", c, " ", d, " ", s)
 }
 ```
@@ -230,6 +230,11 @@ void Main() {
 ```output
 42 2.5 3 200 43
 ```
+
+- `int`, `float`가 아닌 정수 타입으로 문자열을 바꾸려면 `ToType(ToType(s, int), u8)`처럼 두 번 바꿉니다.
+- enum은 `ToType(c, int)`로 순서 번호만 얻습니다. 정수를 enum으로 바꾸는 방법은 없습니다.
+- `bool`과 구조체로는 바꿀 수 없습니다.
+- `ToType(x, str)`의 결과는 새 메모리이므로 `<-`로 받습니다.
 
 숫자가 아닌 문자열을 바꾸면 실행 중 오류로 멈춥니다. `float`는 소수점 아래 6자리까지 출력하고 끝의 0은 지웁니다 (`2.5`, `5.0`, `0.333333`).
 
@@ -326,7 +331,7 @@ void Main() {
     str s = "hello"
     io::PrintLn(s.ByteLen(), " ", s.ByteAt(0))
     s.Append(", world ")
-    s.Append(ToStr(xs.Len()))
+    s.Append(ToType(xs.Len(), str))
     io::PrintLn(s)
 }
 ```
@@ -346,7 +351,7 @@ hello, world 4
 | `s.ByteAt(i)` | `i`번째 바이트 (`u8`) |
 | `s.Append(t)` | `s` 끝에 `t`를 붙입니다 (필요하면 메모리를 늘립니다). `t`는 빌리기만 합니다 |
 
-- 문자열을 잇는 `+`는 없습니다. 식마다 새 메모리를 할당하는 비용이 숨기 때문입니다. `s.Append(t)`로 한 변수에 붙여 나갑니다. 숫자는 `ToStr`로 바꿔 붙입니다.
+- 문자열을 잇는 `+`는 없습니다. 식마다 새 메모리를 할당하는 비용이 숨기 때문입니다. `s.Append(t)`로 한 변수에 붙여 나갑니다. 숫자는 `ToType(n, str)`로 바꿔 붙입니다.
 - `Push`와 `Append`는 부르는 값을 바꾸므로 변수, 필드, 원소에만 씁니다. 빌린 매개변수에는 쓸 수 없습니다.
 
 - 빈 배열 `[]`은 선언된 타입에서 원소 타입을 압니다 (`int[] e = []`).
@@ -435,7 +440,7 @@ int Wait(Light l) {
 
 void Main() {
     Light now = Light.Yellow
-    io::PrintLn(now, " ", ToInt(now), " ", Wait(now))
+    io::PrintLn(now, " ", ToType(now, int), " ", Wait(now))
     if (now != Light.Red) {
         io::PrintLn("go")
     }
@@ -457,7 +462,7 @@ not red
 - 갈래 안에는 값 이름만 씁니다(`Red`). 어느 enum인지는 `match (…)`의 값이 정합니다.
 - 한 갈래만 실행되고 다음 갈래로 넘어가지 않습니다. 갈래 안의 `break`, `continue`는 바깥 `loop`에 걸립니다.
 - `match`는 문장입니다. 값을 돌려주지 않습니다. enum 값만 받습니다.
-- enum 값은 `==`, `!=`로만 비교합니다. `ToInt(x)`는 선언 순서 번호(0부터)를 줍니다. 번호를 enum으로 바꾸는 변환은 없습니다.
+- enum 값은 `==`, `!=`로만 비교합니다. `ToType(x, int)`는 선언 순서 번호(0부터)를 줍니다. 번호를 enum으로 바꾸는 변환은 없습니다.
 - `PrintLn`은 값 이름을 출력합니다. enum 값은 메모리를 소유하지 않으므로 `=`로 자유롭게 복사합니다.
 - 다른 파일의 enum은 `pub enum`으로 공개하고 `geo::Shape.Circle`처럼 씁니다 ([15절](#15-내-라이브러리-파일-나누기)).
 
@@ -492,7 +497,7 @@ void Main() {
 ```
 
 규칙:
-- **새 소유 값을 돌려주는 함수의 결과는 `<-`로 받습니다**: `str s <- ToStr(1)`. 메모리를 새로 받는다는 표시입니다.
+- **새 소유 값을 돌려주는 함수의 결과는 `<-`로 받습니다**: `str s <- ToType(1, str)`. 메모리를 새로 받는다는 표시입니다.
 - 지역 변수를 `return`하면 자동으로 이동합니다.
 - 필드나 배열 원소 하나만 따로 이동할 수는 없습니다. 값 전체를 옮깁니다.
 - 소유 값을 담은 변수를 구조체 리터럴, 배열 리터럴, `Push`에 넣을 때는 `<-`를 씁니다: `P{name: <-n}`, `[<-a]`, `xs.Push(<-v)`. 리터럴이나 호출 결과는 표시 없이 넣습니다.
@@ -634,14 +639,14 @@ use std::text
 
 void Main() {
     io::Print("age: ")
-    int age = ToInt(io::Scan())
+    int age = ToType(io::Scan(), int)
     io::PrintLn("next year ", age + 1)
 
     io::Print("numbers: ")
     str[] w <- text::Split(io::Scan(), " ")
     int sum = 0
     loop range(int i = 0 until w.Len()) {
-        sum = sum + ToInt(w[i])
+        sum = sum + ToType(w[i], int)
     }
     io::PrintLn("sum ", sum)
 }

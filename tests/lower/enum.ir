@@ -6,6 +6,6 @@ func Main
   CASE 0
     CALL PrintLn("r")
   CASE default
-    CALL t2 = ToInt(c)
+    CALL t2 = ToType(c)
     CALL PrintLn(c, t2)
 exit: 0

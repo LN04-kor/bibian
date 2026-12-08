@@ -35,6 +35,6 @@ void Main() {
     kim <- try Rename(<-kim, "") or {
         io::PrintLn("rename failed")
     }
-    int n = ToInt('a')
+    int n = ToType('a', int)
     io::PrintLn(kim.name, n)
 }

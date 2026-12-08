@@ -13,6 +13,7 @@
 7:16 name io -> module io 1:1
 7:16 call PrintLn -> builtin
 7:28 name c -> local c 4:11
-7:31 call ToInt -> builtin
-7:37 name c -> local c 4:11
+7:31 call ToType -> builtin
+7:38 name c -> local c 4:11
+7:41 name int -> builtin
 exit: 0

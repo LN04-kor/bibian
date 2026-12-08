@@ -225,7 +225,7 @@ BBN_FN bbn_str bbn_to_str_b(bool v) {
     return bbn_to_str_cstr(v ? "true" : "false");
 }
 
-/* ToInt(str), ToFloat(str): 앞뒤 공백(스페이스, 탭) 허용, 선택 부호, 10진 숫자. 틀리면 런타임 오류 */
+/* ToType(s, int), ToType(s, float): 앞뒤 공백(스페이스, 탭) 허용, 선택 부호, 10진 숫자. 틀리면 런타임 오류 */
 __attribute__((noreturn, unused)) static void bbn_str_conv_fail(bbn_str s, const char *ty, const char *where) {
     int n = s.len > 40 ? 40 : (int)s.len;
     while (n > 0 && n < s.len && ((unsigned char)s.ptr[n] & 0xC0) == 0x80) n--; /* UTF-8 글자 중간에서 자르지 않는다 */

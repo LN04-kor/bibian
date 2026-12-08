@@ -1,0 +1,7 @@
+use std::io
+
+void Main() {
+    str[] xs = ["a", "b"]
+    xs.RemoveAt(2)
+    io::PrintLn("unreachable")
+}

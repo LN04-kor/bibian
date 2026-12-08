@@ -27,7 +27,7 @@ void Main(int x) {
     io::Print(Fail("x"))
     NoReturn(1, 2)
     int[] xs = []
-    xs.Pop()
+    xs.Clear()
     str s = "a"
     s.size = 1
     int bad = s[0]

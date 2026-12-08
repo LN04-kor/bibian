@@ -547,6 +547,38 @@ static void emit_call(Emit *e, const IrInst *in) {
             line(e, "if ((%s).len > 1) qsort((%s).ptr, (size_t)(%s).len, sizeof(%s), bbn_cmp_%s%u);", r.data, r.data,
                  r.data, ts(e, et, &ty), cmp, et == T_STR || et == T_FLOAT ? 0u : int_bits(et));
             buf_free(&ty);
+        } else if (strcmp(m, "Pop") == 0) {
+            TypeId et = ti(e, in->recv.type)->elem;
+            Buf ty = {0}, d = {0};
+            where(e, in->span, &w);
+            buf_putc(&w, '\0');
+            line(e, "if ((%s).len == 0) bbn_panic(%s, \"'Pop' on an empty array\");", r.data, w.data);
+            line(e, "(%s).len--;", r.data);
+            if (in->has_dst)
+                line(e, "%s = ((%s *)(%s).ptr)[(%s).len];", ps(e, &in->dst, &d), ts(e, et, &ty), r.data, r.data);
+            else if (owned(e, et))
+                line(e, "bbn_free_%u(&((%s *)(%s).ptr)[(%s).len]);", (unsigned)et, ts(e, et, &ty), r.data, r.data);
+            buf_free(&ty);
+            buf_free(&d);
+        } else if (strcmp(m, "RemoveAt") == 0) {
+            TypeId et = ti(e, in->recv.type)->elem;
+            Buf ty = {0};
+            ts(e, et, &ty);
+            where(e, in->span, &w);
+            buf_putc(&w, '\0');
+            line(e, "{");
+            e->depth++;
+            line(e, "int64_t bbn_i = %s;", vs(e, &in->args[0].val, &a));
+            line(e, "if (bbn_i < 0 || bbn_i >= (%s).len) bbn_panic(%s, \"index %%lld out of range for length %%lld\", "
+                    "(long long)bbn_i, (long long)(%s).len);",
+                 r.data, w.data, r.data);
+            line(e, "%s *bbn_p = (%s *)(%s).ptr;", ty.data, ty.data, r.data);
+            if (owned(e, et)) line(e, "bbn_free_%u(&bbn_p[bbn_i]);", (unsigned)et);
+            line(e, "memmove(&bbn_p[bbn_i], &bbn_p[bbn_i + 1], (size_t)((%s).len - bbn_i - 1) * sizeof *bbn_p);", r.data);
+            line(e, "(%s).len--;", r.data);
+            e->depth--;
+            line(e, "}");
+            buf_free(&ty);
         } else if (strcmp(m, "Append") == 0) {
             line(e, "bbn_str_append(&(%s), %s);", r.data, vs(e, &in->args[0].val, &a));
         } else if (strcmp(m, "Push") == 0) {

@@ -1,0 +1,7 @@
+use std::io
+
+void Main() {
+    int[] xs = [7]
+    io::PrintLn(xs.Pop())
+    io::PrintLn(xs.Pop())
+}

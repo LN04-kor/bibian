@@ -1,0 +1,3 @@
+7
+pop_empty.bbn:6:17: runtime error: 'Pop' on an empty array
+exit: 101

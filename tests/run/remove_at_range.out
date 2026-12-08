@@ -1,0 +1,2 @@
+remove_at_range.bbn:5:5: runtime error: index 2 out of range for length 2
+exit: 101

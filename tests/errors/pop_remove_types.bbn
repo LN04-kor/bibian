@@ -1,0 +1,20 @@
+use std::io
+
+int[] Make() {
+    return [1]
+}
+
+void Take(str[] xs) {
+    str a <- xs.Pop()
+    xs.RemoveAt(0)
+}
+
+void Main() {
+    str[] ss = ["a", "b"]
+    ss.Pop()
+    str b = ss.Pop()
+    ss.RemoveAt("x")
+    ss.Remove(0)
+    int n = Make().Pop()
+    io::PrintLn(b, n)
+}

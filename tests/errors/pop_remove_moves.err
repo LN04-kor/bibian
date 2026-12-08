@@ -1,0 +1,3 @@
+pop_remove_moves.bbn:2:14: error[O0010]: 'xs' is borrowed and cannot be modified; take ownership with 'str[] xs <-'
+pop_remove_moves.bbn:3:5: error[O0010]: 'xs' is borrowed and cannot be modified; take ownership with 'str[] xs <-'
+exit: 1

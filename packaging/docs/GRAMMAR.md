@@ -649,6 +649,7 @@ void Main() {
 |---|---|---|
 | `std::io` | `Print(...)`, `PrintLn(...)` | 값을 출력합니다 (인자 개수 자유, 사이에 아무것도 넣지 않음). `PrintLn`은 끝에 줄을 바꿉니다. |
 | `std::io` | `str Scan()` | 엔터까지 한 줄을 읽습니다 (줄바꿈 문자는 빠짐). 입력이 끝났으면 실행 중 오류. |
+| `std::io` | `bool AtEnd()` | 더 읽을 줄이 없으면 `true`. 다음 줄을 미리 읽어 두고 다음 `Scan`이 그 줄을 돌려줍니다 (입력을 기다릴 수 있음). |
 | `std::fs` | `str \| Fail ReadFile(str path)` | 파일 전체를 읽습니다. 없거나 읽을 수 없으면 실패. |
 | `std::text` | `str[] Split(str s, str sep)` | `sep`으로 나눕니다. 빈 조각은 버립니다. `sep`이 비어 있으면 실행 중 오류. |
 
@@ -681,6 +682,30 @@ void Main() {
 ```output
 age: next year 21
 numbers: sum 6
+```
+
+입력 끝까지 읽기:
+
+```bbn
+use std::io
+
+void Main() {
+    int n = 0
+    loop (!io::AtEnd()) {
+        str line <- io::Scan()
+        n = n + 1
+    }
+    io::PrintLn(n, " lines")
+}
+```
+
+```input
+a
+b
+```
+
+```output
+2 lines
 ```
 
 - `{ A, B }` 목록을 쓰면 그 함수만 쓸 수 있다는 선언이 됩니다. 빈 `{}`는 오류입니다.

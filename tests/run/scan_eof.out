@@ -1,3 +1,3 @@
 only
-scan_eof.bbn:6:14: runtime error: no more input
+scan_eof.bbn:6:14: runtime error: no more input; check 'io::AtEnd()' first
 exit: 101

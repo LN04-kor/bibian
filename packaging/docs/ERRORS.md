@@ -551,7 +551,7 @@ example.bbn:5:13: warning[W0001]: 'b' is a deep copy that is never modified; use
 | `shift count out of range for '<<' (must be 0 to N)` | 미는 횟수가 음수이거나 타입 비트 수 이상 | 횟수를 0~N 안으로 맞춥니다. |
 | `value N out of range for 'T'` | `ToType(300, u8)`처럼 변환 범위 밖 | 범위를 확인한 뒤 변환합니다. |
 | `cannot convert "..." to 'int'` | 숫자가 아닌 문자열 변환 | 입력을 확인합니다. 앞뒤 공백은 괜찮습니다. |
-| `no more input` | 입력이 끝났는데 `io::Scan()` | 입력 개수를 확인합니다. |
+| `no more input` | 입력이 끝났는데 `io::Scan()` | `loop (!io::AtEnd()) { ... }`처럼 먼저 확인합니다. |
 | `Split separator is empty` | `text::Split(s, "")` | 빈 구분자는 쓸 수 없습니다. |
 | `out of memory` | 메모리 부족 | 데이터 크기를 줄입니다. |
 
@@ -588,7 +588,7 @@ void Main() {
 ```
 
 ```runtime
-example.bbn:4:14: runtime error: no more input
+example.bbn:4:14: runtime error: no more input; check 'io::AtEnd()' first
 ```
 
 **`Main`이 실패를 돌려줄 때**: `void | Fail Main()`이 `Fail`로 끝나면 `error: <이유>`를 출력하고 종료 코드 1로 끝납니다.

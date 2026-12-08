@@ -1,0 +1,13 @@
+use std::io
+
+void Main() {
+    int n = 0
+    int bytes = 0
+    loop (!io::AtEnd()) {
+        str line <- io::Scan()
+        n = n + 1
+        bytes = bytes + line.ByteLen()
+        io::PrintLn(n, ": [", line, "]")
+    }
+    io::PrintLn(io::AtEnd(), " ", io::AtEnd(), " lines ", n, " bytes ", bytes)
+}

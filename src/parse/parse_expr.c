@@ -293,11 +293,40 @@ static NodeId try_expr(Parser *p) {
         p_advance(p);
         if (p_at(p, TK_LBRACE)) {
             p_set_c(p, n, p_block(p));
+        } else if (p_at(p, TK_LPAREN) && p_kind(p, 1) == TK_NAME && p_kind(p, 2) == TK_NAME) {
+            /* or (str why) { } : 실패 이유를 블록 안의 변수로 받는다 */
+            p_advance(p);
+            const Token *ty = p_advance(p);
+            const Token *name = p_advance(p);
+            if (strcmp(sym_str(p->in, ty->sym), "str") != 0) {
+                p_error(p, ty->span, "P0031", "the failure reason is a 'str'; write 'or (str %s) { ... }'",
+                        sym_str(p->in, name->sym));
+                return 0;
+            }
+            if (!p_expect(p, TK_RPAREN, "P0004", "expected ')'")) return 0;
+            if (!p_at(p, TK_LBRACE)) {
+                p_error(p, p_peek(p, 0)->span, "P0031", "expected '{' after 'or (str %s)'; the reason is read in a block",
+                        sym_str(p->in, name->sym));
+                return 0;
+            }
+            NodeId var = p_node(p, N_FAIL_VAR, name->span);
+            p_get(p, var)->name = name->sym;
+            NodeVec one = {0};
+            vec_push(&one, var);
+            p_set_list(p, n, &one);
+            vec_free(&one);
+            p_set_c(p, n, p_block(p));
+        } else if (p_at(p, TK_LPAREN) && p_kind(p, 1) == TK_NAME && p_kind(p, 2) == TK_RPAREN &&
+                   p_kind(p, 3) == TK_LBRACE) {
+            const Token *name = p_peek(p, 1);
+            p_error(p, name->span, "P0031", "write the type of the failure reason: 'or (str %s) { ... }'",
+                    sym_str(p->in, name->sym));
+            return 0;
         } else if (p_at(p, TK_NAME) && p_kind(p, 1) == TK_LBRACE && p_kind(p, 2) != TK_RBRACE &&
                    !(p_kind(p, 2) == TK_NAME && p_kind(p, 3) == TK_COLON)) {
             /* 'or e {' : 블록 앞 이름은 없다 (구조체 리터럴 'or P{x: 1}'과 구분) */
             const Token *name = p_peek(p, 0);
-            p_error(p, name->span, "P0022", "'or' block takes no name; write 'or { ... }'");
+            p_error(p, name->span, "P0022", "to read the failure reason write 'or (str %s) { ... }'", sym_str(p->in, name->sym));
             return 0;
         } else {
             NodeId v = p_expr(p);

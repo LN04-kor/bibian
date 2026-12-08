@@ -1,0 +1,18 @@
+use std::io
+
+int | Fail Half(int n) {
+    return n / 2
+}
+
+void Main() {
+    try Half(1) or (str gone) {
+        free(gone)
+        io::PrintLn(gone)
+    }
+    str kept = ""
+    try Half(1) or (str moved) {
+        kept <- moved
+        io::PrintLn(moved)
+    }
+    io::PrintLn(kept)
+}

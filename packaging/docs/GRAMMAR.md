@@ -566,6 +566,28 @@ Quarter failed
 | `try F()` | 실패를 위로 전달합니다. `\| Fail` 함수 안에서만 씁니다. |
 | `try F() or 값` | 실패하면 그 값을 씁니다. |
 | `try F() or { ... }` | 실패하면 블록을 실행합니다. 대입은 건너뜁니다. |
+| `try F() or (str why) { ... }` | 위와 같고, 블록 안에서 실패 이유를 `why`로 읽습니다. |
+
+실패 이유가 필요하면 `or (str 이름) { }`으로 받습니다.
+
+```bbn
+use std::fs
+use std::io
+
+void Main() {
+    str text = ""
+    text <- try fs::ReadFile("settings.txt") or (str why) {
+        io::PrintLn("설정을 읽지 못했습니다: ", why)
+    }
+}
+```
+
+```output
+설정을 읽지 못했습니다: no such file 'settings.txt'
+```
+
+- `why`는 그 블록 안에서만 쓰는 `str` 변수입니다. 블록이 끝나면 해제됩니다. 오래 두려면 `saved <- why`처럼 옮깁니다.
+- 타입은 `str`만 씁니다. 이유를 읽는 형태는 블록에서만 쓰고, `or 값` 형태에는 없습니다.
 
 - `| Fail` 함수를 부를 때는 언제나 `try`를 씁니다. 식 하나에 `try`는 하나만 쓸 수 있습니다.
 - `void | Fail Main()`이 실패하면 프로그램은 `error: <이유>`를 출력하고 종료 코드 1로 끝납니다.

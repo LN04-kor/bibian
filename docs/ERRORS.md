@@ -67,7 +67,7 @@
 | T0012 | missing field 'x'; every field of 'S' must be given | 6 |
 | T0013 | field 'x' is given twice | 6 |
 | T0014 | 'try' without 'or' needs a function that returns '... \| Fail' | 6 |
-| T0015 | 'or { }' can only be used in a statement or an assignment | 6 |
+| T0015 | 'or { }' can only be used in a statement or an assignment (also 'or (str why) { }') | 6 |
 | T0016 | only one 'try' per expression | 6 |
 | T0017 | 'Fail(...)' can only be returned from a '... \| Fail' function | 6 |
 | T0018 | 'F' must return a 'T' on every path | 6 |
@@ -91,13 +91,14 @@
 | T0033 | 'match' does not handle 'Green', 'Blue'; add them or an 'else' (5개까지, 나머지는 'and N more') | enum |
 | P0020 | 'use' must come before other declarations; move it to the top | 6+ |
 | P0021 | empty list; remove '{}' to use the whole library | 6+ |
-| P0022 | 'or' block takes no name; write 'or { ... }' | 7+ |
+| P0022 | to read the failure reason write 'or (str e) { ... }' | 7+, why |
 | P0023 | nesting is too deep (more than 1000 levels); split the expression or block | 6+ |
 | P0024 | library paths use '::'; write 'use std::io' / expected '(' or '{' after 'io::F' / only a library name can come before '::' | 0.0.3 |
 | P0025 | 'pub' can only mark a function or a struct / 'pub' cannot mark a member / 'use' cannot be inside 'pubSOF' ... 'pubEOF' | 0.0.3-alpha.2 |
 | P0026 | a public region is already open / 'pubEOF' has no 'pubSOF' before it / 'pubSOF' and 'pubEOF' go at the top level | 0.0.3-alpha.2 |
 | P0027 | 'pubSOF' is never closed; add 'pubEOF' after the last public declaration | 0.0.3-alpha.2 |
 | P0028 | an enum needs at least one value / expected a value name in the enum / expected ',' between enum values | enum |
+| P0031 | the failure reason is a 'str' / write the type of the failure reason / expected '{' after 'or (str why)' | why |
 | P0030 | a constant needs '=' and a value / 'const' goes at the top level, outside functions | const |
 | P0029 | 'else' must be the last case / 'match' needs at least one case / put each case on its own line / expected a value name or 'else' / expected '{' to start the case | enum |
 | R0011 | unknown library; available: std::fs, std::io, std::text | 6+ |

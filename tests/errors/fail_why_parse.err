@@ -1,0 +1,4 @@
+fail_why_parse.bbn:6:21: error[P0031]: the failure reason is a 'str'; write 'or (str why) { ... }'
+fail_why_parse.bbn:11:21: error[P0031]: write the type of the failure reason: 'or (str why) { ... }'
+fail_why_parse.bbn:17:34: error[P0031]: expected '{' after 'or (str why)'; the reason is read in a block
+exit: 1

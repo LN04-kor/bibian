@@ -1,0 +1,18 @@
+int | Fail Half(int n) {
+    return n / 2
+}
+
+void A() {
+    try Half(1) or (int why) {
+    }
+}
+
+void B() {
+    try Half(1) or (why) {
+    }
+}
+
+void C() {
+    int x = 0
+    x = try Half(1) or (str why) 0
+}

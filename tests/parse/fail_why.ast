@@ -1,0 +1,29 @@
+FILE 1:1
+  USE 1:1 io
+    USE_SEG 1:5 std
+    USE_SEG 1:10 io
+  FUNC 3:12 Half -> int|Fail
+    PARAM 3:21 n int
+    body: BLOCK 3:24
+      RETURN 4:5
+        BINARY 4:12 /
+          NAME 4:12 n
+          INT 4:16 2
+  FUNC 7:6 Main -> void
+    body: BLOCK 7:13
+      VAR 8:9 a int
+        init: INT 8:13 0
+      ASSIGN 9:5
+        target: NAME 9:5 a
+        value: TRY 9:9
+          CALL 9:13 Half
+            ARG 9:18
+              INT 9:18 3
+          FAIL_VAR 9:29 why str
+          or-block: BLOCK 9:34
+            EXPR_STMT 10:9
+              METHOD_CALL 10:9 ::PrintLn
+                recv: NAME 10:9 io
+                ARG 10:21
+                  NAME 10:21 why
+exit: 0

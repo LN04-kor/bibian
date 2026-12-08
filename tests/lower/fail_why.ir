@@ -1,0 +1,22 @@
+func Half (fails)
+  slot n: int (param)
+  slot t2: int (temp)
+  slot t3: int (temp)
+  BIN t2 = n / 2
+  SET t3 = t2
+  RETURN t3
+
+func Main
+  slot a: int (local)
+  slot t2: int (temp)
+  slot t3: str (temp)
+  slot why: str (local)
+  SET a = 0
+  CALL t2 = Half(3)
+  OK
+    SET a = t2
+  FAILED
+    MOVE why <- t3
+    CALL PrintLn(why)
+    FREE why
+exit: 0

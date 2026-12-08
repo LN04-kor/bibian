@@ -550,7 +550,15 @@ static void lower_try_block(Lower *l, NodeId try_id, NodeId assign) {
     in.alt = new_block(l);
     l->cur = in.alt;
     push_scope(l);
-    emit_free(l, in.err);
+    if (n->count) { /* or (str why) { }: 이유를 블록의 지역 변수로 옮긴다. 블록 끝에서 해제 */
+        NodeId var = ast_child(l->ast, n, 0);
+        SlotId s = new_slot(l, T_STR, nd(l, var)->name, SK_LOCAL);
+        l->slot_of[decl_of(l, var)] = s;
+        scope_add(l, (uint32_t)l->scopes.len - 1, s);
+        store(l, slot_place(l, s), place_val(slot_place(l, in.err)), true, nd(l, var)->span);
+    } else {
+        emit_free(l, in.err);
+    }
     lower_block_stmts(l, n->c);
     pop_scope(l, true);
     l->cur = save;

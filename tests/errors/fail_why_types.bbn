@@ -1,0 +1,11 @@
+use std::io
+
+int | Fail Half(int n) {
+    return n / 2
+}
+
+void Main() {
+    int y = try Half(1) or (str r) {
+    }
+    io::PrintLn(y)
+}

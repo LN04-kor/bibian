@@ -1,0 +1,3 @@
+fail_why_names.bbn:9:25: error[R0001]: 'why' is already declared at 8:9; choose another name
+fail_why_names.bbn:14:17: error[R0002]: unknown name 'reason'
+exit: 1

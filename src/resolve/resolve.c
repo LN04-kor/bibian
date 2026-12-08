@@ -706,7 +706,14 @@ static void resolve_node(Resolver *r, NodeId id) {
     case N_TRY:
         resolve_node(r, n->a);
         resolve_node(r, n->b);
-        resolve_node(r, n->c);
+        if (n->count) { /* or (str why) { }: why는 블록 안에서만 보인다 */
+            size_t mark = r->stack.len;
+            declare_local(r, D_LOCAL, ast_child(r->ast, n, 0));
+            resolve_node(r, n->c);
+            stack_pop_to(r, mark);
+        } else {
+            resolve_node(r, n->c);
+        }
         break;
     case N_NAME: use_value(r, id); break;
     case N_CALL: use_call(r, id); break;

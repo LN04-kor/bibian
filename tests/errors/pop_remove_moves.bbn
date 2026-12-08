@@ -1,0 +1,9 @@
+void Take(str[] xs) {
+    str a <- xs.Pop()
+    xs.RemoveAt(0)
+}
+
+void Main() {
+    str[] ss = ["a"]
+    Take(ss)
+}

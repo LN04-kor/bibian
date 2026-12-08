@@ -1,4 +1,5 @@
-/* 내장 메서드 (Spec 6.10): T[]의 Push(T), Len() int, Sort() (mut, 숫자·str 원소); str의 ByteLen() int, ByteAt(int) u8, Append(str) (mut).
+/* 내장 메서드 (Spec 6.10): T[]의 Push(T), Len() int, Sort() (mut, 숫자·str 원소), Pop() T (mut, 끝 원소를 꺼냄),
+ * RemoveAt(int) (mut, 순서 유지, 빠진 원소는 해제); str의 ByteLen() int, ByteAt(int) u8, Append(str) (mut).
  * 내장 함수(Print, PrintLn, ReadFile)와 변환(int, u8, float)은 check.c의 호출 검사에 있다. */
 #include "types/types_internal.h"
 
@@ -19,6 +20,14 @@ bool builtin_method(TypeTable *tt, TypeId recv, const char *name, BuiltinMethod 
         }
         if (strcmp(name, "Len") == 0) {
             *out = (BuiltinMethod){T_INT, 0, 0};
+            return true;
+        }
+        if (strcmp(name, "Pop") == 0) {
+            *out = (BuiltinMethod){t->elem, 0, 0};
+            return true;
+        }
+        if (strcmp(name, "RemoveAt") == 0) {
+            *out = (BuiltinMethod){T_VOID, 1, T_INT};
             return true;
         }
     } else if (t->kind == TY_STR) {

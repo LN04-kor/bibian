@@ -1,0 +1,32 @@
+use std::io
+
+struct Item {
+    str name
+
+    mut void Drop() {
+        io::PrintLn("drop ", name)
+    }
+}
+
+void Main() {
+    int[] xs = [1, 2, 3, 4, 5]
+    int last = xs.Pop()
+    xs.RemoveAt(0)
+    xs.RemoveAt(xs.Len() - 1)
+    io::PrintLn(last, " ", xs.Len(), " ", xs[0], " ", xs[1])
+
+    str[] ss = ["a", "b", "c"]
+    str c <- ss.Pop()
+    ss.RemoveAt(0)
+    io::PrintLn(c, " ", ss.Len(), " ", ss[0])
+
+    Item[] items = [Item{name: "sword"}, Item{name: "potion"}, Item{name: "shield"}]
+    items.RemoveAt(1)
+    Item top <- items.Pop()
+    io::PrintLn("took ", top.name, ", left ", items.Len())
+
+    int[][] grid = [[1], [2, 3]]
+    int[] row <- grid.Pop()
+    io::PrintLn(row.Len(), " ", grid.Len())
+    io::PrintLn("end")
+}

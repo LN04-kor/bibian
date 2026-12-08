@@ -460,13 +460,18 @@ static TypeId method_call(Checker *c, NodeId id, unsigned fl) {
         const char *hint = "";
         if (kind_of(c, recv) == TY_ARRAY && strcmp(name, "Append") == 0) hint = "; add an element with 'Push'";
         else if (recv == T_STR && strcmp(name, "Push") == 0) hint = "; add text with 'Append'";
+        else if (kind_of(c, recv) == TY_ARRAY && (strcmp(name, "Remove") == 0 || strcmp(name, "Erase") == 0 ||
+                                                  strcmp(name, "Delete") == 0))
+            hint = "; remove an element with 'RemoveAt(i)' or take the last one with 'Pop()'";
         else if (kind_of(c, recv) == TY_ARRAY && strcmp(name, "Sort") == 0)
             hint = "; only arrays of numbers or 'str' can be sorted";
         diag_error(c->diags, n->span, "T0006", "'%s' has no method '%s'%s", ts(c, recv), name, hint);
         args_unchecked(c, n);
         return T_ERROR;
     }
-    if ((strcmp(name, "Append") == 0 || strcmp(name, "Push") == 0 || strcmp(name, "Sort") == 0) && !is_place(c, n->a)) {
+    if ((strcmp(name, "Append") == 0 || strcmp(name, "Push") == 0 || strcmp(name, "Sort") == 0 ||
+         strcmp(name, "Pop") == 0 || strcmp(name, "RemoveAt") == 0) &&
+        !is_place(c, n->a)) {
         if (is_const_name(c, n->a))
             diag_error(c->diags, nd(c, n->a)->span, "T0022",
                        "'%s' is a constant and cannot be changed; copy it into a variable first",
@@ -776,10 +781,13 @@ static void free_stmt(Checker *c, NodeId id) {
 static void expr_stmt(Checker *c, NodeId value) {
     TypeId t = expr(c, value, 0, EX_ORBLOCK_OK);
     NodeId v = strip_try(c, value);
-    if (t != T_ERROR && is_call(c, v) && type_is_owned(&c->tt, t))
+    if (t != T_ERROR && is_call(c, v) && type_is_owned(&c->tt, t)) {
+        const char *name = callee_name(c, v);
+        bool pop = nd(c, v)->kind == N_METHOD_CALL && strcmp(name, "Pop") == 0;
         diag_error(c->diags, nd(c, v)->span, "T0029",
-                   "the result of '%s' owns memory and would be thrown away; receive it with '%s x <- ...'",
-                   callee_name(c, v), ts(c, t));
+                   "the result of '%s' owns memory and would be thrown away; receive it with '%s x <- ...'%s", name,
+                   ts(c, t), pop ? ", or drop the last element with 'RemoveAt(xs.Len() - 1)'" : "");
+    }
 }
 
 /* match (x) { ... }: x는 enum, 갈래 값은 그 enum의 값, 겹치지 않고 빠짐없이 (else가 있으면 나머지) */

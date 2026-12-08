@@ -410,11 +410,12 @@ static bool is_append(Own *o, NodeId call) {
 static bool is_sort(Own *o, NodeId call) {
     const Node *n = nd(o, call);
     if (n->kind != N_METHOD_CALL || typed_callee(o->typed, call)) return false;
-    return type_info(o->typed->table, typed_expr(o->typed, n->a))->kind == TY_ARRAY &&
-           strcmp(sym_str(o->in, n->name), "Sort") == 0;
+    if (type_info(o->typed->table, typed_expr(o->typed, n->a))->kind != TY_ARRAY) return false;
+    const char *m = sym_str(o->in, n->name);
+    return strcmp(m, "Sort") == 0 || strcmp(m, "Pop") == 0 || strcmp(m, "RemoveAt") == 0;
 }
 
-/* 호출이 받는 값을 바꾸는지: mut 메서드, Push, Append, Sort */
+/* 호출이 받는 값을 바꾸는지: mut 메서드, Push, Append, Sort, Pop, RemoveAt (is_sort가 셋을 함께 본다) */
 static bool mutating_call(Own *o, NodeId call) {
     if (is_push(o, call) || is_append(o, call) || is_sort(o, call)) return true;
     const Decl *cd = decl(o, typed_callee(o->typed, call));

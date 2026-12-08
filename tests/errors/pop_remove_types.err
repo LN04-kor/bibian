@@ -1,0 +1,6 @@
+pop_remove_types.bbn:14:5: error[T0029]: the result of 'Pop' owns memory and would be thrown away; receive it with 'str x <- ...', or drop the last element with 'RemoveAt(xs.Len() - 1)'
+pop_remove_types.bbn:15:13: error[T0023]: 'Pop' returns an owned 'str'; receive it with '<-'
+pop_remove_types.bbn:16:17: error[T0001]: cannot use 'str' as 'int'
+pop_remove_types.bbn:17:5: error[T0006]: 'str[]' has no method 'Remove'; remove an element with 'RemoveAt(i)' or take the last one with 'Pop()'
+pop_remove_types.bbn:18:13: error[T0022]: 'Pop' changes the value it is called on; call it on a variable, field or element
+exit: 1

@@ -1,0 +1,2 @@
+main_code_range.bbn:1:5: runtime error: exit code 256 out of range (0 to 255)
+exit: 101

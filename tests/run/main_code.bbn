@@ -1,0 +1,6 @@
+use std::io
+
+int Main() {
+    io::PrintLn("hi")
+    return 3
+}

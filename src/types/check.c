@@ -25,6 +25,9 @@ typedef struct {
     int tries;   /* 지금 문장의 try 수 */
     Buf names[4];
     int name_ring;
+    ConstValue *consts;   /* DeclId → const 값 */
+    int const_depth;      /* 계산 중인 const 사슬 길이 (재귀가 스택을 넘지 않게) */
+    uint8_t *const_state; /* DeclId → 0 아직, 1 계산 중(순환 확인), 2 끝 */
 } Checker;
 
 /* ---------- 도움 함수 ---------- */
@@ -562,9 +565,15 @@ static TypeId expr(Checker *c, NodeId id, TypeId want, unsigned fl) {
 
 /* ---------- 문장 ---------- */
 
+static bool is_const_name(Checker *c, NodeId id) {
+    return nd(c, id)->kind == N_NAME && decl(c, decl_of(c, id))->kind == D_CONST;
+}
+
+/* const는 리터럴처럼 값이지 자리가 아니다 */
 static bool is_place(Checker *c, NodeId id) {
     NodeKind k = nd(c, id)->kind;
-    return k == N_NAME || k == N_FIELD_ACCESS || k == N_INDEX;
+    if (is_const_name(c, id)) return false;
+    return k == N_NAME || (k == N_FIELD_ACCESS && decl(c, decl_of(c, id))->kind != D_ENUM_VALUE) || k == N_INDEX;
 }
 
 static NodeId strip_try(Checker *c, NodeId id) {
@@ -599,6 +608,12 @@ static void transfer(Checker *c, NodeId value, TypeId t, bool move, NodeId at) {
 
 static void assign(Checker *c, NodeId id, bool move) {
     const Node *n = nd(c, id);
+    if (is_const_name(c, n->a)) {
+        diag_error(c->diags, nd(c, n->a)->span, "T0022", "'%s' is a constant and cannot be changed; use a variable",
+                   sym(c, nd(c, n->a)->name));
+        expr(c, n->b, 0, EX_ORBLOCK_OK);
+        return;
+    }
     if (!is_place(c, n->a)) {
         diag_error(c->diags, nd(c, n->a)->span, "T0022", "cannot assign to this; assign to a variable, field or element");
         expr(c, n->b, 0, EX_ORBLOCK_OK);
@@ -660,7 +675,7 @@ static void return_stmt(Checker *c, NodeId id) {
 static void free_stmt(Checker *c, NodeId id) {
     const Node *n = nd(c, id);
     TypeId t = expr(c, n->a, 0, 0);
-    if (nd(c, n->a)->kind != N_NAME) {
+    if (nd(c, n->a)->kind != N_NAME || is_const_name(c, n->a)) {
         diag_error(c->diags, nd(c, n->a)->span, "T0022", "'free' takes a variable");
         return;
     }
@@ -792,6 +807,190 @@ static bool terminates(Checker *c, NodeId id) {
     }
 }
 
+/* ---------- const 계산 ---------- */
+
+static bool const_decl_value(Checker *c, DeclId d, ConstValue *out);
+
+static bool const_fail(Checker *c, NodeId at, const char *code, const char *msg) {
+    diag_error(c->diags, nd(c, at)->span, code, "%s", msg);
+    return false;
+}
+
+/* 정수 v가 타입 t의 범위 안인가 (부호 있는 타입은 v를 int64_t로 본다) */
+static bool int_fits(TypeId t, uint64_t v) {
+    int64_t lo;
+    uint64_t hi;
+    type_int_range(t, &lo, &hi);
+    if (type_is_unsigned(t)) return v <= hi;
+    int64_t x = (int64_t)v;
+    return x >= lo && (x < 0 || (uint64_t)x <= hi);
+}
+
+static uint64_t digits(const char *s) {
+    uint64_t v = 0;
+    for (; *s; s++)
+        if (*s != '_') v = v * 10 + (uint64_t)(*s - '0');
+    return v;
+}
+
+static bool const_int_op(Checker *c, NodeId at, TokenKind op, TypeId t, uint64_t a, uint64_t b, uint64_t *out) {
+    bool un = type_is_unsigned(t), over = false;
+    if ((op == TK_SLASH || op == TK_PERCENT) && b == 0)
+        return const_fail(c, at, "T0036", "division by zero in a constant");
+    if (un) {
+        uint64_t r = 0;
+        switch (op) {
+        case TK_PLUS: over = __builtin_add_overflow(a, b, &r); break;
+        case TK_MINUS: over = __builtin_sub_overflow(a, b, &r); break;
+        case TK_STAR: over = __builtin_mul_overflow(a, b, &r); break;
+        case TK_SLASH: r = a / b; break;
+        default: r = a % b; break;
+        }
+        *out = r;
+    } else {
+        int64_t x = (int64_t)a, y = (int64_t)b, r = 0;
+        switch (op) {
+        case TK_PLUS: over = __builtin_add_overflow(x, y, &r); break;
+        case TK_MINUS: over = __builtin_sub_overflow(x, y, &r); break;
+        case TK_STAR: over = __builtin_mul_overflow(x, y, &r); break;
+        default:
+            if (x == INT64_MIN && y == -1) over = true;
+            else r = op == TK_SLASH ? x / y : x % y;
+            break;
+        }
+        *out = (uint64_t)r;
+    }
+    if (over || !int_fits(t, *out)) {
+        diag_error(c->diags, nd(c, at)->span, "T0036", "this constant overflows '%s'", ts(c, t));
+        return false;
+    }
+    return true;
+}
+
+/* 이미 타입 검사한 식 e의 값. 상수가 아닌 것이 있으면 T0034 */
+static bool const_eval(Checker *c, NodeId e, ConstValue *out) {
+    const Node *n = nd(c, e);
+    TypeId t = c->expr_type[e];
+    memset(out, 0, sizeof *out);
+    if (t == T_ERROR) return false;
+    switch (n->kind) {
+    case N_INT: out->bits = digits(sym(c, n->name)); return true;
+    case N_CHAR: out->bits = (uint8_t)sym(c, n->name)[0]; return true;
+    case N_FLOAT: {
+        char buf[128];
+        size_t k = 0;
+        for (const char *s = sym(c, n->name); *s && k + 1 < sizeof buf; s++)
+            if (*s != '_') buf[k++] = *s;
+        buf[k] = 0;
+        out->f = strtod(buf, NULL);
+        return true;
+    }
+    case N_BOOL: out->bits = n->flags ? 1 : 0; return true;
+    case N_STR: out->str = n->name; return true;
+    case N_NAME:
+        if (decl(c, decl_of(c, e))->kind == D_CONST) return const_decl_value(c, decl_of(c, e), out);
+        break;
+    case N_FIELD_ACCESS:
+        if (decl(c, decl_of(c, e))->kind == D_ENUM_VALUE) {
+            const Decl *v = decl(c, decl_of(c, e));
+            out->bits = (uint64_t)resolved_enum_index(c->res, v->owner, v->name);
+            return true;
+        }
+        break;
+    case N_UNARY: {
+        ConstValue a;
+        if (n->flags == TK_MINUS && nd(c, n->a)->kind == N_INT) { /* -128: 리터럴 범위는 이미 확인했다 */
+            out->bits = 0u - digits(sym(c, nd(c, n->a)->name));
+            return true;
+        }
+        if (!const_eval(c, n->a, &a)) return false;
+        if (n->flags == TK_BANG) {
+            out->bits = !a.bits;
+        } else if (t == T_FLOAT) {
+            out->f = -a.f;
+        } else if (!const_int_op(c, e, TK_MINUS, t, 0, a.bits, &out->bits)) {
+            return false;
+        }
+        return true;
+    }
+    case N_BINARY: {
+        TokenKind op = (TokenKind)n->flags;
+        ConstValue a, b;
+        if (!const_eval(c, n->a, &a) || !const_eval(c, n->b, &b)) return false;
+        TypeId ot = c->expr_type[n->a];
+        if (op == TK_ANDAND || op == TK_OROR) {
+            out->bits = op == TK_ANDAND ? (a.bits && b.bits) : (a.bits || b.bits);
+            return true;
+        }
+        if (op == TK_PLUS || op == TK_MINUS || op == TK_STAR || op == TK_SLASH || op == TK_PERCENT) {
+            if (ot != T_FLOAT) return const_int_op(c, e, op, ot, a.bits, b.bits, &out->bits);
+            if (op == TK_SLASH && b.f == 0.0) return const_fail(c, e, "T0036", "division by zero in a constant");
+            out->f = op == TK_PLUS ? a.f + b.f : op == TK_MINUS ? a.f - b.f : op == TK_STAR ? a.f * b.f : a.f / b.f;
+            return true;
+        }
+        int cmp; /* a와 b의 비교: 음수, 0, 양수 */
+        if (ot == T_FLOAT) cmp = a.f < b.f ? -1 : a.f > b.f;
+        else if (ot == T_STR) cmp = a.str != b.str; /* 같은 문자열은 같은 Sym */
+        else if (type_is_integer(ot) && !type_is_unsigned(ot)) cmp = (int64_t)a.bits < (int64_t)b.bits ? -1 : (int64_t)a.bits > (int64_t)b.bits;
+        else cmp = a.bits < b.bits ? -1 : a.bits > b.bits;
+        switch (op) {
+        case TK_EQEQ: out->bits = cmp == 0; break;
+        case TK_NOTEQ: out->bits = cmp != 0; break;
+        case TK_LT: out->bits = cmp < 0; break;
+        case TK_LTEQ: out->bits = cmp <= 0; break;
+        case TK_GT: out->bits = cmp > 0; break;
+        default: out->bits = cmp >= 0; break;
+        }
+        return true;
+    }
+    default: break;
+    }
+    return const_fail(c, e, "T0034",
+                      "a constant can only use literals, other constants, enum values and operators");
+}
+
+/* const d의 값: 처음이면 타입을 검사하고 계산한다. 서로를 참조하면 T0035 */
+static bool const_decl_value(Checker *c, DeclId d, ConstValue *out) {
+    if (c->const_state[d] == 2) {
+        *out = c->consts[d];
+        return out->ok;
+    }
+    const Node *n = nd(c, decl(c, d)->node);
+    if (c->const_state[d] == 1) {
+        diag_error(c->diags, n->span, "T0035", "constant '%s' depends on itself", sym(c, n->name));
+        memset(out, 0, sizeof *out);
+        return false;
+    }
+    if (c->const_depth >= 1000) {
+        diag_error(c->diags, n->span, "T0035",
+                   "constant '%s' is at the end of a chain of more than 1000 constants; declare them in order", sym(c, n->name));
+        memset(out, 0, sizeof *out);
+        return false;
+    }
+    c->const_depth++;
+    c->const_state[d] = 1;
+    TypeId t = c->decl_type[d];
+    ConstValue v = {0};
+    if (t != T_ERROR) {
+        TypeKind k = kind_of(c, t);
+        if (!type_is_numeric(t) && t != T_BOOL && t != T_STR && k != TY_ENUM) {
+            diag_error(c->diags, nd(c, n->a)->span, "T0034", "a constant can be a number, 'bool', 'str' or an enum, not '%s'",
+                       ts(c, t));
+        } else {
+            NodeId save = c->func;
+            c->func = 0;
+            TypeId vt = expr(c, n->b, t, 0);
+            c->func = save;
+            if (expect(c, n->b, vt, t) && vt != T_ERROR) v.ok = const_eval(c, n->b, &v);
+        }
+    }
+    c->consts[d] = v;
+    c->const_state[d] = 2;
+    c->const_depth--;
+    *out = v;
+    return v.ok;
+}
+
 /* ---------- 항목 ---------- */
 
 static void function(Checker *c, NodeId fn) {
@@ -875,6 +1074,8 @@ static void declarations(Checker *c) {
             c->decl_type[d] = type_of_node(c, nd(c, dl->node)->a);
         else if (dl->kind == D_ENUM_VALUE)
             c->decl_type[d] = type_enum(&c->tt, dl->owner);
+        else if (dl->kind == D_CONST)
+            c->decl_type[d] = type_of_node(c, nd(c, dl->node)->a);
     }
     uint32_t *comp = struct_components(c);
     for (DeclId d = 1; d < r->decl_count; d++) {
@@ -914,6 +1115,14 @@ Typed *types_file(Arena *arena, const Ast *ast, const Resolved *res, const Sourc
     c.tt.decl_type = c.decl_type;
 
     declarations(&c);
+    c.consts = arena_alloc(arena, res->decl_count * sizeof *c.consts);
+    memset(c.consts, 0, res->decl_count * sizeof *c.consts);
+    c.const_state = bbn_calloc(res->decl_count ? res->decl_count : 1, 1);
+    for (DeclId d = 1; d < res->decl_count; d++) {
+        ConstValue v;
+        if (res->decls[d].kind == D_CONST) const_decl_value(&c, d, &v);
+    }
+    free(c.const_state);
     const Node *file = ast_node(ast, ast->root);
     for (uint32_t i = 0; i < file->count; i++) {
         NodeId it = ast_child(ast, file, i);
@@ -956,6 +1165,7 @@ Typed *types_file(Arena *arena, const Ast *ast, const Resolved *res, const Sourc
     t->expr_type = c.expr_type;
     t->decl_type = c.decl_type;
     t->callee = c.callee;
+    t->consts = c.consts;
     t->node_count = ast->node_count;
     t->decl_count = res->decl_count;
     return t;
@@ -963,6 +1173,11 @@ Typed *types_file(Arena *arena, const Ast *ast, const Resolved *res, const Sourc
 
 TypeId typed_expr(const Typed *t, NodeId node) {
     return node < t->node_count ? t->expr_type[node] : T_ERROR;
+}
+
+const ConstValue *typed_const(const Typed *t, DeclId d) {
+    static const ConstValue none = {0};
+    return d < t->decl_count ? &t->consts[d] : &none;
 }
 
 DeclId typed_callee(const Typed *t, NodeId call) {

@@ -7,7 +7,7 @@ void Main() {
     io::PrintLn(p.Sum(), " ", region::Third())
     region::Hello()
     io::PrintLn(Names())
-    io::PrintLn(region::Side.Right)
+    io::PrintLn(region::Side.Right, " ", region::LIMIT)
 }
 
 // pubSOF, pubEOF는 문맥 낱말이라 다른 곳에서는 이름으로 쓸 수 있다

@@ -30,6 +30,7 @@ KW(USE, "use")
 KW(PUB, "pub")
 KW(ENUM, "enum")
 KW(MATCH, "match")
+KW(CONST, "const")
 
 PUNCT(ARROW, "<-")
 PUNCT(OROR, "||")

@@ -1,0 +1,10 @@
+const str NAME = "x"
+struct T {
+    str s
+}
+void Take(str s <-) { }
+void Main() {
+    Take(<-NAME)
+    T t = T{s: <-NAME}
+    str[] a = [<-NAME]
+}

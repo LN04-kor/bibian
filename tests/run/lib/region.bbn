@@ -23,6 +23,7 @@ void Hello() {
 }
 
 enum Side { Left, Right }
+const int LIMIT = 4
 pubEOF
 
 pub int Third() {                // 영역 밖에서는 pub

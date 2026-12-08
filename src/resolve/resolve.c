@@ -86,6 +86,7 @@ static int std_module_of_name(const char *name);
 static const UseInfo *use_by_name(Resolver *r, Sym name);
 static bool module_call(Resolver *r, NodeId id);
 static DeclId library_struct(Resolver *r, NodeId id, const Node *lib);
+static DeclId library_const(Resolver *r, NodeId id);
 static bool is_pub(Resolver *r, DeclId d);
 
 bool builtin_is_type(Builtin b) {
@@ -113,9 +114,9 @@ const char *decl_kind_name(DeclKind k) {
         [D_NONE] = "none",     [D_STRUCT] = "struct", [D_FIELD] = "field",
         [D_FUNC] = "func",     [D_METHOD] = "method", [D_PARAM] = "param",
         [D_LOCAL] = "local",   [D_LOOP_VAR] = "loopvar", [D_BUILTIN] = "builtin", [D_MODULE] = "module",
-        [D_ENUM] = "enum",     [D_ENUM_VALUE] = "enumvalue",
+        [D_ENUM] = "enum",     [D_ENUM_VALUE] = "enumvalue", [D_CONST] = "const",
     };
-    return k <= D_ENUM_VALUE ? names[k] : "?";
+    return k <= D_CONST ? names[k] : "?";
 }
 
 static const Node *node_at(Resolver *r, NodeId id) {
@@ -491,6 +492,11 @@ static void use_type(Resolver *r, NodeId id) {
 
 static void use_value(Resolver *r, NodeId id) {
     const Node *n = node_at(r, id);
+    if (n->a) { /* geo::MAX */
+        DeclId c = library_const(r, id);
+        if (c) r->decl_of[id] = c;
+        return;
+    }
     DeclId d = lookup(r, n->name);
     if (!d) {
         if (use_by_name(r, n->name)) {
@@ -745,6 +751,13 @@ static void check_exposed(Resolver *r, NodeId type, const Node *owner, const cha
                sym_str(r->in, owner->name), s, decl_at(r, d)->kind == D_ENUM ? "enum" : "struct", s);
 }
 
+static void const_decl(Resolver *r, NodeId id) {
+    const Node *c = node_at(r, id);
+    resolve_node(r, c->a);
+    if (c->flags & F_PUB) check_exposed(r, c->a, c, "const");
+    resolve_node(r, c->b);
+}
+
 static void function(Resolver *r, NodeId id) {
     const Node *fn = node_at(r, id);
     resolve_node(r, fn->a); /* 반환 타입 */
@@ -866,6 +879,54 @@ static DeclId library_struct(Resolver *r, NodeId id, const Node *lib) {
     return library_find(r, u, n->name, n->span, true);
 }
 
+/* geo::MAX (다른 파일의 const). 함수나 타입이면 쓰는 법을 알린다 */
+static DeclId library_const(Resolver *r, NodeId id) {
+    const Node *n = node_at(r, id);
+    const Node *lib = node_at(r, n->a);
+    const UseInfo *u = use_by_name(r, lib->name);
+    const char *mod = sym_str(r->in, lib->name);
+    const char *s = sym_str(r->in, n->name);
+    if (!u) {
+        if (std_module_find(mod) >= 0)
+            diag_error(r->diags, lib->span, "R0016", "library '%s' is not used; add 'use std::%s' at the top", mod, mod);
+        else
+            diag_error(r->diags, lib->span, "R0016", "unknown library '%s'; for your own file add 'use \"%s.bbn\"'", mod,
+                       mod);
+        return 0;
+    }
+    r->decl_of[n->a] = u->module;
+    if (u->target == NO_FILE) {
+        if (std_find(r, u, n->name))
+            diag_error(r->diags, n->span, "R0009", "'%s::%s' is a function; call it with '%s::%s(...)'", mod, s, mod, s);
+        else
+            diag_error(r->diags, n->span, "R0012", "'std::%s' has no function or constant '%s'", mod, s);
+        return 0;
+    }
+    DeclId d = global_in(r, u->target, n->name);
+    if (!d || decl_at(r, d)->kind != D_CONST) {
+        if (d && decl_at(r, d)->kind == D_FUNC)
+            diag_error(r->diags, n->span, "R0009", "'%s::%s' is a function; call it with '%s::%s(...)'", mod, s, mod, s);
+        else if (d)
+            diag_error(r->diags, n->span, "R0009", "'%s::%s' is a type, not a value", mod, s);
+        else
+            diag_error(r->diags, n->span, "R0012", "library '%s' (%s) has no constant '%s'", mod, path_of(r, u->target),
+                       s);
+        return 0;
+    }
+    if (!is_pub(r, d)) {
+        diag_error(r->diags, n->span, "R0020",
+                   "'%s' is not pub in '%s'; mark it 'pub' there (or put it between 'pubSOF' and 'pubEOF')", s,
+                   path_of(r, u->target));
+        return 0;
+    }
+    if (!in_list(r, u, n->name)) {
+        diag_error(r->diags, n->span, "R0013", "'%s' is not in the list of 'use \"%s\" { ... }'; add it to the list", s,
+                   sym_str(r->in, node_at(r, ast_child(r->ast, node_at(r, u->use), 0))->name));
+        return 0;
+    }
+    return d;
+}
+
 /* use "geo.bbn": 파일은 modules_load가 읽었다 (못 읽었으면 이미 알렸다) */
 static void use_file(Resolver *r, NodeId id) {
     const Node *n = node_at(r, id);
@@ -934,7 +995,7 @@ static void use_decl(Resolver *r, NodeId id) {
 static bool module_call(Resolver *r, NodeId id) {
     const Node *n = node_at(r, id);
     const Node *recv = node_at(r, n->a);
-    if (recv->kind != N_NAME) return false;
+    if (recv->kind != N_NAME || recv->a) return false;
     const char *mod = sym_str(r->in, recv->name);
     const char *fn = sym_str(r->in, n->name);
     if (!(n->flags & MCF_PATH)) {
@@ -1097,7 +1158,7 @@ Resolved *resolve_file(Arena *arena, const Ast *ast, const SourceMap *sm, Intern
         r.cur_file = ast_node(ast, it)->span.file;
         if (k == N_USE) use_decl(&r, it);
         else if (k == N_FUNC && (ast_node(ast, it)->flags & FF_EXTERN)) extern_decl(&r, it);
-        else declare_global(&r, k == N_STRUCT ? D_STRUCT : k == N_ENUM ? D_ENUM : D_FUNC, it);
+        else declare_global(&r, k == N_STRUCT ? D_STRUCT : k == N_ENUM ? D_ENUM : k == N_CONST ? D_CONST : D_FUNC, it);
     }
 
     /* 1-1. 파일 라이브러리의 허용 목록: 있는 이름이고 pub인지 */
@@ -1109,8 +1170,8 @@ Resolved *resolve_file(Arena *arena, const Ast *ast, const SourceMap *sm, Intern
             const Node *itm = ast_node(ast, ast_child(ast, lst, j));
             DeclId d = global_in(&r, u->target, itm->name);
             if (!d || (decl_at(&r, d)->kind != D_FUNC && decl_at(&r, d)->kind != D_STRUCT &&
-                       decl_at(&r, d)->kind != D_ENUM))
-                diag_error(diags, itm->span, "R0012", "library '%s' (%s) has no function, struct or enum '%s'",
+                       decl_at(&r, d)->kind != D_ENUM && decl_at(&r, d)->kind != D_CONST))
+                diag_error(diags, itm->span, "R0012", "library '%s' (%s) has no function, struct, enum or const '%s'",
                            sym_str(in, decl_at(&r, u->module)->name), path_of(&r, u->target), sym_str(in, itm->name));
             else if (!is_pub(&r, d))
                 diag_error(diags, itm->span, "R0020", "'%s' is not pub in '%s'; mark it 'pub' there (or put it between 'pubSOF' and 'pubEOF')",
@@ -1136,6 +1197,7 @@ Resolved *resolve_file(Arena *arena, const Ast *ast, const SourceMap *sm, Intern
         r.cur_file = ast_node(ast, it)->span.file;
         if (k == N_STRUCT) struct_bodies(&r, it);
         else if (k == N_FUNC && (ast_node(ast, it)->flags & FF_EXTERN)) extern_signature(&r, it);
+        else if (k == N_CONST) const_decl(&r, it);
         else if (k != N_USE && k != N_ENUM) function(&r, it);
     }
 

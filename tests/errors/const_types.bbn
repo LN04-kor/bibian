@@ -1,0 +1,21 @@
+use std::io
+use "lib/conf.bbn"
+const int A = B + 1
+const int B = A + 1
+const int C = 9223372036854775807 + 1
+const int D = 10 / 0
+const u8 E = 255 + 1
+const int F = Len()
+const int[] G = [1]
+const int H = 1.5
+int Len() {
+    return 1
+}
+void Take(str s <-) { }
+void Main() {
+    A = 3
+    free(NAME)
+    str m <- NAME
+    Take(<-NAME)
+}
+const str NAME = "x"

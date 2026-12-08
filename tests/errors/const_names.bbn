@@ -1,0 +1,6 @@
+use std::io
+use "lib/conf.bbn"
+const int K
+void Main() {
+    const int L = 1
+}

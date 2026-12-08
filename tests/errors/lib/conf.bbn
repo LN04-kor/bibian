@@ -1,0 +1,4 @@
+pub const int LIMIT = 10
+const int SECRET = 7
+pub enum Mode { Fast, Slow }
+pub const Mode DEFAULT = Mode.Slow

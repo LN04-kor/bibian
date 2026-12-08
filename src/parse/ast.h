@@ -22,6 +22,7 @@ typedef enum {
     N_FIELD,  /* name, a: 타입 */
     N_ENUM,       /* name, list: N_ENUM_VALUE, flags: F_PUB */
     N_ENUM_VALUE, /* name */
+    N_CONST,      /* name, a: 타입, b: 값 식 (컴파일할 때 계산한다), flags: F_PUB */
     N_FUNC,   /* name, a: 반환 타입, list: N_PARAM, b: 본문 N_BLOCK.
                  flags: FF_EXTERN면 본문이 std C에 있다 (b = 0, c: 그 함수를 들인 N_USE). F_PUB */
     N_METHOD, /* N_FUNC와 같음, flags: MF_MUT */
@@ -48,7 +49,7 @@ typedef enum {
     N_MATCH,     /* a: 대상 식, list: N_MATCH_ARM (else는 맨 끝에 하나까지) */
     N_MATCH_ARM, /* list: N_NAME (값 이름, else면 비어 있음), b: 블록, flags: ARM_ELSE */
     /* 식 */
-    N_NAME,        /* name */
+    N_NAME,        /* name, a: 라이브러리 이름 N_NAME (geo::MAX, 다른 파일의 const) 또는 0 */
     N_INT,         /* name: 원문 */
     N_FLOAT,       /* name: 원문 */
     N_CHAR,        /* name: 값 (1바이트) */
@@ -77,7 +78,7 @@ enum {
     UF_FILE = 1u << 0,
     FIF_MOVE = 1u << 0,
     FF_EXTERN = 1u << 1,
-    F_PUB = 1u << 2, /* N_FUNC, N_STRUCT, N_ENUM: 다른 파일에서 쓸 수 있다 */
+    F_PUB = 1u << 2, /* N_FUNC, N_STRUCT, N_ENUM, N_CONST: 다른 파일에서 쓸 수 있다 */
     ARM_ELSE = 1u << 0,
     MCF_PATH = 1u << 0,
 };

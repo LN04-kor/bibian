@@ -205,6 +205,27 @@ static double parse_float(const char *s) {
 
 static IrPlace lower_place(Lower *l, NodeId id);
 
+/* const: 컴파일할 때 계산한 값을 리터럴처럼 */
+static IrVal const_val(Lower *l, NodeId id) {
+    const ConstValue *c = typed_const(l->typed, decl_of(l, id));
+    IrVal v = {0};
+    v.type = typed_expr(l->typed, id);
+    if (v.type == T_FLOAT) {
+        v.kind = V_FLOAT;
+        v.f = c->f;
+    } else if (v.type == T_BOOL) {
+        v.kind = V_BOOL;
+        v.bits = c->bits;
+    } else if (v.type == T_STR) {
+        v.kind = V_STR;
+        v.str = c->str;
+    } else {
+        v.kind = V_INT;
+        v.bits = c->bits;
+    }
+    return v;
+}
+
 /* Color.Red: 선언 순서 번호 */
 static IrVal enum_val(Lower *l, NodeId id) {
     const Decl *v = decl(l, decl_of(l, id));
@@ -367,6 +388,8 @@ static IrVal lower_expr(Lower *l, NodeId id) {
         if (decl(l, decl_of(l, id))->kind == D_ENUM_VALUE) return enum_val(l, id);
         return place_val(lower_place(l, id));
     case N_NAME:
+        if (decl(l, decl_of(l, id))->kind == D_CONST) return const_val(l, id);
+        return place_val(lower_place(l, id));
     case N_INDEX: return place_val(lower_place(l, id));
     case N_UNARY:
         if (n->flags == TK_MINUS && nd(l, n->a)->kind == N_INT)
@@ -458,6 +481,7 @@ static IrPlace lower_place(Lower *l, NodeId id) {
     switch (n->kind) {
     case N_NAME: {
         DeclId d = decl_of(l, id);
+        if (decl(l, d)->kind == D_CONST) return to_place(l, const_val(l, id), n->span);
         if (decl(l, d)->kind == D_FIELD) {
             IrPlace p = {0};
             p.self_field = d;

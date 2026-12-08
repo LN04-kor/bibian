@@ -102,6 +102,11 @@ gen() {
       print "    int s = 0\n    match (c) {"
       for (i = 0; i < n; i++) printf "        V%d { s = s + %d }\n", i, i % 7
       print "    }\n    io::PrintLn(s, c)\n}"
+    } else if (kind == "consts") {
+      # const n개, 앞의 const로 계산 (선언 순서)
+      print "const int C0 = 1"
+      for (i = 1; i < n; i++) printf "const int C%d = C%d + %d\n", i, i - 1, i % 3
+      print "void Main() {\n    io::PrintLn(C" (n - 1) ")\n}"
     } else if (kind == "owned") {
       print "void Main() {"
       for (i = 0; i < n; i++) printf "    str s%d = \"x\"\n    str t%d = s%d\n    t%d = \"y\"\n", i, i, i, i
@@ -147,6 +152,7 @@ scale owned check 100000
 scale files check 8000
 scale enum check 40000
 scale enum emit-c 20000
+scale consts check 100000
 
 # ---------- 실행 성능 ----------
 {

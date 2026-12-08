@@ -1,0 +1,13 @@
+1:17 INT 100 : int
+2:14 INT 200 : u8
+3:18 STR : str
+4:6 FUNC Main : void
+5:9 VAR x : int
+5:13 NAME MAX : int
+5:13 BINARY + : int
+5:19 INT 1 : int
+6:8 VAR b : u8
+6:12 NAME B : u8
+7:9 VAR s : str
+7:13 NAME NAME : str
+exit: 0

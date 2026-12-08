@@ -1,0 +1,11 @@
+func Main
+  slot x: int (local)
+  slot t2: int (temp)
+  slot b: u8 (local)
+  slot s: str (local)
+  BIN t2 = 100 + 1
+  SET x = t2
+  SET b = 200
+  SET s = "n"
+  FREE s
+exit: 0

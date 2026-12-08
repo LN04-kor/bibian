@@ -1,0 +1,40 @@
+use std::io
+use "lib/conf.bbn"
+
+const int MAX = 100
+const int HALF = MAX / 2 + OFFSET
+const int OFFSET = -3
+const u8 BYTE = 200
+const float PI = 3.14159
+const float TAU = PI * 2.0
+const bool BIG = MAX > 50 && !false
+const str NAME = "bibian"
+const i8 LOW = -128
+
+struct Tag {
+    str label
+}
+
+str Greeting() {
+    return NAME
+}
+
+void Show(str s) {
+    io::PrintLn("show ", s)
+}
+
+void Main() {
+    io::PrintLn(MAX, " ", HALF, " ", BYTE, " ", PI, " ", TAU, " ", BIG, " ", NAME, " ", LOW)
+    io::PrintLn(conf::LIMIT, " ", conf::DEFAULT, " ", conf::DEFAULT == conf::Mode.Slow)
+    str s = NAME
+    s = "changed"
+    str g <- Greeting()
+    Tag t = Tag{label: NAME}
+    Show(NAME)
+    io::PrintLn(s, " ", g, " ", t.label, " ", NAME.ByteLen())
+    int[] xs = []
+    loop range(int i = 0 until conf::LIMIT / 5) {
+        xs.Push(MAX + i)
+    }
+    io::PrintLn(xs.Len(), " ", xs[1])
+}

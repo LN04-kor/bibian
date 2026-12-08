@@ -127,6 +127,26 @@ static NodeId enum_decl(Parser *p) {
     return en;
 }
 
+/* const 타입 이름 = 식 */
+static NodeId const_decl(Parser *p) {
+    p_advance(p); /* const */
+    NodeId ty = p_type(p, false, false);
+    if (!ty) return 0;
+    const Token *name = p_peek(p, 0);
+    if (!p_expect(p, TK_NAME, "P0005", "expected a constant name, like 'const int MAX = 100'")) return 0;
+    NodeId n = p_node(p, N_CONST, name->span);
+    p_get(p, n)->name = name->sym;
+    p_get(p, n)->a = ty;
+    if (!p_at(p, TK_ASSIGN)) {
+        p_error(p, p_peek(p, 0)->span, "P0030", "a constant needs '=' and a value, like 'const int %s = 100'",
+                sym_str(p->in, name->sym));
+        return n;
+    }
+    p_advance(p);
+    p_set_b(p, n, p_expr(p));
+    return n;
+}
+
 /* use std::io [{ A, B }]  또는  use "file.bbn" */
 static NodeId use_decl(Parser *p) {
     const Token *kw = p_advance(p);
@@ -215,8 +235,8 @@ NodeId p_item(Parser *p) {
     if (p_at(p, TK_PUB)) {
         const Token *pub = p_advance(p);
         flags = F_PUB;
-        if (!p_at(p, TK_STRUCT) && !p_at(p, TK_ENUM) && !p_at_type_start(p)) {
-            p_error(p, pub->span, "P0025", "'pub' can only mark a function, a struct or an enum");
+        if (!p_at(p, TK_STRUCT) && !p_at(p, TK_ENUM) && !p_at(p, TK_CONST) && !p_at_type_start(p)) {
+            p_error(p, pub->span, "P0025", "'pub' can only mark a function, a struct, an enum or a const");
             return 0;
         }
     }
@@ -224,6 +244,11 @@ NodeId p_item(Parser *p) {
         NodeId st = struct_decl(p);
         if (st) p_get(p, st)->flags |= flags;
         return st;
+    }
+    if (p_at(p, TK_CONST)) {
+        NodeId c = const_decl(p);
+        if (c) p_get(p, c)->flags |= flags;
+        return c;
     }
     if (p_at(p, TK_ENUM)) {
         NodeId en = enum_decl(p);
@@ -237,11 +262,11 @@ NodeId p_item(Parser *p) {
         if (!p_expect(p, TK_NAME, "P0005", "expected a function name")) return 0;
         if (!p_at(p, TK_LPAREN)) {
             p_error(p, p_peek(p, 0)->span, "P0013",
-                    "expected '(' after the function name; only functions, structs and enums can be declared at top level");
+                    "expected '(' after the function name; only functions, structs, enums and consts can be declared at top level");
             return 0;
         }
         return function_rest(p, N_FUNC, ret, name, flags);
     }
-    p_error(p, p_peek(p, 0)->span, "P0013", "expected a function, struct or enum declaration");
+    p_error(p, p_peek(p, 0)->span, "P0013", "expected a function, struct, enum or const declaration");
     return 0;
 }

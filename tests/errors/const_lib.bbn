@@ -1,0 +1,9 @@
+use std::io
+use "lib/conf.bbn"
+void Main() {
+    int x = conf::SECRET
+    int y = conf::Nope
+    int z = conf::Mode
+    int w = io::PrintLn
+    int v = io::Nope
+}

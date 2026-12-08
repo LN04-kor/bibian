@@ -96,6 +96,36 @@ BBN_FN bbn_str bbn_str_from(const char *a, size_t na, const char *b, size_t nb, 
     return (bbn_str){p, (int64_t)n, (int64_t)n};
 }
 
+/* xs.Sort()의 비교 함수: 정수는 폭별, float는 NaN을 맨 뒤로, str은 바이트 순서 (짧은 쪽이 앞) */
+#define BBN_CMP(name, T)                                                                                               \
+    static __attribute__((unused)) int bbn_cmp_##name(const void *pa, const void *pb) {                               \
+        T a = *(const T *)pa, b = *(const T *)pb;                                                                      \
+        return (a > b) - (a < b);                                                                                      \
+    }
+BBN_CMP(s8, int8_t)
+BBN_CMP(s16, int16_t)
+BBN_CMP(s32, int32_t)
+BBN_CMP(s64, int64_t)
+BBN_CMP(u8, uint8_t)
+BBN_CMP(u16, uint16_t)
+BBN_CMP(u32, uint32_t)
+BBN_CMP(u64, uint64_t)
+
+BBN_FN int bbn_cmp_f0(const void *pa, const void *pb) {
+    double a = *(const double *)pa, b = *(const double *)pb;
+    if (a != a) return b != b ? 0 : 1;
+    if (b != b) return -1;
+    return (a > b) - (a < b);
+}
+
+BBN_FN int bbn_cmp_str0(const void *pa, const void *pb) {
+    const bbn_str *a = pa, *b = pb;
+    int64_t n = a->len < b->len ? a->len : b->len;
+    int c = n ? memcmp(a->ptr, b->ptr, (size_t)n) : 0;
+    if (c) return c < 0 ? -1 : 1;
+    return (a->len > b->len) - (a->len < b->len);
+}
+
 /* s.Append(x): 모자라면 두 배로 다시 할당한다. 리터럴(cap < 0)이면 먼저 힙으로 복사한다.
  * x가 s 자신의 버퍼를 가리켜도 된다 (s.Append(s)). */
 BBN_FN void bbn_str_append(bbn_str *s, bbn_str x) {

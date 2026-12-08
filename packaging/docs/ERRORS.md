@@ -479,8 +479,8 @@ example.bbn:5:13: warning[W0001]: 'b' is a deep copy that is never modified; use
 | T0002 | 정수 리터럴이 타입 범위를 넘음 | 메시지가 보여 주는 범위 안의 값을 쓰거나 더 큰 타입을 씁니다. |
 | T0003 | 그 타입에 쓸 수 없는 연산자 | 예: `str`에는 `+`가 없습니다. 비트 연산(`&` `\|` `^` `~` `<<` `>>`)은 정수에만 씁니다. |
 | T0004 | 인자 개수가 다름 | 선언을 보고 개수를 맞춥니다. |
-| T0005 | 변환·출력할 수 없는 타입 | `ToType(x, int)`·`ToType(x, float)`는 숫자와 `str`, `ToType(x, str)`은 숫자와 `bool`, enum은 `int`로만. 구조체는 필드를 따로 출력합니다. |
-| T0006 | 그런 메서드가 없음 | 필드면 `()` 없이 씁니다. 배열에 더하기는 `Push`, 문자열에 붙이기는 `Append`입니다. |
+| T0005 | 변환·출력할 수 없는 타입 | `ToType(x, int)`·`ToType(x, float)`는 숫자와 `str`, `ToType(x, str)`은 숫자와 `bool`, enum은 `int`로만. 구조체는 필드를 따로 출력합니다. `Min`, `Max`는 숫자만, `Abs`는 부호 있는 정수와 `float`만 받습니다. |
+| T0006 | 그런 메서드가 없음 | 필드면 `()` 없이 씁니다. 배열에 더하기는 `Push`, 문자열에 붙이기는 `Append`입니다. `Sort`는 숫자와 `str` 배열에만 있습니다. |
 | T0007 | 그런 필드가 없음 | 메서드면 `()`를 붙여 부릅니다. |
 | T0008 | 인덱스로 쓸 수 없는 타입 | `str`은 `s.ByteAt(i)`를 씁니다. |
 | T0009 | `[]`의 원소 타입을 알 수 없음 | 타입이 적힌 변수에 담습니다: `int[] e = []`. |
@@ -546,6 +546,7 @@ example.bbn:5:13: warning[W0001]: 'b' is a deep copy that is never modified; use
 |---|---|---|
 | `index N out of range for length L` | 배열·문자열 범위 밖 | `i < xs.Len()`을 먼저 확인합니다. |
 | `integer overflow in '+'` | 정수 넘침 | 더 큰 타입(`i64`)을 쓰거나 값의 범위를 확인합니다. |
+| `integer overflow in 'Abs'` | 가장 작은 음수의 `Abs` (`i8`의 -128 등) | 더 큰 타입으로 바꾼 뒤 `Abs`를 씁니다. |
 | `division by zero` | 0으로 나누기, `%` | 나누기 전에 0인지 확인합니다. |
 | `shift count out of range for '<<' (must be 0 to N)` | 미는 횟수가 음수이거나 타입 비트 수 이상 | 횟수를 0~N 안으로 맞춥니다. |
 | `value N out of range for 'T'` | `ToType(300, u8)`처럼 변환 범위 밖 | 범위를 확인한 뒤 변환합니다. |

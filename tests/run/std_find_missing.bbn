@@ -1,0 +1,6 @@
+use std::io
+use std::text
+
+void Main() {
+    io::PrintLn(text::Find("abc", "z"))
+}

@@ -40,3 +40,27 @@ BBN_FN bool bbn_std_fs_ReadFile(const char *bbn_where, bbn_str *bbn_out, bbn_str
     *bbn_out = s;
     return true;
 }
+
+//bbn void | Fail WriteFile(str path, str data)
+/* 파일을 만들거나 덮어쓴다 */
+BBN_FN bool bbn_std_fs_WriteFile(const char *bbn_where, bbn_str *bbn_err, bbn_str path, bbn_str data) {
+    (void)bbn_where;
+    char *cpath = bbn_alloc((size_t)path.len + 1);
+    memcpy(cpath, path.ptr, (size_t)path.len);
+    cpath[path.len] = '\0';
+    FILE *f = fopen(cpath, "wb");
+    free(cpath);
+    if (!f) {
+        const char *why = errno == ENOENT ? "no such folder for '" : "cannot write '";
+        *bbn_err = bbn_str_from(why, strlen(why), path.ptr, (size_t)path.len, "'", 1);
+        return false;
+    }
+    bool bad = data.len && fwrite(data.ptr, 1, (size_t)data.len, f) != (size_t)data.len;
+    if (fclose(f) != 0) bad = true;
+    if (bad) {
+        const char *why = "cannot write '";
+        *bbn_err = bbn_str_from(why, strlen(why), path.ptr, (size_t)path.len, "'", 1);
+        return false;
+    }
+    return true;
+}

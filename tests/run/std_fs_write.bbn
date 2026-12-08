@@ -1,0 +1,11 @@
+use std::io
+use std::fs
+
+void | Fail Main() {
+    try fs::WriteFile("std_fs_write.tmp.txt", "line 1\n줄 2\n")
+    str back <- try fs::ReadFile("std_fs_write.tmp.txt")
+    io::Print(back)
+    try fs::WriteFile("no_such_dir/x.txt", "x") or (str why) {
+        io::PrintLn("failed: ", why)
+    }
+}

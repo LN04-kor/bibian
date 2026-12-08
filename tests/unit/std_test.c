@@ -50,7 +50,7 @@ static void test_table(void) {
         Buf b = {0};
         std_signatures(fs, &b);
         buf_putc(&b, '\0');
-        CHECK(strcmp(b.data, "str | Fail ReadFile(str path)\n") == 0);
+        CHECK(strcmp(b.data, "str | Fail ReadFile(str path)\nvoid | Fail WriteFile(str path, str data)\n") == 0);
         buf_free(&b);
     }
 }
@@ -116,12 +116,12 @@ static void test_attach(void) {
     NodeId last;
     const Ast *ast;
     int errors;
-    CHECK(attach_count("use std::fs\nvoid Main() {\n}\n", &last, &ast, &errors) == 1);
+    CHECK(attach_count("use std::fs\nvoid Main() {\n}\n", &last, &ast, &errors) == 2); /* ReadFile, WriteFile */
     CHECK(errors == 0);
     if (last) {
         const Node *fn = ast_node(ast, last);
         CHECK(fn->b == 0);
-        CHECK(fn->count == 1);
+        CHECK(fn->count == 2); /* 마지막은 WriteFile(path, data) */
         CHECK(ast_node(ast, fn->c)->kind == N_USE);
         CHECK(ast_node(ast, fn->a)->kind == N_TYPE_FAIL);
     }
@@ -134,7 +134,7 @@ static void test_attach(void) {
     buf_free(&b);
     CHECK(attach_count("use std::io\nvoid Main() {\n}\n", &last, &ast, &errors) == io_funcs);
     /* 같은 모듈 두 번, 없는 모듈: 한 번만 붙고 오류는 resolve가 낸다 */
-    CHECK(attach_count("use std::fs\nuse std::fs\nuse std::nope\nvoid Main() {\n}\n", &last, &ast, &errors) == 1);
+    CHECK(attach_count("use std::fs\nuse std::fs\nuse std::nope\nvoid Main() {\n}\n", &last, &ast, &errors) == 2);
     CHECK(errors == 0);
 }
 

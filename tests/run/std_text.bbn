@@ -1,0 +1,26 @@
+use std::io
+use std::text
+
+void Main() {
+    str s = "  hello, 세계, hello  "
+    str t <- text::Trim(s)
+    io::PrintLn("[", t, "]")
+    io::PrintLn(text::Contains(t, "세계"), " ", text::Contains(t, "bye"), " ", text::Contains(t, ""))
+    io::PrintLn(text::Find(t, "hello"), " ", text::Find(t, "세계"), " ", text::Find(t, ""))
+    str r <- text::Replace(t, "hello", "hi")
+    io::PrintLn(r)
+    str r2 <- text::Replace("aaa", "a", "")
+    io::PrintLn("[", r2, "]")
+    str[] parts <- text::Split("a,b,,c", ",")
+    str j <- text::Join(parts, " + ")
+    io::PrintLn(j)
+    str[] none = []
+    str e <- text::Join(none, ",")
+    io::PrintLn("[", e, "]")
+    str w <- text::Slice(t, 7, 13)
+    io::PrintLn(w, " ", w.ByteLen())
+    str z <- text::Slice(t, 3, 3)
+    io::PrintLn("[", z, "]")
+    str blank <- text::Trim(" \t\r\n ")
+    io::PrintLn("[", blank, "]")
+}

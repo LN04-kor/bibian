@@ -1030,7 +1030,7 @@ void emit_c(const Ir *ir, Buf *out) {
     const IrFunc *main_f = NULL;
     for (size_t i = 0; i < ir->funcs.len; i++)
         if (ir->funcs.items[i].node == ir->res->main_func) main_f = &ir->funcs.items[i];
-    buf_puts(out, "int main(void) {\n    bbn_rt_console_init();\n");
+    buf_puts(out, "int main(int argc, char **argv) {\n    bbn_rt_console_init();\n    bbn_rt_argc = argc;\n    bbn_rt_argv = argv;\n");
     /* int Main(): 돌려준 값이 종료 코드. 모든 OS에서 같게 0~255만 받는다 */
     bool code = false;
     if (main_f) {

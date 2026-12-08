@@ -1,0 +1,7 @@
+use std::io
+use std::math
+
+void Main() {
+    float x = ToType(io::Scan(), float)
+    io::PrintLn(math::Pow(x, 1.5), " ", math::Sqrt(x))
+}

@@ -5,7 +5,7 @@ execute_process(COMMAND ${BBNC} emit-c ${SRC} RESULT_VARIABLE rc OUTPUT_VARIABLE
 if(NOT rc EQUAL 0)
   message(FATAL_ERROR "emit-c failed (${rc}):\n${err}")
 endif()
-string(FIND "${out}" "int main(void) {\n    bbn_rt_console_init();\n" at)
+string(FIND "${out}" "int main(int argc, char **argv) {\n    bbn_rt_console_init();\n" at)
 if(at EQUAL -1)
   message(FATAL_ERROR "main does not start with bbn_rt_console_init()")
 endif()

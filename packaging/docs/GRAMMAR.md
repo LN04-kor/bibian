@@ -663,9 +663,52 @@ void Main() {
 | `std::io` | `Print(...)`, `PrintLn(...)` | 값을 출력합니다 (인자 개수 자유, 사이에 아무것도 넣지 않음). `PrintLn`은 끝에 줄을 바꿉니다. |
 | `std::io` | `str Scan()` | 엔터까지 한 줄을 읽습니다 (줄바꿈 문자는 빠짐). 입력이 끝났으면 실행 중 오류. |
 | `std::io` | `bool AtEnd()` | 더 읽을 줄이 없으면 `true`. 다음 줄을 미리 읽어 두고 다음 `Scan`이 그 줄을 돌려줍니다 (입력을 기다릴 수 있음). |
-| `std::os` | `void Exit(int code)` | 프로그램을 바로 끝냅니다 (종료 코드 0~255). 출력만 비우고, **열린 블록의 해제와 `Drop`은 실행하지 않습니다**. 정상 종료는 `int Main()`의 `return`을 씁니다. `Exit` 뒤의 코드에는 도달하지 않으므로 `return`이 없어도 됩니다. |
 | `std::fs` | `str \| Fail ReadFile(str path)` | 파일 전체를 읽습니다. 없거나 읽을 수 없으면 실패. |
+| `std::fs` | `void \| Fail WriteFile(str path, str data)` | 파일을 만들거나 덮어씁니다. 폴더가 없거나 쓸 수 없으면 실패. |
 | `std::text` | `str[] Split(str s, str sep)` | `sep`으로 나눕니다. 빈 조각은 버립니다. `sep`이 비어 있으면 실행 중 오류. |
+| `std::text` | `str Join(str[] parts, str sep)` | 조각 사이에 `sep`을 넣어 잇습니다. |
+| `std::text` | `bool Contains(str s, str part)` | `part`가 들어 있으면 `true`. |
+| `std::text` | `int Find(str s, str part)` | `part`가 처음 나오는 바이트 위치. **없으면 실행 중 오류**이므로 먼저 `Contains`로 확인합니다. |
+| `std::text` | `str Trim(str s)` | 앞뒤의 공백, 탭, 줄바꿈을 뗍니다. |
+| `std::text` | `str Replace(str s, str old, str new)` | `old`를 모두 `new`로 바꿉니다. `old`가 비어 있으면 실행 중 오류. |
+| `std::text` | `str Slice(str s, int from, int to)` | 바이트 위치 `from`부터 `to` 앞까지. 범위 밖이거나 글자(UTF-8) 중간을 자르면 실행 중 오류. |
+| `std::os` | `str[] Args()` | 명령줄 인자 (프로그램 이름은 빠짐). `bbnc run x.bbn a b`면 `["a", "b"]`. |
+| `std::os` | `void Exit(int code)` | 프로그램을 바로 끝냅니다 (종료 코드 0~255). 출력만 비우고, **열린 블록의 해제와 `Drop`은 실행하지 않습니다**. 정상 종료는 `int Main()`의 `return`을 씁니다. `Exit` 뒤의 코드에는 도달하지 않으므로 `return`이 없어도 됩니다. |
+| `std::math` | `float Sqrt(float x)` | 제곱근. 음수면 실행 중 오류. |
+| `std::math` | `float Pow(float x, float y)` | `x`의 `y` 제곱. 결과가 실수가 아니면(음수의 분수 제곱) 실행 중 오류. |
+
+- 새 문자열이나 배열을 돌려주는 함수(`Join`, `Trim`, `Replace`, `Slice`, `Split`, `Args`, `ReadFile`)의 결과는 `<-`로 받습니다.
+- 문자열 위치는 모두 바이트 단위입니다 (`s.ByteLen()`, `s.ByteAt(i)`와 같음). 한글 한 글자는 3바이트입니다.
+- `Min`, `Max`, `Abs`와 배열의 `Sort`는 `use` 없이 쓰는 내장입니다 ([4절](#4-변수와-연산자), [8절](#8-배열과-문자열)).
+
+문자열 다루기:
+
+```bbn
+use std::io
+use std::text
+
+void Main() {
+    str line = "  name = 세계  "
+    str t <- text::Trim(line)
+    if (text::Contains(t, "=")) {
+        int at = text::Find(t, "=")
+        str key <- text::Slice(t, 0, at)
+        str value <- text::Slice(t, at + 1, t.ByteLen())
+        str k <- text::Trim(key)
+        str v <- text::Trim(value)
+        io::PrintLn("[", k, "] [", v, "]")
+    }
+    str[] words <- text::Split("a b c", " ")
+    str joined <- text::Join(words, "-")
+    str fixed <- text::Replace(joined, "-", " + ")
+    io::PrintLn(joined, " ", fixed)
+}
+```
+
+```output
+[name] [세계]
+a-b-c a + b + c
+```
 
 입력 받기:
 
@@ -843,7 +886,7 @@ void Main() {
 example.bbn:5:17: runtime error: index 3 out of range for length 3
 ```
 
-검사하는 것: 배열·문자열 범위, 정수 넘침, 0으로 나누기, 밀기 횟수 범위, 변환 범위, 숫자가 아닌 문자열 변환, 끝난 입력 읽기. 목록과 고치는 법은 [ERRORS.md](ERRORS.md)에 있습니다.
+검사하는 것: 배열·문자열 범위, 정수 넘침, 0으로 나누기, 밀기 횟수 범위, 종료 코드 범위, 표준 라이브러리 함수의 잘못된 인자(글자 중간 자르기, 없는 텍스트 찾기, 음수의 `Sqrt` 등), 변환 범위, 숫자가 아닌 문자열 변환, 끝난 입력 읽기. 목록과 고치는 법은 [ERRORS.md](ERRORS.md)에 있습니다.
 
 ## 17. 없는 것
 
@@ -860,7 +903,7 @@ example.bbn:5:17: runtime error: index 3 out of range for length 3
 | 세미콜론 | 줄바꿈이 문장 끝 |
 | 바꿀 수 있는 전역 변수 | 숨은 공유 상태. 고정 값은 `const` |
 
-아직 없는 것(나중에 검토): 값을 품는 enum, 맵(사전, 제네릭과 함께), 배열을 도는 for-each(지금은 `loop range(int i = 0 until xs.Len())`), 제네릭, 사용자 타입 변환 `ToType`, 명령줄 인자, 파일 쓰기.
+아직 없는 것(0.2에서 검토): 제네릭(정해진 제약 몇 개와 함께), 맵(사전), 값을 품는 enum, 배열을 도는 for-each(지금은 `loop range(int i = 0 until xs.Len())`), 구조체로의 `ToType` 변환.
 
 ## 18. 문법 요약
 

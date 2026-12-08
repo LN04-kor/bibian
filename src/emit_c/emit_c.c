@@ -81,6 +81,18 @@ static const char *int_min(TypeId t) {
     }
 }
 
+static unsigned int_bits(TypeId t) {
+    switch (t) {
+    case T_I8:
+    case T_U8: return 8;
+    case T_I16:
+    case T_U16: return 16;
+    case T_I32:
+    case T_U32: return 32;
+    default: return 64;
+    }
+}
+
 static const char *int_max(TypeId t) {
     switch (t) {
     case T_I8: return "INT8_MAX";
@@ -328,6 +340,28 @@ static void emit_bin(Emit *e, const IrInst *in) {
             line(e, "if (bbn_a == %s && bbn_b == -1) bbn_panic(%s, \"integer overflow in '%s'\");", int_min(t), w.data,
                  panic_op(op));
         line(e, "%s = (%s)(bbn_a %s bbn_b);", d.data, ty.data, op_text(op));
+        e->depth--;
+        line(e, "}");
+        buf_free(&ty);
+    } else if (op == TK_SHL || op == TK_SHR) {
+        /* 밀기 횟수는 0 이상 폭 미만이어야 한다. 밀려난 비트는 버린다 */
+        Buf ty = {0};
+        ts(e, t, &ty);
+        TypeId ct = in->b.type;
+        unsigned bits = int_bits(t);
+        line(e, "{");
+        e->depth++;
+        line(e, "%s bbn_a = %s;", ty.data, a.data);
+        if (is_signed(ct))
+            line(e, "int64_t bbn_n = (int64_t)(%s);", b.data);
+        else
+            line(e, "uint64_t bbn_n = (uint64_t)(%s);", b.data);
+        line(e, "if (%sbbn_n >= %u) bbn_panic(%s, \"shift count out of range for '%s' (must be 0 to %u)\");",
+             is_signed(ct) ? "bbn_n < 0 || " : "", bits, w.data, op_text(op), bits - 1);
+        if (op == TK_SHL)
+            line(e, "%s = (%s)((uint64_t)bbn_a << bbn_n);", d.data, ty.data);
+        else
+            line(e, "%s = (%s)(bbn_a >> bbn_n);", d.data, ty.data);
         e->depth--;
         line(e, "}");
         buf_free(&ty);
@@ -617,7 +651,12 @@ static void inst(Emit *e, const IrInst *in) {
             line(e, "%s = -(%s);", d.data, a.data);
         }
         break;
-    case IR_NOT: line(e, "%s = !(%s);", ps(e, &in->dst, &d), vs(e, &in->a, &a)); break;
+    case IR_NOT:
+        if (is_int(in->a.type))
+            line(e, "%s = (%s)~(%s);", ps(e, &in->dst, &d), ts(e, in->a.type, &t), vs(e, &in->a, &a));
+        else
+            line(e, "%s = !(%s);", ps(e, &in->dst, &d), vs(e, &in->a, &a));
+        break;
     case IR_CALL: emit_call(e, in); break;
     case IR_STRUCT:
     case IR_ARRAY: emit_aggregate(e, in); break;

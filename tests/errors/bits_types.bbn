@@ -1,0 +1,16 @@
+const int A = 1 << 64
+const int B = 1 << -1
+const u8 C = 0x1FF
+const u8 D = ~0
+const int E = 0x7FFF_FFFF_FFFF_FFFF + 1
+
+void Main() {
+    bool t = true & false
+    bool o = true | false
+    bool x = true ^ false
+    float f = 1.0 << 2
+    bool n = ~true
+    int s = 1 << 2.0
+    float g = 1.0 & 2.0
+    u64 big = 0xFFFF_FFFF_FFFF_FFFF_F
+}

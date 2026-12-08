@@ -144,15 +144,8 @@ static bool is_int_lit(Checker *c, NodeId id) {
 static TypeId int_literal(Checker *c, NodeId id, TypeId want, bool neg) {
     const Node *n = nd(c, id);
     TypeId t = type_is_integer(want) ? want : T_INT; /* float 자리에는 1.0처럼 실수 리터럴을 쓴다 (예외 없음) */
-    const char *s = sym(c, n->name);
-    uint64_t v = 0;
-    bool over = false;
-    for (; *s; s++) {
-        if (*s == '_') continue;
-        unsigned dgt = (unsigned)(*s - '0');
-        if (v > (UINT64_MAX - dgt) / 10) over = true;
-        else v = v * 10 + dgt;
-    }
+    uint64_t v;
+    bool over = !lex_int_value(sym(c, n->name), &v);
     int64_t lo;
     uint64_t hi;
     type_int_range(t, &lo, &hi);
@@ -180,7 +173,22 @@ static TypeId binary(Checker *c, NodeId id, TypeId want) {
         check(c, n->b, T_BOOL);
         return T_BOOL;
     }
-    bool arith = op == TK_PLUS || op == TK_MINUS || op == TK_STAR || op == TK_SLASH || op == TK_PERCENT;
+    if (op == TK_SHL || op == TK_SHR) { /* 미는 횟수는 어떤 정수 타입이든 된다. 결과는 왼쪽 타입 */
+        TypeId ta = expr(c, n->a, type_is_integer(want) ? want : 0, 0);
+        TypeId tb = expr(c, n->b, 0, 0);
+        if (ta == T_ERROR || tb == T_ERROR) return T_ERROR;
+        if (!type_is_integer(ta)) {
+            diag_error(c->diags, n->span, "T0003", "operator '%s' cannot be used on '%s'", op_text(n), ts(c, ta));
+            return T_ERROR;
+        }
+        if (!type_is_integer(tb)) {
+            diag_error(c->diags, nd(c, n->b)->span, "T0003", "the shift count must be an integer, not '%s'", ts(c, tb));
+            return T_ERROR;
+        }
+        return ta;
+    }
+    bool bits = op == TK_AMP || op == TK_PIPE || op == TK_CARET;
+    bool arith = bits || op == TK_PLUS || op == TK_MINUS || op == TK_STAR || op == TK_SLASH || op == TK_PERCENT;
     TypeId hint = arith && type_is_numeric(want) ? want : 0;
     TypeId ta, tb, t;
     if (hint) {
@@ -201,11 +209,15 @@ static TypeId binary(Checker *c, NodeId id, TypeId want) {
     }
     if (t == T_ERROR) return T_ERROR;
     bool ok;
-    if (arith) ok = op == TK_PERCENT ? type_is_integer(t) : type_is_numeric(t);
+    if (arith) ok = (op == TK_PERCENT || bits) ? type_is_integer(t) : type_is_numeric(t);
     else if (op == TK_EQEQ || op == TK_NOTEQ) ok = type_is_numeric(t) || t == T_BOOL || t == T_STR || kind_of(c, t) == TY_ENUM;
     else ok = type_is_numeric(t); /* < <= > >= */
     if (!ok) {
-        diag_error(c->diags, n->span, "T0003", "operator '%s' cannot be used on '%s'", op_text(n), ts(c, t));
+        const char *hint = "";
+        if (t == T_BOOL && op == TK_AMP) hint = "; use '&&' for a bool";
+        else if (t == T_BOOL && op == TK_PIPE) hint = "; use '||' for a bool";
+        else if (t == T_BOOL && op == TK_CARET) hint = "; use '!=' for a bool";
+        diag_error(c->diags, n->span, "T0003", "operator '%s' cannot be used on '%s'%s", op_text(n), ts(c, t), hint);
         return T_ERROR;
     }
     return arith ? t : T_BOOL;
@@ -216,6 +228,15 @@ static TypeId unary(Checker *c, NodeId id, TypeId want) {
     if (n->flags == TK_BANG) {
         check(c, n->a, T_BOOL);
         return T_BOOL;
+    }
+    if (n->flags == TK_TILDE) {
+        TypeId t = expr(c, n->a, type_is_integer(want) ? want : 0, 0);
+        if (t != T_ERROR && !type_is_integer(t)) {
+            diag_error(c->diags, n->span, "T0003", "operator '~' cannot be used on '%s'%s", ts(c, t),
+                       t == T_BOOL ? "; use '!' for a bool" : "");
+            return T_ERROR;
+        }
+        return t;
     }
     TypeId t = expr(c, n->a, type_is_numeric(want) ? want : 0, 0);
     if (t == T_ERROR) return T_ERROR;
@@ -827,9 +848,8 @@ static bool int_fits(TypeId t, uint64_t v) {
 }
 
 static uint64_t digits(const char *s) {
-    uint64_t v = 0;
-    for (; *s; s++)
-        if (*s != '_') v = v * 10 + (uint64_t)(*s - '0');
+    uint64_t v;
+    lex_int_value(s, &v);
     return v;
 }
 
@@ -906,6 +926,14 @@ static bool const_eval(Checker *c, NodeId e, ConstValue *out) {
         if (!const_eval(c, n->a, &a)) return false;
         if (n->flags == TK_BANG) {
             out->bits = !a.bits;
+        } else if (n->flags == TK_TILDE) {
+            out->bits = ~a.bits;
+            if (type_is_unsigned(t)) { /* 타입 폭으로 자른다 */
+                int64_t lo;
+                uint64_t hi;
+                type_int_range(t, &lo, &hi);
+                out->bits &= hi;
+            }
         } else if (t == T_FLOAT) {
             out->f = -a.f;
         } else if (!const_int_op(c, e, TK_MINUS, t, 0, a.bits, &out->bits)) {
@@ -920,6 +948,35 @@ static bool const_eval(Checker *c, NodeId e, ConstValue *out) {
         TypeId ot = c->expr_type[n->a];
         if (op == TK_ANDAND || op == TK_OROR) {
             out->bits = op == TK_ANDAND ? (a.bits && b.bits) : (a.bits || b.bits);
+            return true;
+        }
+        if (op == TK_AMP || op == TK_PIPE || op == TK_CARET) {
+            out->bits = op == TK_AMP ? a.bits & b.bits : op == TK_PIPE ? a.bits | b.bits : a.bits ^ b.bits;
+            return true;
+        }
+        if (op == TK_SHL || op == TK_SHR) {
+            int64_t lo;
+            uint64_t hi;
+            type_int_range(ot, &lo, &hi);
+            unsigned width = hi == UINT8_MAX || hi == INT8_MAX ? 8 : hi == UINT16_MAX || hi == INT16_MAX ? 16
+                           : hi == UINT32_MAX || hi == INT32_MAX ? 32 : 64;
+            TypeId ct = c->expr_type[n->b];
+            bool neg = !type_is_unsigned(ct) && (int64_t)b.bits < 0;
+            if (neg || b.bits >= width) {
+                diag_error(c->diags, nd(c, n->b)->span, "T0036", "shift count must be 0 to %u for '%s'", width - 1,
+                           ts(c, ot));
+                return false;
+            }
+            if (op == TK_SHL) {
+                uint64_t r = a.bits << b.bits;
+                if (width < 64) {
+                    r &= (UINT64_C(1) << width) - 1;
+                    if (!type_is_unsigned(ot) && (r >> (width - 1))) r |= ~((UINT64_C(1) << width) - 1); /* 부호 확장 */
+                }
+                out->bits = r;
+            } else {
+                out->bits = type_is_unsigned(ot) ? a.bits >> b.bits : (uint64_t)((int64_t)a.bits >> b.bits);
+            }
             return true;
         }
         if (op == TK_PLUS || op == TK_MINUS || op == TK_STAR || op == TK_SLASH || op == TK_PERCENT) {

@@ -163,8 +163,54 @@ static bool digits_ok(const char *s, size_t n) {
     return true;
 }
 
+bool lex_int_value(const char *s, uint64_t *out) {
+    unsigned base = 10;
+    if (s[0] == '0' && (s[1] == 'x' || s[1] == 'X')) base = 16, s += 2;
+    else if (s[0] == '0' && (s[1] == 'b' || s[1] == 'B')) base = 2, s += 2;
+    uint64_t v = 0;
+    bool ok = true;
+    for (; *s; s++) {
+        if (*s == '_') continue;
+        unsigned d = *s >= 'a' ? (unsigned)(*s - 'a' + 10) : *s >= 'A' ? (unsigned)(*s - 'A' + 10) : (unsigned)(*s - '0');
+        if (v > (UINT64_MAX - d) / base) ok = false;
+        else v = v * base + d;
+    }
+    *out = v;
+    return ok;
+}
+
+static bool is_base_digit(char c, unsigned base) {
+    if (base == 2) return c == '0' || c == '1';
+    return is_digit(c) || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F');
+}
+
+/* 0x1F, 0b1010: 이름 글자까지 한 덩어리로 읽고 진법에 맞는지 본다 */
+static void lex_based(Lexer *lx, size_t start, unsigned base) {
+    lx->pos += 2;
+    size_t digits_at = lx->pos;
+    while (lx->pos < lx->len && (is_name_start(lx->src[lx->pos]) || is_digit(lx->src[lx->pos]))) lx->pos++;
+    size_t n = lx->pos - start;
+    bool ok = digits_ok(lx->src + digits_at, lx->pos - digits_at);
+    for (size_t i = digits_at; ok && i < lx->pos; i++)
+        if (lx->src[i] != '_' && !is_base_digit(lx->src[i], base)) ok = false;
+    if (!ok)
+        diag_error(lx->diags, span_at(lx, start, lx->pos), "L0003",
+                   "invalid number '%.*s'; %s, with '_' only between digits", (int)n, lx->src + start,
+                   base == 16 ? "a hex number uses 0-9 and a-f after '0x'" : "a binary number uses 0 and 1 after '0b'");
+    push(lx, TK_INT, start, lx->pos, intern(lx->in, lx->src + start, n));
+}
+
 static void lex_number(Lexer *lx) {
     size_t start = lx->pos;
+    char p1 = peek(lx, 1);
+    if (lx->src[start] == '0' && (p1 == 'x' || p1 == 'X')) {
+        lex_based(lx, start, 16);
+        return;
+    }
+    if (lx->src[start] == '0' && (p1 == 'b' || p1 == 'B')) {
+        lex_based(lx, start, 2);
+        return;
+    }
     while (lx->pos < lx->len && (is_digit(lx->src[lx->pos]) || lx->src[lx->pos] == '_')) lx->pos++;
     size_t int_end = lx->pos;
     TokenKind kind = TK_INT;

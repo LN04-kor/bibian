@@ -5,4 +5,8 @@ lex_bad_literals.bbn:4:8: error[L0005]: empty character literal; write one chara
 lex_bad_literals.bbn:5:14: error[L0006]: unknown escape '\q'; use \n, \t, \r, \\, \', \" or \0
 lex_bad_literals.bbn:6:9: error[L0002]: unterminated string; close it with '"' on the same line
 lex_bad_literals.bbn:7:5: error[L0001]: unexpected character U+BCC0; names use only ASCII letters, digits and '_'
+lex_bad_literals.bbn:8:9: error[L0003]: invalid number '0xFG'; a hex number uses 0-9 and a-f after '0x', with '_' only between digits
+lex_bad_literals.bbn:9:9: error[L0003]: invalid number '0b102'; a binary number uses 0 and 1 after '0b', with '_' only between digits
+lex_bad_literals.bbn:10:9: error[L0003]: invalid number '0x'; a hex number uses 0-9 and a-f after '0x', with '_' only between digits
+lex_bad_literals.bbn:11:9: error[L0003]: invalid number '0x_1'; a hex number uses 0-9 and a-f after '0x', with '_' only between digits
 exit: 1

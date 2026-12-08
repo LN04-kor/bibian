@@ -1,0 +1,22 @@
+use std::io
+
+const u8 MASK = 0b1111_0000
+const int BIG = 0xFF << 8
+const i32 NEG = ~0
+
+void Main() {
+    int a = 0xF0
+    int b = 0b1010
+    io::PrintLn(a & b, " ", a | b, " ", a ^ 0xFF)
+    io::PrintLn(1 << 10, " ", 1024 >> 3, " ", -16 >> 2)
+    io::PrintLn(a & 1 == 0)
+    u8 m = MASK
+    io::PrintLn(~m, " ", m >> 4, " ", m << 4)
+    io::PrintLn(BIG, " ", NEG, " ", ~5)
+    i32 x = -1
+    io::PrintLn(x << 31)
+    u64 big = 0xFFFF_FFFF_FFFF_FFFF
+    io::PrintLn(big >> 63, " ", big ^ big)
+    u8 n = 3
+    io::PrintLn(1 << n, " ", 2 + 3 << 1, " ", 1 | 2 == 3)
+}

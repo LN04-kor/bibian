@@ -10,9 +10,7 @@
  * 컴파일러는 이 호출 뒤를 도달할 수 없는 곳으로 본다 (types의 terminates). */
 __attribute__((noreturn, unused)) static void bbn_std_os_Exit(const char *bbn_where, int64_t code) {
     if (code < 0 || code > 255) bbn_panic(bbn_where, "exit code %lld out of range (0 to 255)", (long long)code);
-    fflush(stdout);
-    fflush(stderr);
-    exit((int)code);
+    bbn_rt_quit((int)code);
 }
 
 //bbn str[] Args()

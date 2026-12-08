@@ -36,7 +36,18 @@ BBN_FN void bbn_rt_console_init(void) {
 }
 #else
 BBN_FN void bbn_rt_console_init(void) {}
+static void bbn_rt_console_restore(void) {}
 #endif
+
+/* 런타임 오류와 os::Exit의 즉시 종료. 출력을 비우고 콘솔을 되돌린 뒤 _Exit로 끝낸다.
+ * exit()가 아닌 이유: 열린 블록의 메모리를 해제하지 않고 끝나므로, exit()의 atexit 단계에서
+ * 도는 누수 검사기(LeakSanitizer)가 의도된 미해제를 누수로 보고해 출력과 종료 코드를 바꾼다. */
+__attribute__((noreturn, unused)) static void bbn_rt_quit(int code) {
+    fflush(stdout);
+    fflush(stderr);
+    bbn_rt_console_restore();
+    _Exit(code);
+}
 
 /* main의 인자 (std::os Args가 읽는다) */
 static int bbn_rt_argc;
@@ -64,13 +75,13 @@ __attribute__((noreturn, unused, format(printf, 2, 3))) static void bbn_panic(co
     vfprintf(stderr, fmt, ap);
     va_end(ap);
     fputc('\n', stderr);
-    exit(101);
+    bbn_rt_quit(101);
 }
 
 __attribute__((noreturn, unused)) static void bbn_oom(void) {
     fflush(stdout);
     fputs("runtime error: out of memory\n", stderr);
-    exit(101);
+    bbn_rt_quit(101);
 }
 
 BBN_FN void *bbn_alloc(size_t n) {

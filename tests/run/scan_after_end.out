@@ -1,0 +1,3 @@
+true
+scan_after_end.bbn:5:14: runtime error: no more input; check 'io::AtEnd()' first
+exit: 101

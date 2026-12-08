@@ -74,13 +74,12 @@ static bool bbn_io_console_line(HANDLE h, bbn_str *s, bool *ok) {
 }
 #endif
 
-//bbn str Scan()
-BBN_FN bbn_str bbn_std_io_Scan(const char *bbn_where) {
+/* 한 줄을 s에 읽는다 (줄바꿈 빼고). 입력이 끝나 읽은 것이 없으면 false */
+static bool bbn_io_read_line(bbn_str *s) {
     fflush(stdout);
-    bbn_str s = {0};
     bool ok = false;
 #if defined(_WIN32)
-    if (!bbn_io_console_line(GetStdHandle(STD_INPUT_HANDLE), &s, &ok))
+    if (!bbn_io_console_line(GetStdHandle(STD_INPUT_HANDLE), s, &ok))
 #endif
     {
         char chunk[256];
@@ -91,16 +90,41 @@ BBN_FN bbn_str bbn_std_io_Scan(const char *bbn_where) {
             if (c == '\n') break;
             chunk[n++] = (char)c;
             if (n == sizeof chunk) {
-                bbn_io_push(&s, chunk, n);
+                bbn_io_push(s, chunk, n);
                 n = 0;
             }
         }
-        bbn_io_push(&s, chunk, n);
+        bbn_io_push(s, chunk, n);
     }
     if (!ok) {
-        bbn_str_free(&s);
-        bbn_panic(bbn_where, "no more input");
+        bbn_str_free(s);
+        return false;
     }
-    if (s.len > 0 && s.ptr[s.len - 1] == '\r') s.len--;
+    if (s->len > 0 && s->ptr[s->len - 1] == '\r') s->len--;
+    return true;
+}
+
+/* AtEnd가 미리 읽어 둔 줄. 0: 없음, 1: bbn_io_next에 한 줄, 2: 입력이 끝났음 */
+static int bbn_io_peeked;
+static bbn_str bbn_io_next;
+
+//bbn str Scan()
+BBN_FN bbn_str bbn_std_io_Scan(const char *bbn_where) {
+    if (bbn_io_peeked == 1) {
+        bbn_str s = bbn_io_next;
+        bbn_io_next = (bbn_str){0};
+        bbn_io_peeked = 0;
+        return s;
+    }
+    bbn_str s = {0};
+    if (bbn_io_peeked == 2 || !bbn_io_read_line(&s)) bbn_panic(bbn_where, "no more input; check 'io::AtEnd()' first");
     return s;
+}
+
+//bbn bool AtEnd()
+/* 다음 줄을 미리 읽어 본다 (입력을 기다릴 수 있다). 읽은 줄은 다음 Scan이 돌려준다. */
+BBN_FN bool bbn_std_io_AtEnd(const char *bbn_where) {
+    (void)bbn_where;
+    if (bbn_io_peeked == 0) bbn_io_peeked = bbn_io_read_line(&bbn_io_next) ? 1 : 2;
+    return bbn_io_peeked == 2;
 }

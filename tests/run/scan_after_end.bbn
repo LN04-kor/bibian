@@ -1,0 +1,6 @@
+use std::io
+
+void Main() {
+    io::PrintLn(io::AtEnd())
+    str s <- io::Scan()
+}

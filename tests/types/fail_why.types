@@ -1,0 +1,16 @@
+3:12 FUNC Half : int | Fail
+3:21 PARAM n : int
+4:12 NAME n : int
+4:12 BINARY / : int
+4:16 INT 2 : int
+7:6 FUNC Main : void
+8:9 VAR a : int
+8:13 INT 0 : int
+9:5 NAME a : int
+9:9 TRY : int
+9:13 CALL Half : int | Fail
+9:18 INT 3 : int
+9:29 FAIL_VAR why : str
+10:9 METHOD_CALL PrintLn : void
+10:21 NAME why : str
+exit: 0

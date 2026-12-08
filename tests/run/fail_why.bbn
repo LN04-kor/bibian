@@ -1,0 +1,36 @@
+use std::io
+use std::fs
+
+int | Fail Half(int n) {
+    if (n % 2 != 0) {
+        return Fail("odd number")
+    }
+    return n / 2
+}
+
+str Keep(str s <-) {
+    return s
+}
+
+void Main() {
+    int b = 0
+    b = try Half(7) or (str why) {
+        io::PrintLn("Half failed: ", why)
+    }
+    str text = ""
+    text <- try fs::ReadFile("nope.txt") or (str why) {
+        io::PrintLn("read failed: ", why)
+    }
+    str saved = ""
+    loop range(int i = 0 until 3) {
+        try Half(i) or (str why) {
+            saved <- why
+            break
+        }
+    }
+    io::PrintLn("saved: ", saved)
+    try Half(5) or (str why) {
+        str k <- Keep(<-why)
+        io::PrintLn(k, " ", b)
+    }
+}

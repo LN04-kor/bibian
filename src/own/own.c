@@ -417,6 +417,7 @@ static void try_or(Own *o, NodeId id, void (*after_success)(Own *, NodeId), Node
     State success = st_copy(o, &o->cur);
     st_assign(o, &o->cur, &before);
     if (n->c) {
+        if (n->count) set_state(o, decl_of(o, ast_child(o->ast, n, 0)), LIVE, ast_child(o->ast, n, 0));
         stmt(o, n->c);
     } else {
         ex(o, n->b);
@@ -720,7 +721,7 @@ static void collect_vars(Own *o, NodeId fn) {
     while (o->walk.len) {
         NodeId id = o->walk.items[--o->walk.len];
         const Node *n = nd(o, id);
-        if (n->kind == N_PARAM || n->kind == N_VAR || n->kind == N_RANGE_VAR) {
+        if (n->kind == N_PARAM || n->kind == N_VAR || n->kind == N_RANGE_VAR || n->kind == N_FAIL_VAR) {
             DeclId d = decl_of(o, id);
             if (trackable(o, d) && !o->slot[d]) {
                 vec_push(&o->vars, d);

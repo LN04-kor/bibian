@@ -49,6 +49,7 @@ static const char *const KIND_NAMES[N_KIND_COUNT] = {
     [N_STRUCT_LIT] = "STRUCT_LIT",
     [N_FIELD_INIT] = "FIELD_INIT",
     [N_TRY] = "TRY",
+    [N_FAIL_VAR] = "FAIL_VAR",
     [N_USE] = "USE",
     [N_USE_SEG] = "USE_SEG",
     [N_USE_LIST] = "USE_LIST",
@@ -159,6 +160,9 @@ static void node(Dumper *d, NodeId id, int depth, const char *label) {
         break;
     case N_METHOD_CALL:
         buf_printf(out, " %s%s", (n->flags & MCF_PATH) ? "::" : "", sym_str(in, n->name));
+        break;
+    case N_FAIL_VAR:
+        buf_printf(out, " %s str", sym_str(in, n->name));
         break;
     case N_FIELD_INIT:
         buf_printf(out, " %s%s", sym_str(in, n->name), (n->flags & FIF_MOVE) ? " move" : "");
@@ -272,6 +276,7 @@ static void node(Dumper *d, NodeId id, int depth, const char *label) {
     case N_TRY:
         child(d, n->a, c, NULL);
         child(d, n->b, c, "or");
+        for (uint32_t i = 0; i < n->count; i++) node(d, ast_child(d->ast, n, i), c, NULL);
         child(d, n->c, c, "or-block");
         break;
     case N_TYPE_NAME:

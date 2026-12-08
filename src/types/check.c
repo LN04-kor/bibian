@@ -523,6 +523,7 @@ static TypeId try_expr(Checker *c, NodeId id, unsigned fl) {
             diag_error(c->diags, n->span, "T0015",
                        "'or { }' can only be used in a statement or an assignment; use 'or <value>' here");
         int saved = c->tries;
+        if (n->count) c->decl_type[decl_of(c, ast_child(c->ast, n, 0))] = T_STR; /* or (str why) */
         stmt(c, n->c);
         c->tries = saved;
     } else if (n->b) {

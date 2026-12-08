@@ -1,0 +1,21 @@
+use std::io
+
+int | Fail Half(int n) {
+    return n / 2
+}
+
+void Main() {
+    str why = "outer"
+    try Half(1) or (str why) {
+    }
+    try Half(1) or (str reason) {
+        io::PrintLn(reason)
+    }
+    io::PrintLn(reason)
+    int y = try Half(1) or (str r) {
+    }
+    try Half(1) or (str gone) {
+        free(gone)
+        io::PrintLn(gone)
+    }
+}

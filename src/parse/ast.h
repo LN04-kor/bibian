@@ -65,7 +65,9 @@ typedef enum {
     N_ARRAY_LIT,   /* list: N_ARG (원소, flags: AF_MOVE) */
     N_STRUCT_LIT,  /* name: 타입 이름, list: N_FIELD_INIT, a: 라이브러리 이름 N_NAME (geo::Point{...}) 또는 0 */
     N_FIELD_INIT,  /* name: 필드, a: 값, flags: FIF_MOVE (name: <-v) */
-    N_TRY,         /* a: 호출, b: or 값 식, c: or 블록 (try ... or { }) */
+    N_TRY,         /* a: 호출, b: or 값 식, c: or 블록 (try ... or { }),
+                      list: or (str why) { }면 N_FAIL_VAR 하나, 아니면 비어 있음 */
+    N_FAIL_VAR,    /* name: 실패 이유를 받는 변수 (str, or 블록 끝에서 해제) */
     N_FAIL_LIT,    /* a: 메시지 */
     N_KIND_COUNT
 } NodeKind;

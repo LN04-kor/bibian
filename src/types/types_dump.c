@@ -15,7 +15,7 @@ static int by_position(const void *pa, const void *pb) {
 }
 
 static bool is_decl_node(NodeKind k) {
-    return k == N_FIELD || k == N_PARAM || k == N_VAR || k == N_RANGE_VAR || k == N_FUNC ||
+    return k == N_FIELD || k == N_PARAM || k == N_VAR || k == N_RANGE_VAR || k == N_FAIL_VAR || k == N_FUNC ||
            k == N_METHOD;
 }
 

@@ -11,7 +11,7 @@
  *   P0015 expected ':' in struct literal          P0016 expected ']'
  *   P0017 expected a loop form                    P0018 'mut' can only mark a method
  *   P0019 loop range 형태                          P0020 'use' must come before other declarations
- *   P0021 empty use list                          P0022 'or' block takes no name
+ *   P0021 empty use list                          P0022 'or e {' (write 'or (str e) {')
  *   P0023 nesting too deep (P_MAX_DEPTH)          P0024 '::' misuse / 'use std.io' (write std::io)
  *   P0025 'pub' misuse (멤버, 함수·구조체가 아닌 곳, 공개 영역 안의 use)
  *   P0026 pubSOF/pubEOF 짝·위치 (겹침, 짝 없는 pubEOF, 맨 바깥이 아님)   P0027 닫지 않은 pubSOF

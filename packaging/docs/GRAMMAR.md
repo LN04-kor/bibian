@@ -787,4 +787,4 @@ example.bbn:5:17: runtime error: index 3 out of range for length 3
 | 세미콜론 | 줄바꿈이 문장 끝 |
 | 바꿀 수 있는 전역 변수 | 숨은 공유 상태. 고정 값은 `const` |
 
-아직 없는 것(나중에 검토): 값을 품는 enum, 제네릭, 사용자 타입 변환 `ToType`, 명령줄 인자, 파일 쓰기.
+아직 없는 것(나중에 검토): 값을 품는 enum, 배열을 도는 for-each(지금은 `loop range(int i = 0 until xs.Len())`), 제네릭, 사용자 타입 변환 `ToType`, 명령줄 인자, 파일 쓰기.

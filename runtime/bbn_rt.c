@@ -96,6 +96,34 @@ BBN_FN bbn_str bbn_str_from(const char *a, size_t na, const char *b, size_t nb, 
     return (bbn_str){p, (int64_t)n, (int64_t)n};
 }
 
+/* s.Append(x): 모자라면 두 배로 다시 할당한다. 리터럴(cap < 0)이면 먼저 힙으로 복사한다.
+ * x가 s 자신의 버퍼를 가리켜도 된다 (s.Append(s)). */
+BBN_FN void bbn_str_append(bbn_str *s, bbn_str x) {
+    if (x.len == 0) return;
+    if (x.len > INT64_MAX - s->len) bbn_oom();
+    int64_t need = s->len + x.len;
+    if (s->cap < need) {
+        int64_t cap = s->cap > 0 ? s->cap : 16;
+        while (cap < need) cap = cap > INT64_MAX / 2 ? need : cap * 2;
+        if ((uint64_t)cap > (uint64_t)PTRDIFF_MAX) bbn_oom();
+        char *p;
+        if (s->cap > 0) {
+            uintptr_t base = (uintptr_t)s->ptr, at = (uintptr_t)x.ptr;
+            bool inside = at >= base && at < base + (uintptr_t)s->cap;
+            p = realloc(s->ptr, (size_t)cap);
+            if (!p) bbn_oom();
+            if (inside) x.ptr = p + (at - base);
+        } else {
+            p = bbn_alloc((size_t)cap);
+            if (s->len) memcpy(p, s->ptr, (size_t)s->len);
+        }
+        s->ptr = p;
+        s->cap = cap;
+    }
+    memmove(s->ptr + s->len, x.ptr, (size_t)x.len);
+    s->len = need;
+}
+
 BBN_FN bool bbn_str_eq(bbn_str a, bbn_str b) {
     return a.len == b.len && (a.len == 0 || memcmp(a.ptr, b.ptr, (size_t)a.len) == 0);
 }

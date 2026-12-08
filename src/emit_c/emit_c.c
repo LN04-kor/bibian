@@ -505,6 +505,8 @@ static void emit_call(Emit *e, const IrInst *in) {
             line(e, "%s = bbn_byte_at(&(%s), (int64_t)(%s), %s);", ps(e, &in->dst, &d), r.data,
                  vs(e, &in->args[0].val, &a), w.data);
             buf_free(&d);
+        } else if (strcmp(m, "Append") == 0) {
+            line(e, "bbn_str_append(&(%s), %s);", r.data, vs(e, &in->args[0].val, &a));
         } else if (strcmp(m, "Push") == 0) {
             TypeId et = in->args[0].val.type;
             Buf ty = {0};

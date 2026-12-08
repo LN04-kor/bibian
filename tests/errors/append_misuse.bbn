@@ -1,0 +1,23 @@
+use std::io
+
+const str HEAD = "head"
+
+str Make() {
+    str s = "m"
+    return s
+}
+
+void Borrow(str s) {
+    s.Append("x")
+}
+
+void Main() {
+    str s = "a"
+    HEAD.Append("x")
+    Make().Append("x")
+    int n = 0
+    str m = "z"
+    free(m)
+    m.Append("y")
+    io::PrintLn(s)
+}

@@ -1,0 +1,7 @@
+append_types.bbn:3:14: error[T0001]: cannot use 'int' as 'str'
+append_types.bbn:4:5: error[T0004]: 'Append' takes 1 argument, but 2 were given
+append_types.bbn:5:5: error[T0004]: 'Append' takes 1 argument, but 0 were given
+append_types.bbn:7:5: error[T0006]: 'int' has no method 'Append'
+append_types.bbn:9:5: error[T0006]: 'str[]' has no method 'Append'; add an element with 'Push'
+append_types.bbn:10:5: error[T0006]: 'str' has no method 'Push'; add text with 'Append'
+exit: 1

@@ -71,7 +71,7 @@ typedef struct {
 } Resolver;
 
 static const char *const BUILTIN_NAMES[BI_COUNT] = {
-    [BI_PRINT] = "Print", [BI_PRINTLN] = "PrintLn", [BI_TOSTR] = "ToStr",
+    [BI_PRINT] = "Print", [BI_PRINTLN] = "PrintLn", [BI_TOTYPE] = "ToType", [BI_TOSTR] = "ToStr",
     [BI_TOINT] = "ToInt", [BI_TOI8] = "ToI8",       [BI_TOI16] = "ToI16",     [BI_TOI32] = "ToI32",
     [BI_TOI64] = "ToI64", [BI_TOU8] = "ToU8",       [BI_TOU16] = "ToU16",     [BI_TOU32] = "ToU32",
     [BI_TOU64] = "ToU64", [BI_TOFLOAT] = "ToFloat", [BI_INT] = "int",         [BI_I8] = "i8",
@@ -530,15 +530,47 @@ static void use_value(Resolver *r, NodeId id) {
     r->decl_of[id] = d;
 }
 
-/* 타입 이름 호출: 숫자 타입이면 변환 함수를 안내한다 */
+/* 타입 이름 호출: 바꿀 수 있는 타입이면 ToType을 안내한다 */
 static void type_call(Resolver *r, const Node *n, Builtin b) {
     const char *s = sym_str(r->in, n->name);
-    Builtin cb = builtin_conversion_for(b);
-    const char *conv = cb ? BUILTIN_NAMES[cb] : NULL;
-    if (conv)
-        diag_error(r->diags, n->span, "R0005", "'%s' is a type, not a function; convert with '%s(x)'", s, conv);
+    if (builtin_conversion_for(b) || b == BI_STR)
+        diag_error(r->diags, n->span, "R0005", "'%s' is a type, not a function; convert with 'ToType(x, %s)'", s, s);
     else
         diag_error(r->diags, n->span, "R0005", "'%s' is a type, not a function", s);
+}
+
+/* 0.0.4 전의 변환 함수 이름이면 바뀐 타입 이름 (ToInt → int, ToStr → str), 아니면 NULL */
+static const char *old_conversion(const char *s) {
+    if (strcmp(s, "ToStr") == 0) return "str";
+    for (int b = BI_TOINT; b <= BI_TOFLOAT; b++)
+        if (strcmp(BUILTIN_NAMES[b], s) == 0) return BUILTIN_NAMES[builtin_conversion_target((Builtin)b)];
+    return NULL;
+}
+
+/* ToType(값, 타입): 두 번째 인자는 값이 아니라 타입 이름이다 */
+static void totype_args(Resolver *r, const Node *n) {
+    for (uint32_t i = 0; i < n->count; i++) {
+        NodeId arg = ast_child(r->ast, n, i);
+        if (i != 1) {
+            resolve_node(r, arg);
+            continue;
+        }
+        const Node *an = node_at(r, arg);
+        const Node *v = node_at(r, an->a);
+        bool plain = v->kind == N_NAME && !v->a && !(an->flags & AF_MOVE);
+        DeclId d = plain ? lookup(r, v->name) : 0;
+        DeclKind k = d ? decl_at(r, d)->kind : D_NONE;
+        bool is_type = (k == D_BUILTIN && builtin_is_type(decl_at(r, d)->builtin)) || k == D_STRUCT || k == D_ENUM;
+        if (!is_type) {
+            if (plain && !d)
+                unknown_name(r, v, "R0004", "type", true);
+            else
+                diag_error(r->diags, v->span, "R0004",
+                           "the second argument of 'ToType' is a type, like 'ToType(x, int)'");
+            continue;
+        }
+        r->decl_of[an->a] = d;
+    }
 }
 
 static void use_call(Resolver *r, NodeId id) {
@@ -563,10 +595,18 @@ static void use_call(Resolver *r, NodeId id) {
             const char *ln = sym_str(r->in, decl_at(r, lib->module)->name);
             diag_error(r->diags, n->span, "R0002", "unknown name '%s'; it is in library '%s': call '%s::%s(...)'", s,
                        ln, ln, s);
+        } else if (old_conversion(s)) {
+            diag_error(r->diags, n->span, "R0002", "'%s' was replaced by 'ToType'; write 'ToType(x, %s)'", s,
+                       old_conversion(s));
         } else
             unknown_name(r, n, "R0002", "name", false);
     } else {
         const Decl *dl = decl_at(r, d);
+        if (dl->kind == D_BUILTIN && dl->builtin == BI_TOTYPE) {
+            r->decl_of[id] = d;
+            totype_args(r, n);
+            return;
+        }
         if (dl->kind == D_STRUCT)
             diag_error(r->diags, n->span, "R0005", "'%s' is a struct, not a function; create it with '%s{...}'", s,
                        s);
@@ -1153,6 +1193,7 @@ Resolved *resolve_file(Arena *arena, const Ast *ast, const SourceMap *sm, Intern
         Sym s = intern(in, BUILTIN_NAMES[b], strlen(BUILTIN_NAMES[b]));
         r.builtin_decl[b] = new_decl(&r, D_BUILTIN, s, 0, 0, (Builtin)b);
         if (std_module_of_name(BUILTIN_NAMES[b]) >= 0) continue; /* 라이브러리 함수는 모듈 이름으로만 */
+        if (builtin_is_conversion((Builtin)b) || b == BI_TOSTR) continue; /* ToType(x, T)으로만 쓴다 */
         global_add(&r, BUILTIN_FILE, s, r.builtin_decl[b]);
     }
 

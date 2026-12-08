@@ -17,7 +17,7 @@ int | Fail Parse(str text) {
     if (text.ByteLen() == 0) {
         return Fail("empty")
     }
-    return ToInt(text.ByteAt(0))
+    return ToType(text.ByteAt(0), int)
 }
 
 void | Fail Run() {

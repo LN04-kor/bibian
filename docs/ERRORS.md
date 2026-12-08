@@ -44,10 +44,10 @@
 | P0018 | 'mut' can only mark a method | 3 |
 | P0019 | expected '=' and a start value / expected 'until' and an end value; write 'loop range(int i = 0 until n) { }' | 5 |
 | R0001 | 'x' is already declared at L:C; choose another name / 'x' is a built-in name; choose another name (같은 블록 중복과 가리기 모두) / 'std::io' is already used at L:C; keep one 'use' line | 5 |
-| R0002 | unknown name 'x'[; did you mean 'y'?] / 라이브러리 함수면 add 'use std::io' and call 'io::X(...)' | 5 |
+| R0002 | unknown name 'x'[; did you mean 'y'?] / 라이브러리 함수면 add 'use std::io' and call 'io::X(...)' / 'ToInt' was replaced by 'ToType'; write 'ToType(x, int)' | 5, totype |
 | R0003 | program has no 'Main' function; add 'void Main() { }' (위치 1:1) | 5 |
-| R0004 | unknown type 'X'[; did you mean 'Y'?] / 'x' is not a type | 5 |
-| R0005 | 'x' is not a function / 'S' is a struct, not a function; create it with 'S{...}' / 'int' is a type, not a function; convert with 'ToInt(x)' | 5 |
+| R0004 | unknown type 'X'[; did you mean 'Y'?] / 'x' is not a type / the second argument of 'ToType' is a type | 5, totype |
+| R0005 | 'x' is not a function / 'S' is a struct, not a function; create it with 'S{...}' / 'int' is a type, not a function; convert with 'ToType(x, int)' | 5, totype |
 | R0006 | 'x' is not a struct (구조체 리터럴) | 5 |
 | R0007 | (폐지: loop.index 제거) | 5 |
 | R0008 | 'break' must be inside a loop | 5 |
@@ -57,7 +57,7 @@
 | T0002 | integer literal N does not fit in 'T' (min to max) / in 'int' | 6 |
 | T0003 | operator 'op' cannot be used on 'T' | 6 |
 | T0004 | 'F' takes N arguments, but M were given | 6 |
-| T0005 | 'ToI32' cannot convert 'T'; it takes a number / 'ToInt' ... a number or a str / 'ToStr' ... a number or a bool / 'PrintLn' cannot print 'T' | 6 |
+| T0005 | 'ToType' cannot convert 'A' to 'B'[; hint] / 'ToType' cannot convert to 'T' (bool, struct, enum) / 'PrintLn' cannot print 'T' | 6, totype |
 | T0006 | 'T' has no method 'm' (Append/Push hints) / 'x' is a field of 'T', not a method | 6, append |
 | T0007 | 'T' has no field 'x' / 'm' is a method; call it with 'm()' | 6 |
 | T0008 | cannot index 'T' (str는 'ByteAt(i)' 안내) | 6 |

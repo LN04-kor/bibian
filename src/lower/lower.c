@@ -284,9 +284,14 @@ static void build_call(Lower *l, NodeId id, IrInst *in, bool keep_temp) {
         in->recv_self = true;
     }
     in->nargs = n->count;
-    in->args = alloc(l, n->count * sizeof *in->args);
+    if (in->builtin == BI_TOTYPE) { /* ToType(x, T): 타입에 맞는 변환 하나로, 인자는 값 하나 */
+        const Decl *td = decl(l, decl_of(l, nd(l, ast_child(l->ast, n, 1))->a));
+        in->builtin = td->builtin == BI_STR ? BI_TOSTR : builtin_conversion_for(td->builtin);
+        in->nargs = 1;
+    }
+    in->args = alloc(l, in->nargs * sizeof *in->args);
     bool push = in->method && in->method == l->push_sym;
-    for (uint32_t i = 0; i < n->count; i++) {
+    for (uint32_t i = 0; i < in->nargs; i++) {
         const Node *a = nd(l, ast_child(l->ast, n, i));
         bool takes = fn && i < fn->count && (nd(l, ast_child(l->ast, fn, i))->flags & PF_MOVE);
         in->args[i] = push ? slot_arg(l, a->a) : arg_for(l, a->a, takes);

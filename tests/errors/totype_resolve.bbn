@@ -1,0 +1,13 @@
+struct Point {
+    int x
+}
+
+void Main() {
+    int a = ToInt("1")
+    str s <- ToStr(1)
+    float f = ToFloat(2)
+    int n = 3
+    int b = ToType(1.5, n)
+    int c = ToType(1.5, itn)
+    int d = ToType(1.5, <-n)
+}

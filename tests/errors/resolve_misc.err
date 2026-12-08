@@ -1,5 +1,5 @@
 resolve_misc.bbn:3:5: error[R0004]: unknown type 'Widget'
-resolve_misc.bbn:4:9: error[R0001]: 'ToInt' is a built-in name; choose another name
+resolve_misc.bbn:4:9: error[R0001]: 'ToType' is a built-in name; choose another name
 resolve_misc.bbn:8:13: error[R0001]: 'size' is already declared at 2:9; choose another name
 resolve_misc.bbn:14:13: error[R0001]: 'a' is already declared at 12:11; choose another name
 resolve_misc.bbn:16:5: error[R0008]: 'break' must be inside a loop
@@ -9,5 +9,5 @@ resolve_misc.bbn:26:13: error[R0005]: 'x' is not a function
 resolve_misc.bbn:27:13: error[R0006]: 'x' is not a struct
 resolve_misc.bbn:28:13: error[R0009]: 'F' is a function, not a value; call it with 'F(...)'
 resolve_misc.bbn:32:9: error[R0002]: unknown name 'Load'
-resolve_misc.bbn:35:13: error[R0005]: 'int' is a type, not a function; convert with 'ToInt(x)'
+resolve_misc.bbn:35:13: error[R0005]: 'int' is a type, not a function; convert with 'ToType(x, int)'
 exit: 1

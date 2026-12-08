@@ -2,7 +2,7 @@ use std::io
 enum K { A, B }
 void Take(str s <-) { }
 void Main() {
-    str s <- ToStr(1)
+    str s <- ToType(1, str)
     K k = K.A
     match (k) {
         A { Take(<-s) }

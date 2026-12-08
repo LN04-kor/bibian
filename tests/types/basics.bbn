@@ -7,8 +7,8 @@ int Add(int a, int b) {
 void Main() {
     int n = Add(1, 2)
     u8 c = 'a'
-    int code = ToInt(c) + n
-    float f = 1.5 * ToFloat(code)
+    int code = ToType(c, int) + n
+    float f = 1.5 * ToType(code, float)
     bool ok = n < 10 && !(f == 2.0)
     u8 small = 200
     int neg = -5

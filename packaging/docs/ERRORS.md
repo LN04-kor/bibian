@@ -170,10 +170,10 @@ void Main() {
 ```
 
 ```text
-example.bbn:3:15: error[T0001]: cannot use 'int' as 'float'; convert with 'ToFloat(a)'
+example.bbn:3:15: error[T0001]: cannot use 'int' as 'float'; convert with 'ToType(a, float)'
 ```
 
-암묵 변환은 없습니다. 리터럴은 `1.0`, 변수는 `ToFloat(a)`로 씁니다.
+암묵 변환은 없습니다. 리터럴은 `1.0`, 변수는 `ToType(a, float)`로 씁니다.
 
 ### 실패할 수 있는 함수에 try 빠짐 — T0010
 
@@ -195,12 +195,12 @@ example.bbn:4:14: error[T0010]: 'fs::ReadFile' can fail; write 'try fs::ReadFile
 
 ```bbn
 void Main() {
-    str s = ToStr(1)
+    str s = ToType(1, str)
 }
 ```
 
 ```text
-example.bbn:2:13: error[T0023]: 'ToStr' returns an owned 'str'; receive it with '<-'
+example.bbn:2:13: error[T0023]: 'ToType' returns an owned 'str'; receive it with '<-'
 ```
 
 ```bbn
@@ -449,10 +449,10 @@ example.bbn:5:13: warning[W0001]: 'b' is a deep copy that is never modified; use
 | 코드 | 뜻 | 고치는 법 |
 |---|---|---|
 | R0001 | 이미 있는 이름 | 다른 이름을 씁니다. 안쪽 블록에서 바깥 이름을 가리는 것도 안 됩니다. 같은 `use`를 두 번 쓰지 않습니다. |
-| R0002 | 모르는 이름 | 오타를 고칩니다(비슷한 이름을 알려 줍니다). 라이브러리 함수면 `use`를 더합니다. |
+| R0002 | 모르는 이름 | 오타를 고칩니다(비슷한 이름을 알려 줍니다). 라이브러리 함수면 `use`를 더합니다. 0.0.4 전의 `ToInt(x)`, `ToStr(x)`는 `ToType(x, int)`, `ToType(x, str)`로 씁니다. |
 | R0003 | `Main`이 없음 | `void Main() { }`을 더합니다. |
-| R0004 | 모르는 타입 | 타입 이름을 고칩니다. |
-| R0005 | 함수가 아닌 것을 부름 | 구조체는 `S{...}`로 만듭니다. enum은 `Color.Red`처럼 값을 씁니다. 타입 변환은 `ToInt(x)`처럼 함수로 합니다. |
+| R0004 | 모르는 타입 | 타입 이름을 고칩니다. `ToType`의 두 번째 인자에는 `int`처럼 타입 이름을 씁니다. |
+| R0005 | 함수가 아닌 것을 부름 | 구조체는 `S{...}`로 만듭니다. enum은 `Color.Red`처럼 값을 씁니다. 타입 변환은 `ToType(x, int)`처럼 함수로 합니다. |
 | R0006 | 구조체가 아닌 것으로 `{...}` | 구조체 이름을 씁니다. |
 | R0008 | 반복 밖의 `break`/`continue` | `loop` 안에서만 씁니다. |
 | R0009 | 값이 아닌 것을 값으로 씀 | 함수는 `F(...)`로 부르고, 라이브러리는 `io::F(...)`로 씁니다. enum은 `Color.Red`처럼 값 하나를 씁니다. |
@@ -475,11 +475,11 @@ example.bbn:5:13: warning[W0001]: 'b' is a deep copy that is never modified; use
 
 | 코드 | 뜻 | 고치는 법 |
 |---|---|---|
-| T0001 | 타입이 맞지 않음 | 변환 함수를 씁니다(`ToFloat(a)`). 실수 자리의 정수 리터럴은 `1.0`. |
+| T0001 | 타입이 맞지 않음 | 변환 함수를 씁니다(`ToType(a, float)`). 실수 자리의 정수 리터럴은 `1.0`. |
 | T0002 | 정수 리터럴이 타입 범위를 넘음 | 메시지가 보여 주는 범위 안의 값을 쓰거나 더 큰 타입을 씁니다. |
 | T0003 | 그 타입에 쓸 수 없는 연산자 | 예: `str`에는 `+`가 없습니다. 비트 연산(`&` `\|` `^` `~` `<<` `>>`)은 정수에만 씁니다. |
 | T0004 | 인자 개수가 다름 | 선언을 보고 개수를 맞춥니다. |
-| T0005 | 변환·출력할 수 없는 타입 | `ToInt`는 숫자와 `str`, `ToStr`은 숫자와 `bool`. 구조체는 필드를 따로 출력합니다. |
+| T0005 | 변환·출력할 수 없는 타입 | `ToType(x, int)`·`ToType(x, float)`는 숫자와 `str`, `ToType(x, str)`은 숫자와 `bool`, enum은 `int`로만. 구조체는 필드를 따로 출력합니다. |
 | T0006 | 그런 메서드가 없음 | 필드면 `()` 없이 씁니다. 배열에 더하기는 `Push`, 문자열에 붙이기는 `Append`입니다. |
 | T0007 | 그런 필드가 없음 | 메서드면 `()`를 붙여 부릅니다. |
 | T0008 | 인덱스로 쓸 수 없는 타입 | `str`은 `s.ByteAt(i)`를 씁니다. |
@@ -497,7 +497,7 @@ example.bbn:5:13: warning[W0001]: 'b' is a deep copy that is never modified; use
 | T0020 | `Drop`이 있는 값을 `=`로 복사 | `<-`로 옮깁니다. |
 | T0021 | `Main` 모양이 틀림 | `void Main()` 또는 `void \| Fail Main()`. 매개변수는 없습니다. |
 | T0022 | 대입할 수 없는 곳 (상수 포함) / `free`에 변수가 아님 / 상수나 호출 결과에 `Append`, `Push` | 변수, 필드, 원소에만 대입합니다. 상수는 바꿀 수 없으니 변수에 담아 씁니다. |
-| T0023 | 새 소유 값을 `=`로 받음 | `<-`로 받습니다: `str s <- ToStr(1)`. |
+| T0023 | 새 소유 값을 `=`로 받음 | `<-`로 받습니다: `str s <- ToType(1, str)`. |
 | T0024 | 메모리를 소유하지 않는 값에 `<-` / `free` | `=`를 씁니다. `free`는 필요 없습니다. |
 | T0025 | 새 값에 `<-` | `<-`는 변수나 호출 결과에서 옮길 때만. 리터럴은 `=`. |
 | T0026 | `Drop` 모양이 틀림 | `mut void Drop()`으로 씁니다. |
@@ -548,7 +548,7 @@ example.bbn:5:13: warning[W0001]: 'b' is a deep copy that is never modified; use
 | `integer overflow in '+'` | 정수 넘침 | 더 큰 타입(`i64`)을 쓰거나 값의 범위를 확인합니다. |
 | `division by zero` | 0으로 나누기, `%` | 나누기 전에 0인지 확인합니다. |
 | `shift count out of range for '<<' (must be 0 to N)` | 미는 횟수가 음수이거나 타입 비트 수 이상 | 횟수를 0~N 안으로 맞춥니다. |
-| `value N out of range for 'T'` | `ToU8(300)`처럼 변환 범위 밖 | 범위를 확인한 뒤 변환합니다. |
+| `value N out of range for 'T'` | `ToType(300, u8)`처럼 변환 범위 밖 | 범위를 확인한 뒤 변환합니다. |
 | `cannot convert "..." to 'int'` | 숫자가 아닌 문자열 변환 | 입력을 확인합니다. 앞뒤 공백은 괜찮습니다. |
 | `no more input` | 입력이 끝났는데 `io::Scan()` | 입력 개수를 확인합니다. |
 | `Split separator is empty` | `text::Split(s, "")` | 빈 구분자는 쓸 수 없습니다. |
@@ -567,7 +567,7 @@ example.bbn:3:13: runtime error: integer overflow in '+'
 
 ```bbn
 void Main() {
-    int a = ToInt("12a")
+    int a = ToType("12a", int)
 }
 ```
 

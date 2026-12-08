@@ -6,6 +6,6 @@
 6:27 STR : str
 7:16 METHOD_CALL PrintLn : void
 7:28 NAME c : Color
-7:31 CALL ToInt : int
-7:37 NAME c : Color
+7:31 CALL ToType : int
+7:38 NAME c : Color
 exit: 0

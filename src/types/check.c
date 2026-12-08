@@ -88,10 +88,10 @@ static bool expect(Checker *c, NodeId at, TypeId got, TypeId want) {
     if (want == T_FLOAT && is_int_lit(c, at))
         diag_error(c->diags, nd(c, at)->span, "T0001", "cannot use 'int' as 'float'; write '%s.0'", src_text(c, at));
     else if (type_is_numeric(got) && type_is_numeric(want))
-        diag_error(c->diags, nd(c, at)->span, "T0001", "cannot use '%s' as '%s'; convert with '%s(%s)'", g, w,
-                   type_conversion_name(want), src_text(c, at));
+        diag_error(c->diags, nd(c, at)->span, "T0001", "cannot use '%s' as '%s'; convert with 'ToType(%s, %s)'", g, w,
+                   src_text(c, at), w);
     else if (kind_of(c, got) == TY_ENUM && want == T_INT)
-        diag_error(c->diags, nd(c, at)->span, "T0001", "cannot use '%s' as 'int'; get its position with 'ToInt(%s)'", g,
+        diag_error(c->diags, nd(c, at)->span, "T0001", "cannot use '%s' as 'int'; get its position with 'ToType(%s, int)'", g,
                    src_text(c, at));
     else
         diag_error(c->diags, nd(c, at)->span, "T0001", "cannot use '%s' as '%s'", g, w);
@@ -274,6 +274,54 @@ static TypeId call_user(Checker *c, NodeId at, const Node *call, NodeId fn) {
     return c->decl_type[decl_of(c, fn)];
 }
 
+/* ToType(값, 타입). 바꿀 수 있는 것: 숫자 ↔ 숫자 (정수는 범위 검사), str → int·float (해석, 실패는 실행 중 오류),
+ * 숫자·bool → str, enum → int (순서 번호). */
+static TypeId to_type(Checker *c, NodeId id) {
+    const Node *n = nd(c, id);
+    if (n->count != 2) {
+        diag_error(c->diags, n->span, "T0004", "'ToType' takes 2 arguments, a value and a type, but %u %s given",
+                   n->count, n->count == 1 ? "was" : "were");
+        if (n->count) expr(c, arg_value(c, n, 0), 0, 0);
+        return T_ERROR;
+    }
+    NodeId v = arg_value(c, n, 0), tn = arg_value(c, n, 1);
+    TypeId t = expr(c, v, 0, 0);
+    DeclId td = decl_of(c, tn);
+    if (!td) return T_ERROR; /* resolve가 알렸다 */
+    const Decl *tdl = decl(c, td);
+    TypeId to = tdl->kind == D_BUILTIN ? type_of_builtin(tdl->builtin)
+                : tdl->kind == D_STRUCT ? type_struct(&c->tt, td)
+                                        : type_enum(&c->tt, td);
+    const char *tos = ts(c, to);
+    if (tdl->kind != D_BUILTIN || to == T_BOOL) {
+        if (tdl->kind == D_ENUM)
+            diag_error(c->diags, nd(c, tn)->span, "T0005",
+                       "'ToType' cannot convert to enum '%s'; write a value like '%s.%s'", tos, tos,
+                       sym(c, nd(c, ast_child(c->ast, nd(c, tdl->node), 0))->name));
+        else
+            diag_error(c->diags, nd(c, tn)->span, "T0005",
+                       "'ToType' cannot convert to '%s'; it converts to a number or 'str'%s", tos,
+                       to == T_BOOL ? " (for a bool, compare: 'x != 0')" : "");
+        return T_ERROR;
+    }
+    if (t == T_ERROR) return to;
+    const char *froms = ts(c, t);
+    bool ok;
+    if (to == T_STR) ok = type_is_numeric(t) || t == T_BOOL;
+    else if (kind_of(c, t) == TY_ENUM) ok = to == T_INT;
+    else if (t == T_STR) ok = to == T_INT || to == T_FLOAT;
+    else ok = type_is_numeric(t);
+    if (!ok) {
+        const char *hint = "";
+        if (t == to) hint = "; it is already a 'str', copy it with 'str y = x'";
+        else if (t == T_BOOL) hint = "; a bool does not convert to a number, use 'if'";
+        else if (kind_of(c, t) == TY_ENUM) hint = "; an enum converts only to 'int' (its position)";
+        else if (t == T_STR) hint = "; a str converts to 'int' or 'float', then convert that";
+        diag_error(c->diags, nd(c, v)->span, "T0005", "'ToType' cannot convert '%s' to '%s'%s", froms, tos, hint);
+    }
+    return to;
+}
+
 static TypeId call_builtin(Checker *c, NodeId id, Builtin b) {
     const Node *n = nd(c, id);
     const char *name = sym(c, n->name);
@@ -288,49 +336,7 @@ static TypeId call_builtin(Checker *c, NodeId id, Builtin b) {
                            ts(c, t));
         }
         return T_VOID;
-    case BI_TOINT:
-    case BI_TOI8:
-    case BI_TOI16:
-    case BI_TOI32:
-    case BI_TOI64:
-    case BI_TOU8:
-    case BI_TOU16:
-    case BI_TOU32:
-    case BI_TOU64:
-    case BI_TOFLOAT: {
-        TypeId to = type_of_builtin(builtin_conversion_target(b));
-        if (n->count != 1) {
-            diag_error(c->diags, n->span, "T0004", "'%s' takes 1 argument, but %u %s given", name, n->count,
-                       n->count == 1 ? "was" : "were");
-            args_unchecked(c, n);
-            return to;
-        }
-        NodeId v = arg_value(c, n, 0);
-        TypeId t = expr(c, v, 0, 0);
-        bool takes_str = b == BI_TOINT || b == BI_TOFLOAT; /* 문자열 해석 (실패는 런타임 오류) */
-        if (b == BI_TOINT && kind_of(c, t) == TY_ENUM) return to; /* 순서 번호 */
-        if (t != T_ERROR && kind_of(c, t) == TY_ENUM)
-            diag_error(c->diags, nd(c, v)->span, "T0005", "'%s' cannot convert '%s'; use 'ToInt' for its position",
-                       name, ts(c, t));
-        else if (t != T_ERROR && !type_is_numeric(t) && !(takes_str && t == T_STR))
-            diag_error(c->diags, nd(c, v)->span, "T0005", "'%s' cannot convert '%s'; it takes a number%s", name,
-                       ts(c, t), takes_str ? " or a str" : "");
-        return to;
-    }
-    case BI_TOSTR: {
-        if (n->count != 1) {
-            diag_error(c->diags, n->span, "T0004", "'%s' takes 1 argument, but %u %s given", name, n->count,
-                       n->count == 1 ? "was" : "were");
-            args_unchecked(c, n);
-            return T_STR;
-        }
-        NodeId v = arg_value(c, n, 0);
-        TypeId t = expr(c, v, 0, 0);
-        if (t != T_ERROR && !type_is_numeric(t) && t != T_BOOL)
-            diag_error(c->diags, nd(c, v)->span, "T0005", "'ToStr' cannot convert '%s'; it takes a number or a bool",
-                       ts(c, t));
-        return T_STR;
-    }
+    case BI_TOTYPE: return to_type(c, id);
     default:
         args_unchecked(c, n);
         return T_ERROR;

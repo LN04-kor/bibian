@@ -19,10 +19,10 @@
 17:27 INT 0 : int
 18:16 FAIL : Fail
 18:21 STR : str
-20:12 CALL ToInt : int
-20:18 NAME text : str
-20:18 METHOD_CALL ByteAt : u8
-20:30 INT 0 : int
+20:12 CALL ToType : int
+20:19 NAME text : str
+20:19 METHOD_CALL ByteAt : u8
+20:31 INT 0 : int
 23:13 FUNC Run : void | Fail
 24:9 VAR text : str
 24:17 TRY : str

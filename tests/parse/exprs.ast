@@ -49,9 +49,11 @@ FILE 1:1
       VAR 9:10 t bool
         init: BOOL 9:14 true
       VAR 10:9 n int
-        init: CALL 10:13 ToInt
-          ARG 10:19
-            NAME 10:19 c
+        init: CALL 10:13 ToType
+          ARG 10:20
+            NAME 10:20 c
+          ARG 10:23
+            NAME 10:23 int
       VAR 11:9 m int
         init: METHOD_CALL 11:13 Len
           recv: FIELD_ACCESS 11:13 scores

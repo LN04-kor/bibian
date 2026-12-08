@@ -1,5 +1,5 @@
 void Main() {
-    i32 a = ToI32("7")
-    str s <- ToStr("x")
-    int b = ToInt(true)
+    i32 a = ToType("7", i32)
+    str s <- ToType("x", str)
+    int b = ToType(true, int)
 }

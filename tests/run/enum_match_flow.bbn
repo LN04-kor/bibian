@@ -20,7 +20,7 @@ void Main() {
             else { }
         }
         total = total + Score(plan[i])
-        io::PrintLn(i, " ", plan[i], " ", ToInt(plan[i]))
+        io::PrintLn(i, " ", plan[i], " ", ToType(plan[i], int))
     }
     io::PrintLn("total ", total)
 }

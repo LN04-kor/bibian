@@ -13,9 +13,9 @@ void Main() {
     io::PrintLn(a + b, " ", a - b, " ", a * b, " ", a / b, " ", a % b)
     io::PrintLn(-a / b, " ", -a % b)
     float x = 1.5
-    io::PrintLn(x * 2.0, " ", ToFloat(a) / 2.0, " ", ToInt(-2.7))
+    io::PrintLn(x * 2.0, " ", ToType(a, float) / 2.0, " ", ToType(-2.7, int))
     u8 c = 255
-    io::PrintLn(c, " ", ToU8(65), " ", ToI8(-128))
+    io::PrintLn(c, " ", ToType(65, u8), " ", ToType(-128, i8))
     bool t = a > b && !(b == 3)
     io::PrintLn(t, " ", a >= 7 || false)
     io::PrintLn(Fib(20))

@@ -4,6 +4,6 @@ void Main() {
     Color c = Color.Green
     match (c) {
         Red { io::PrintLn("r") }
-        else { io::PrintLn(c, ToInt(c)) }
+        else { io::PrintLn(c, ToType(c, int)) }
     }
 }

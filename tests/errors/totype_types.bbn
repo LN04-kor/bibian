@@ -1,0 +1,18 @@
+struct Point {
+    int x
+}
+
+enum Color {
+    Red
+}
+
+void Main() {
+    int a = ToType(1.5)
+    int b = ToType(1.5, int, 2)
+    bool c = ToType(1, bool)
+    Point p = ToType(1, Point)
+    Color k = ToType(0, Color)
+    str s = "x"
+    str t <- ToType(s, str)
+    int e = ToType(true, int)
+}

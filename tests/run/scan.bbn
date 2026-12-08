@@ -3,7 +3,7 @@ use std::io
 void Main() {
     io::Print("name: ")
     str n <- io::Scan()
-    int a = ToInt(io::Scan())
+    int a = ToType(io::Scan(), int)
     str empty <- io::Scan()
     str k <- io::Scan()
     io::PrintLn("hi ", n, " ", a + 1, " ", empty.ByteLen(), " ", k)

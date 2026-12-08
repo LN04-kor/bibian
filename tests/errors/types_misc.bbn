@@ -40,8 +40,8 @@ void Main(int x) {
     P p = P{x: 1, x: 2}
     Name()
     str u = Name()
-    bool z = ToU8(1) == 1
-    int q = ToInt("5")
+    bool z = ToType(1, u8) == 1
+    int q = ToType("5", int)
     io::PrintLn(p)
     return 1
 }

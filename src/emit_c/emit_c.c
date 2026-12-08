@@ -493,6 +493,41 @@ static void emit_call(Emit *e, const IrInst *in) {
         emit_convert(e, in);
         return;
     }
+    if (in->builtin == BI_MIN || in->builtin == BI_MAX) {
+        Buf b = {0};
+        vs(e, &in->args[0].val, &a);
+        vs(e, &in->args[1].val, &b);
+        line(e, "{");
+        e->depth++;
+        line(e, "%s bbn_x = %s, bbn_y = %s;", ts(e, in->dst.type, &w), a.data, b.data);
+        line(e, "%s = bbn_x %s bbn_y ? bbn_x : bbn_y;", ps(e, &in->dst, &r), in->builtin == BI_MIN ? "<=" : ">=");
+        e->depth--;
+        line(e, "}");
+        buf_free(&b);
+        goto done;
+    }
+    if (in->builtin == BI_ABS) {
+        TypeId t = in->dst.type;
+        vs(e, &in->args[0].val, &a);
+        ps(e, &in->dst, &r);
+        if (t == T_FLOAT) {
+            line(e, "%s = __builtin_fabs(%s);", r.data, a.data);
+        } else {
+            Buf ty = {0}, wh = {0};
+            where(e, in->span, &wh);
+            buf_putc(&wh, '\0');
+            line(e, "{");
+            e->depth++;
+            line(e, "%s bbn_x = %s;", ts(e, t, &ty), a.data);
+            line(e, "if (bbn_x == %s) bbn_panic(%s, \"integer overflow in 'Abs'\");", int_min(t), wh.data);
+            line(e, "%s = (%s)(bbn_x < 0 ? -bbn_x : bbn_x);", r.data, ty.data);
+            e->depth--;
+            line(e, "}");
+            buf_free(&ty);
+            buf_free(&wh);
+        }
+        goto done;
+    }
     if (in->method) { /* 내장 메서드 */
         const char *m = sym(e, in->method);
         ps(e, &in->recv, &r);
@@ -505,6 +540,13 @@ static void emit_call(Emit *e, const IrInst *in) {
             line(e, "%s = bbn_byte_at(&(%s), (int64_t)(%s), %s);", ps(e, &in->dst, &d), r.data,
                  vs(e, &in->args[0].val, &a), w.data);
             buf_free(&d);
+        } else if (strcmp(m, "Sort") == 0) {
+            TypeId et = ti(e, in->recv.type)->elem;
+            const char *cmp = et == T_STR ? "str" : et == T_FLOAT ? "f" : is_signed(et) ? "s" : "u";
+            Buf ty = {0};
+            line(e, "if ((%s).len > 1) qsort((%s).ptr, (size_t)(%s).len, sizeof(%s), bbn_cmp_%s%u);", r.data, r.data,
+                 r.data, ts(e, et, &ty), cmp, et == T_STR || et == T_FLOAT ? 0u : int_bits(et));
+            buf_free(&ty);
         } else if (strcmp(m, "Append") == 0) {
             line(e, "bbn_str_append(&(%s), %s);", r.data, vs(e, &in->args[0].val, &a));
         } else if (strcmp(m, "Push") == 0) {

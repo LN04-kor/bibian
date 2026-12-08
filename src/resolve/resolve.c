@@ -71,7 +71,7 @@ typedef struct {
 } Resolver;
 
 static const char *const BUILTIN_NAMES[BI_COUNT] = {
-    [BI_PRINT] = "Print", [BI_PRINTLN] = "PrintLn", [BI_TOTYPE] = "ToType", [BI_TOSTR] = "ToStr",
+    [BI_PRINT] = "Print", [BI_PRINTLN] = "PrintLn", [BI_MIN] = "Min", [BI_MAX] = "Max", [BI_ABS] = "Abs", [BI_TOTYPE] = "ToType", [BI_TOSTR] = "ToStr",
     [BI_TOINT] = "ToInt", [BI_TOI8] = "ToI8",       [BI_TOI16] = "ToI16",     [BI_TOI32] = "ToI32",
     [BI_TOI64] = "ToI64", [BI_TOU8] = "ToU8",       [BI_TOU16] = "ToU16",     [BI_TOU32] = "ToU32",
     [BI_TOU64] = "ToU64", [BI_TOFLOAT] = "ToFloat", [BI_INT] = "int",         [BI_I8] = "i8",

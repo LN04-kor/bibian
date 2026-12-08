@@ -1,0 +1,27 @@
+use std::io
+
+void Main() {
+    i32 a = -5
+    io::PrintLn(Min(a, 3), " ", Max(3, a), " ", Abs(a), " ", Abs(-2.5), " ", Min(1.5, 0.5))
+    u8 b = 200
+    io::PrintLn(Max(b, 7), " ", Min(10, 20))
+    int[] xs = [5, -1, 3, 9223372036854775807, -9223372036854775807 - 1, 0]
+    xs.Sort()
+    io::PrintLn(xs[0], " ", xs[1], " ", xs[5])
+    u64[] us = [18446744073709551615, 0, 7]
+    us.Sort()
+    io::PrintLn(us[0], " ", us[2])
+    float[] fs = [2.5, -1.0, 0.0]
+    fs.Sort()
+    io::PrintLn(fs[0], " ", fs[2])
+    str[] ss = ["pear", "apple", "app", "", "한글"]
+    ss.Sort()
+    loop range(int i = 0 until ss.Len()) {
+        io::Print("[", ss[i], "]")
+    }
+    io::PrintLn()
+    str[] none = []
+    none.Sort()
+    i8 m = -128
+    io::PrintLn(Abs(m))
+}

@@ -1,0 +1,9 @@
+void Order(int[] xs) {
+    xs.Sort()
+}
+
+void Main() {
+    int[] xs = [2, 1]
+    free(xs)
+    xs.Sort()
+}

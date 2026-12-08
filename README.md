@@ -5,6 +5,14 @@ bibian은 비용이 코드에 그대로 드러나는 작은 시스템 프로그�
 
 > 아직 사전 출시(pre-release) 단계입니다. 문법과 명령은 바뀔 수 있습니다.
 
+## 문서
+
+| 문서 | 내용 |
+|---|---|
+| [INSTALL.md](docs/INSTALL.md) | 설치, 명령, 환경 변수, 설치 문제 해결, 제거 |
+| [GRAMMAR.md](docs/GRAMMAR.md) | 언어 문법 전체와 표준 라이브러리 |
+| [ERRORS.md](docs/ERRORS.md) | 오류 메시지와 고치는 법 (컴파일, 실행 중, C 컴파일러, 명령) |
+
 ## 설치
 
 ### Windows (10 버전 1903 이상, 11)
@@ -47,16 +55,41 @@ irm https://raw.githubusercontent.com/LN04-kor/bibian/release/install.ps1 | iex
 `hello.bbn`:
 
 ```
-use std.io
+use std::io
 
 void Main() {
-    io.PrintLn("hello, bibian")
+    io::PrintLn("hello, bibian")
 }
 ```
 
 ```sh
 bbnc run hello.bbn
 ```
+
+### 입력 받기
+
+`io::Scan()`은 엔터까지 한 줄을 읽습니다. 숫자는 `ToType(s, int)`, `ToType(s, float)`로 바꿉니다. 한 줄에 여러 값을 넣으면 `text::Split`으로 나눕니다.
+
+```
+use std::io
+use std::text
+
+void Main() {
+    io::Print("나이: ")
+    int age = ToType(io::Scan(), int)
+    io::PrintLn("내년에 ", age + 1, "살")
+
+    io::Print("숫자들: ")
+    str[] w <- text::Split(io::Scan(), " ")
+    int sum = 0
+    loop range(int i = 0 until w.Len()) {
+        sum = sum + ToType(w[i], int)
+    }
+    io::PrintLn("합계 ", sum)
+}
+```
+
+숫자가 아닌 값을 넣거나 입력이 끝났는데 읽으면 프로그램은 오류 위치를 알려 주고 끝납니다.
 
 ## 자주 쓰는 명령
 
@@ -73,6 +106,7 @@ bbnc run hello.bbn
 
 - **`bbnc`를 찾을 수 없다고 나옴**: 설치 후 새 터미널(새 PowerShell 창)을 엽니다. 그래도 안 되면 `bbnc doctor`가 알려 주는 폴더를 PATH에 넣습니다. Linux/macOS는 `~/.local/bin`입니다.
 - **C 컴파일러 오류**: `bbnc doctor`로 무엇이 빠졌는지 보고 `bbnc doctor --fix`로 설치합니다.
+- **"the compiled program could not be started" (Linux)**: 임시 폴더(`/tmp`)가 프로그램 실행을 막아 둔 경우입니다. `TMPDIR`을 다른 폴더로 바꾸거나 `bbnc build`로 만든 뒤 직접 실행합니다.
 - **Windows "PC 보호" 창**: 서명되지 않은 프로그램이라 뜹니다. **추가 정보 → 실행**을 누릅니다.
 - **macOS에서 "확인되지 않은 개발자"**: 시스템 설정 → 개인정보 보호 및 보안에서 **그래도 열기**를 누릅니다.
 - **Smart App Control(스마트 앱 컨트롤)이 켜진 Windows**: 지금은 지원하지 않습니다. 서명되지 않은 bbnc와 bbnc가 만든 프로그램이 막힙니다.

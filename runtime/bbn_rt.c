@@ -38,6 +38,10 @@ BBN_FN void bbn_rt_console_init(void) {
 BBN_FN void bbn_rt_console_init(void) {}
 #endif
 
+/* main의 인자 (std::os Args가 읽는다) */
+static int bbn_rt_argc;
+static char **bbn_rt_argv;
+
 /* 문자열: cap < 0이면 리터럴(정적 버퍼)이라 해제하지 않는다 */
 typedef struct {
     char *ptr;

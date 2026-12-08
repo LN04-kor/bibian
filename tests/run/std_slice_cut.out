@@ -1,0 +1,2 @@
+std_slice_cut.bbn:5:14: runtime error: Slice 0 to 2 cuts a character in the middle
+exit: 101

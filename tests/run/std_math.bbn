@@ -1,0 +1,6 @@
+use std::io
+use std::math
+
+void Main() {
+    io::PrintLn(math::Sqrt(16.0), " ", math::Sqrt(2.0), " ", math::Pow(2.0, 10.0), " ", math::Pow(9.0, 0.5))
+}

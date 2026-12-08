@@ -1,0 +1,10 @@
+use std::io
+use std::os
+
+void Main() {
+    str[] a <- os::Args()
+    io::PrintLn(a.Len())
+    loop range(int i = 0 until a.Len()) {
+        io::PrintLn("[", a[i], "]")
+    }
+}

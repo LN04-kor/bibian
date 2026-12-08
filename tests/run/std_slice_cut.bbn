@@ -1,0 +1,7 @@
+use std::io
+use std::text
+
+void Main() {
+    str s <- text::Slice("세계", 0, 2)
+    io::PrintLn(s)
+}

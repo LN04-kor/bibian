@@ -1,0 +1,6 @@
+use std::io
+use std::math
+
+void Main() {
+    io::PrintLn(math::Sqrt(-1.0))
+}

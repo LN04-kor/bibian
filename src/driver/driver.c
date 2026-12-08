@@ -373,6 +373,7 @@ static int build_and_run(const Ir *ir, const Options *o) {
     argv[n++] = "-o";
     argv[n++] = (char *)target;
     argv[n++] = cfile;
+    argv[n++] = "-lm"; /* std::math (sqrt, pow). gcc·clang 모두 받고, 쓰지 않으면 링크되지 않는다 */
     argv[n] = NULL;
     char errfile[1100];
     snprintf(errfile, sizeof errfile, "%s/cc.err", dir);

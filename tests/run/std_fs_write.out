@@ -1,0 +1,4 @@
+line 1
+줄 2
+failed: no such folder for 'no_such_dir/x.txt'
+exit: 0

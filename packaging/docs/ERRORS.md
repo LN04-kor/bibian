@@ -554,6 +554,12 @@ example.bbn:5:13: warning[W0001]: 'b' is a deep copy that is never modified; use
 | `cannot convert "..." to 'int'` | 숫자가 아닌 문자열 변환 | 입력을 확인합니다. 앞뒤 공백은 괜찮습니다. |
 | `no more input` | 입력이 끝났는데 `io::Scan()` | `loop (!io::AtEnd()) { ... }`처럼 먼저 확인합니다. |
 | `Split separator is empty` | `text::Split(s, "")` | 빈 구분자는 쓸 수 없습니다. |
+| `Find did not find the text; ...` | `text::Find`가 못 찾음 | 먼저 `text::Contains`로 확인합니다. |
+| `Slice A to B out of range for length L` | 범위 밖 `text::Slice` | `0 <= from <= to <= s.ByteLen()`을 지킵니다. |
+| `Slice A to B cuts a character in the middle` | UTF-8 글자 중간을 자름 | 글자 경계(예: `Find`가 돌려준 위치)에서 자릅니다. |
+| `Replace text to find is empty` | `text::Replace(s, "", x)` | 바꿀 텍스트를 비워 둘 수 없습니다. |
+| `Sqrt of a negative number` | 음수의 `math::Sqrt` | 0 이상인지 먼저 확인합니다. |
+| `Pow(x, y) is not a real number` | 음수의 분수 제곱 | 밑과 지수를 확인합니다. |
 | `out of memory` | 메모리 부족 | 데이터 크기를 줄입니다. |
 
 ```bbn

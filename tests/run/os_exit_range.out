@@ -1,0 +1,2 @@
+os_exit_range.bbn:4:5: runtime error: exit code 300 out of range (0 to 255)
+exit: 101

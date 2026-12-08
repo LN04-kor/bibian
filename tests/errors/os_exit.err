@@ -1,0 +1,4 @@
+os_exit.bbn:3:5: error[T0018]: 'NoReturn' must return a 'int' on every path; add a 'return' at the end
+os_exit.bbn:10:14: error[T0001]: cannot use 'float' as 'int'; convert with 'ToType(1.5, int)'
+os_exit.bbn:11:5: error[T0004]: 'os::Exit' takes 1 argument, but 0 were given
+exit: 1

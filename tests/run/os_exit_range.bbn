@@ -1,0 +1,5 @@
+use std::os
+
+void Main() {
+    os::Exit(300)
+}

@@ -877,6 +877,13 @@ static bool has_break(Checker *c, NodeId loop) {
     return false;
 }
 
+/* os::Exit(...) 호출: 돌아오지 않는다 */
+static bool is_exit_call(Checker *c, NodeId id) {
+    if (!id || nd(c, id)->kind != N_METHOD_CALL || !c->callee[id]) return false;
+    const Decl *d = decl(c, c->callee[id]);
+    return d->kind == D_FUNC && (nd(c, d->node)->flags & FF_EXTERN) && strcmp(sym(c, d->name), "Exit") == 0;
+}
+
 static bool terminates(Checker *c, NodeId id) {
     if (!id) return false;
     const Node *n = nd(c, id);
@@ -893,6 +900,7 @@ static bool terminates(Checker *c, NodeId id) {
         return n->count > 0;
     case N_LOOP_WHILE:
         return nd(c, n->a)->kind == N_BOOL && nd(c, n->a)->flags && !has_break(c, id);
+    case N_EXPR_STMT: return is_exit_call(c, n->a);
     default: return false;
     }
 }

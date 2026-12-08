@@ -1,0 +1,12 @@
+use std::os
+
+int NoReturn(int n) {
+    if (n > 0) {
+        os::Exit(1)
+    }
+}
+
+void Main() {
+    os::Exit(1.5)
+    os::Exit()
+}

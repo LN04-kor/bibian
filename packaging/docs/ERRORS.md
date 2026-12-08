@@ -547,7 +547,7 @@ example.bbn:5:13: warning[W0001]: 'b' is a deep copy that is never modified; use
 | `index N out of range for length L` | 배열·문자열 범위 밖 | `i < xs.Len()`을 먼저 확인합니다. |
 | `integer overflow in '+'` | 정수 넘침 | 더 큰 타입(`i64`)을 쓰거나 값의 범위를 확인합니다. |
 | `integer overflow in 'Abs'` | 가장 작은 음수의 `Abs` (`i8`의 -128 등) | 더 큰 타입으로 바꾼 뒤 `Abs`를 씁니다. |
-| `exit code N out of range (0 to 255)` | `int Main()`이 0~255 밖의 값을 돌려줌 | 종료 코드는 0~255로 정합니다. |
+| `exit code N out of range (0 to 255)` | `int Main()`이 0~255 밖의 값을 돌려주거나 `os::Exit`에 그런 값을 줌 | 종료 코드는 0~255로 정합니다. |
 | `division by zero` | 0으로 나누기, `%` | 나누기 전에 0인지 확인합니다. |
 | `shift count out of range for '<<' (must be 0 to N)` | 미는 횟수가 음수이거나 타입 비트 수 이상 | 횟수를 0~N 안으로 맞춥니다. |
 | `value N out of range for 'T'` | `ToType(300, u8)`처럼 변환 범위 밖 | 범위를 확인한 뒤 변환합니다. |

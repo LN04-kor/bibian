@@ -1,0 +1,29 @@
+use std::io
+use std::os
+
+struct Box {
+    str name
+
+    mut void Drop() {
+        io::PrintLn("drop ", name)
+    }
+}
+
+int Check(int n) {
+    if (n < 0) {
+        io::PrintLn("negative")
+        os::Exit(2)
+    }
+    return n
+}
+
+int Never() {
+    os::Exit(0)
+}
+
+void Main() {
+    Box b = Box{name: "b"}
+    io::PrintLn(Check(5))
+    io::PrintLn(Check(-1))
+    io::PrintLn("unreachable")
+}

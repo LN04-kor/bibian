@@ -1,4 +1,4 @@
-use_errors.bbn:2:1: error[R0011]: unknown library; available: std::fs, std::io, std::text
+use_errors.bbn:2:1: error[R0011]: unknown library; available: std::fs, std::io, std::os, std::text
 use_errors.bbn:3:25: error[R0012]: 'std::fs' has no function 'WriteFile'
 use_errors.bbn:4:1: error[R0001]: 'std::io' is already used at 1:1; keep one 'use' line
 use_errors.bbn:7:5: error[R0013]: 'Print' is not in the list of 'use std::io { ... }'; add it to the list

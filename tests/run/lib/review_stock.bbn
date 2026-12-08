@@ -1,0 +1,23 @@
+pub enum State { Ready, Empty }
+pub const int MASK = 0xF0
+pub struct Item {
+    str name
+    int qty
+    int price
+    State state
+}
+pub Item Make(str name, int qty, int price) {
+    return Item{name: name, qty: qty, price: price, state: State.Ready}
+}
+pub int Value(Item item) {
+    return item.qty * item.price
+}
+pub str Label(State state) {
+    match (state) {
+        Ready { return "ready" }
+        Empty { return "empty" }
+    }
+}
+pub int Flags(int value) {
+    return (value & MASK) >> 4
+}

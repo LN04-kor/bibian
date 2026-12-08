@@ -1,0 +1,20 @@
+use std::io
+use "lib/review_stock.bbn"
+
+void Main() {
+    review_stock::Item[] items = [
+        review_stock::Make("bolt", 3, 120),
+        review_stock::Make("nut", 5, 40)
+    ]
+    review_stock::Item[] snapshot = items
+    items[0].qty = 4
+    review_stock::Item[] moved <- items
+    int total = 0
+    loop range(int i = 0 until moved.Len()) {
+        total = total + review_stock::Value(moved[i])
+    }
+    io::PrintLn(snapshot[0].qty, " ", moved[0].qty)
+    io::PrintLn(total)
+    io::PrintLn(review_stock::Label(moved[0].state))
+    io::PrintLn(review_stock::Flags(0xA0))
+}

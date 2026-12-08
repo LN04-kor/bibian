@@ -252,7 +252,10 @@ static NodeId simple_statement(Parser *p) {
     }
     if (!is_call(p, e)) {
         const Node *x = p_get(p, e);
-        if (x->kind == N_BINARY && x->flags == TK_EQEQ && p_get(p, x->a)->kind == N_NAME && p_get(p, x->b)->kind == N_NAME)
+        if (x->kind == N_NAME && x->a)
+            p_error(p, x->span, "P0010", "only calls and assignments can be statements; to call it write '%s::%s(...)'",
+                    sym_str(p->in, p_get(p, x->a)->name), sym_str(p->in, x->name));
+        else if (x->kind == N_BINARY && x->flags == TK_EQEQ && p_get(p, x->a)->kind == N_NAME && p_get(p, x->b)->kind == N_NAME)
             p_error(p, x->span, "P0010",
                     "only calls and assignments can be statements; did you mean '%s = %s'?",
                     sym_str(p->in, p_get(p, x->a)->name), sym_str(p->in, p_get(p, x->b)->name));
@@ -299,6 +302,9 @@ static NodeId statement(Parser *p) {
         return free_stmt(p);
     case TK_MATCH:
         return match_stmt(p);
+    case TK_CONST:
+        p_error(p, t->span, "P0030", "'const' goes at the top level, outside functions; use a variable here");
+        return 0;
 
     default:
         return simple_statement(p);

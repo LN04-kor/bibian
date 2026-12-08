@@ -1,0 +1,3 @@
+const_names.bbn:3:12: error[P0030]: a constant needs '=' and a value, like 'const int K = 100'
+const_names.bbn:5:5: error[P0030]: 'const' goes at the top level, outside functions; use a variable here
+exit: 1

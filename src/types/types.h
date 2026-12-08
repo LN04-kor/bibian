@@ -10,6 +10,8 @@
  *   - 소유 값을 돌려주는 호출은 `<-`로 받는다. `<-`는 소유 타입에만, 변수나 호출에서만.
  *   - Drop이 있는 값(또는 그런 값을 품은 값)은 `=`로 복사할 수 없다.
  *   - 반복 변수는 읽기 전용.
+ *   - const는 컴파일할 때 계산한다: 리터럴, 다른 const, enum 값, 연산자만. 넘침·0 나누기는 컴파일 오류.
+ *     const는 리터럴처럼 다룬다: 대입·이동·free의 대상이 아니다.
  *   - enum 값은 ==, != 로만 비교하고, ToInt로 순서 번호를 얻는다. match는 enum만 받고 모든 값을 다뤄야 한다
  *     (else가 있으면 나머지). 갈래의 값 이름은 대상 enum에서 찾는다.
  * 이동 상태, 빌림, mut 검사는 own 단계가 한다. */
@@ -53,11 +55,20 @@ typedef struct {
 
 typedef struct TypeTable TypeTable;
 
+/* const의 값 (컴파일할 때 계산). 정수·enum은 bits (부호 있으면 2의 보수), float는 f, bool은 bits, str은 str */
+typedef struct {
+    bool ok; /* 계산에 성공했다 (오류가 있으면 false) */
+    uint64_t bits;
+    double f;
+    Sym str;
+} ConstValue;
+
 typedef struct {
     const TypeTable *table;
     TypeId *expr_type; /* NodeId → 식의 타입 (try는 풀린 타입). 식이 아니면 0 */
     TypeId *decl_type; /* DeclId → 변수·매개변수·필드의 타입, 함수·메서드는 반환 타입 */
     DeclId *callee;    /* NodeId(N_CALL, N_METHOD_CALL) → 부른 함수·메서드·내장 함수 선언 */
+    ConstValue *consts; /* DeclId(D_CONST) → 값 */
     size_t node_count;
     uint32_t decl_count;
 } Typed;
@@ -68,6 +79,8 @@ Typed *types_file(Arena *arena, const Ast *ast, const Resolved *res, const Sourc
 TypeId typed_expr(const Typed *t, NodeId node);
 TypeId typed_decl(const Typed *t, DeclId decl);
 DeclId typed_callee(const Typed *t, NodeId call);
+/* const 선언의 값 (const가 아니면 ok가 false인 값) */
+const ConstValue *typed_const(const Typed *t, DeclId decl);
 
 const TypeInfo *type_info(const TypeTable *tt, TypeId id);
 /* TypeId는 0..type_count-1 */

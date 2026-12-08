@@ -83,6 +83,9 @@
 | T0028 | 'S' contains itself through 'f'; use an array like 'S[]' | 6 |
 | T0029 | the result of 'F' owns memory and would be thrown away | 6 |
 | T0030 | 'match' takes an enum value, but this is 'int' | enum |
+| T0034 | a constant can only use literals, other constants, enum values and operators / a constant can be a number, 'bool', 'str' or an enum | const |
+| T0035 | constant 'A' depends on itself / is at the end of a chain of more than 1000 constants | const |
+| T0036 | this constant overflows 'int' / division by zero in a constant | const |
 | T0031 | enum 'Color' has no value 'X' (match 갈래) | enum |
 | T0032 | 'Red' is already handled at L:C | enum |
 | T0033 | 'match' does not handle 'Green', 'Blue'; add them or an 'else' (5개까지, 나머지는 'and N more') | enum |
@@ -95,6 +98,7 @@
 | P0026 | a public region is already open / 'pubEOF' has no 'pubSOF' before it / 'pubSOF' and 'pubEOF' go at the top level | 0.0.3-alpha.2 |
 | P0027 | 'pubSOF' is never closed; add 'pubEOF' after the last public declaration | 0.0.3-alpha.2 |
 | P0028 | an enum needs at least one value / expected a value name in the enum / expected ',' between enum values | enum |
+| P0030 | a constant needs '=' and a value / 'const' goes at the top level, outside functions | const |
 | P0029 | 'else' must be the last case / 'match' needs at least one case / put each case on its own line / expected a value name or 'else' / expected '{' to start the case | enum |
 | R0011 | unknown library; available: std::fs, std::io, std::text | 6+ |
 | R0012 | 'std::io' has no function 'X' / library 'geo' (lib/geo.bbn) has no function 'X' (struct, 목록 항목) | 6+ |
@@ -111,6 +115,8 @@
 | R0023 | library name 'x' is already used at L:C; two libraries in one file need different names (rename one file) | 0.0.3-alpha.2 |
 | R0024 | pub function/struct 'F' uses 'S', which is not pub; mark 'struct S' (또는 'enum S') pub too | 0.0.3-alpha.2 |
 | R0025 | enum 'Color' has no value 'X'[; did you mean 'Y'?] | enum |
+| (R0009/R0012/R0020/R0013 추가 문구) | 'geo::F' is a function; call it with ... / library 'geo' has no constant 'X' / 'std::io' has no function or constant 'X' | const |
+| (T0022 추가 문구) | 'MAX' is a constant and cannot be changed; use a variable | const |
 | O0001 | 'a' was moved/freed at L:C and cannot be used; assign a new value first[ (moved in one branch) / (moved in a previous iteration)] | 7 |
 | O0002 | parameter 's' takes ownership; write 'F(<-a)' | 7 |
 | O0003 | parameter 's' only borrows; remove '<-' / 'PrintLn' only borrows its arguments | 7 |

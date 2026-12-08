@@ -1,0 +1,15 @@
+FILE 1:1
+  CONST 1:15 pub MAX int
+    init: INT 1:21 100
+  CONST 2:13 HALF float
+    init: BINARY 2:20 *
+      UNARY 2:20 -
+        FLOAT 2:21 0.5
+      FLOAT 2:27 2.0
+  FUNC 3:6 Main -> void
+    body: BLOCK 3:13
+      VAR 4:9 x int
+        init: BINARY 4:13 +
+          NAME 4:13 MAX
+          NAME 4:19 geo::LIMIT
+exit: 0

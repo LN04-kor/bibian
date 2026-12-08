@@ -9,6 +9,7 @@ static const char *const KIND_NAMES[N_KIND_COUNT] = {
     [N_FIELD] = "FIELD",
     [N_ENUM] = "ENUM",
     [N_ENUM_VALUE] = "ENUM_VALUE",
+    [N_CONST] = "CONST",
     [N_MATCH] = "MATCH",
     [N_MATCH_ARM] = "ARM",
     [N_FUNC] = "FUNC",
@@ -143,9 +144,13 @@ static void node(Dumper *d, NodeId id, int depth, const char *label) {
         if (n->flags & ARM_ELSE) buf_puts(out, " else");
         break;
     case N_ENUM_VALUE:
+    case N_NAME:
+        buf_putc(out, ' ');
+        if (n->a) buf_printf(out, "%s::", sym_str(in, ast_node(d->ast, n->a)->name));
+        buf_puts(out, sym_str(in, n->name));
+        break;
     case N_USE_SEG:
     case N_USE_ITEM:
-    case N_NAME:
     case N_INT:
     case N_FLOAT:
     case N_CALL:
@@ -158,6 +163,9 @@ static void node(Dumper *d, NodeId id, int depth, const char *label) {
     case N_FIELD_INIT:
         buf_printf(out, " %s%s", sym_str(in, n->name), (n->flags & FIF_MOVE) ? " move" : "");
         break;
+    case N_CONST:
+        if (n->flags & F_PUB) buf_puts(out, " pub");
+        /* fall through */
     case N_FIELD:
     case N_PARAM:
     case N_VAR:
@@ -210,8 +218,11 @@ static void node(Dumper *d, NodeId id, int depth, const char *label) {
     case N_PARAM:
         break; /* 타입은 위 줄에 */
     case N_VAR:
+    case N_CONST:
         child(d, n->b, c, "init");
         break;
+    case N_NAME:
+        break; /* 라이브러리 이름은 위 줄에 */
     case N_FUNC:
     case N_METHOD:
         for (uint32_t i = 0; i < n->count; i++) node(d, ast_child(d->ast, n, i), c, NULL);

@@ -1,0 +1,8 @@
+const int MAX = 100
+const u8 B = 200
+const str NAME = "n"
+void Main() {
+    int x = MAX + 1
+    u8 b = B
+    str s = NAME
+}

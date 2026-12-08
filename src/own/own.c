@@ -260,6 +260,11 @@ static bool is_call(Own *o, NodeId id) {
     return k == N_CALL || k == N_METHOD_CALL;
 }
 
+/* const는 리터럴처럼 다룬다 (옮기거나 해제하는 자리가 아니다) */
+static bool is_const(Own *o, NodeId id) {
+    return nd(o, id)->kind == N_NAME && decl(o, decl_of(o, id))->kind == D_CONST;
+}
+
 /* `<-`로 넘기는 값: 변수면 옮긴다. 필드·원소는 O0004. */
 static void move_operand(Own *o, NodeId v) {
     const Node *n = nd(o, v);
@@ -339,7 +344,7 @@ static void args(Own *o, NodeId call) {
             NodeId v = a->a;
             if (nd(o, v)->kind == N_TRY) v = nd(o, v)->a;
             NodeKind k = nd(o, v)->kind;
-            if (k != N_NAME && k != N_FIELD_ACCESS && k != N_INDEX && !is_call(o, v)) {
+            if ((k != N_NAME && k != N_FIELD_ACCESS && k != N_INDEX && !is_call(o, v)) || is_const(o, v)) {
                 error_once(o, a->a, "O0006",
                            "'<-' moves from a variable or a call result; store the value in a variable first");
                 ex(o, a->a);
@@ -356,7 +361,7 @@ static void args(Own *o, NodeId call) {
 static void slot_value(Own *o, NodeId v, bool marked, NodeId at) {
     TypeId t = typed_expr(o->typed, v);
     NodeKind k = nd(o, v)->kind;
-    bool place = k == N_NAME || k == N_FIELD_ACCESS || k == N_INDEX;
+    bool place = (k == N_NAME || k == N_FIELD_ACCESS || k == N_INDEX) && !is_const(o, v);
     int len;
     const char *txt = text_of(o, v, &len);
     if (marked) {
@@ -516,7 +521,7 @@ static void var_decl(Own *o, NodeId id) {
     set_state(o, d, LIVE, id);
     NodeKind k = nd(o, v)->kind;
     if (!(n->flags & VF_MOVE) && tracked(o, d) && owned(o, typed_decl(o->typed, d)) &&
-        (k == N_NAME || k == N_FIELD_ACCESS || k == N_INDEX))
+        (k == N_NAME || k == N_FIELD_ACCESS || k == N_INDEX) && !is_const(o, v))
         o->copy_init[o->slot[d] - 1] = v;
 }
 

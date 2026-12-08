@@ -1,0 +1,6 @@
+const_lib.bbn:4:13: error[R0020]: 'SECRET' is not pub in 'lib/conf.bbn'; mark it 'pub' there (or put it between 'pubSOF' and 'pubEOF')
+const_lib.bbn:5:13: error[R0012]: library 'conf' (lib/conf.bbn) has no constant 'Nope'
+const_lib.bbn:6:13: error[R0009]: 'conf::Mode' is a type, not a value
+const_lib.bbn:7:13: error[R0009]: 'io::PrintLn' is a function; call it with 'io::PrintLn(...)'
+const_lib.bbn:8:13: error[R0012]: 'std::io' has no function or constant 'Nope'
+exit: 1

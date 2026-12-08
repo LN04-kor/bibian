@@ -89,7 +89,7 @@ static NodeId postfix(Parser *p, NodeId e) {
     for (;;) {
         if (p_at(p, TK_COLONCOLON)) { /* io::F(...): 라이브러리 함수 호출 */
             const Token *colons = p_advance(p);
-            if (p_get(p, e)->kind != N_NAME) {
+            if (p_get(p, e)->kind != N_NAME || p_get(p, e)->a) {
                 p_error(p, colons->span, "P0024", "only a library name can come before '::', like 'io::PrintLn(...)'");
                 return 0;
             }
@@ -107,11 +107,12 @@ static NodeId postfix(Parser *p, NodeId e) {
                 e = t;
                 continue;
             }
-            if (!p_at(p, TK_LPAREN)) {
-                p_error(p, p_peek(p, 0)->span, "P0024",
-                        "expected '(', '{' or '.' after '%s::%s'; '::' calls a library function, makes its struct or names its enum",
-                        sym_str(p->in, p_get(p, e)->name), sym_str(p->in, name->sym));
-                return 0;
+            if (!p_at(p, TK_LPAREN)) { /* geo::MAX: 라이브러리의 const (이름 해석이 확인한다) */
+                NodeId v = p_node(p, N_NAME, p_join(p_get(p, e)->span, name->span));
+                p_get(p, v)->name = name->sym;
+                p_get(p, v)->a = e;
+                e = v;
+                continue;
             }
             p_advance(p);
             NodeId m = p_node(p, N_METHOD_CALL, p_join(p_get(p, e)->span, name->span));

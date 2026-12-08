@@ -32,6 +32,7 @@ typedef enum {
     D_MODULE, /* use std::io 의 io (N_USE). 값과 다른 이름 공간 */
     D_ENUM,       /* N_ENUM. 타입이다 */
     D_ENUM_VALUE, /* N_ENUM_VALUE, owner: enum. Color.Red로만 쓴다 (전역 이름이 아니다) */
+    D_CONST,      /* N_CONST. 값은 types가 컴파일할 때 계산한다 */
 } DeclKind;
 
 typedef enum {
@@ -95,7 +96,8 @@ typedef struct {
  * (io::PrintLn: MCF_PATH인 N_METHOD_CALL, 받는 값 N_NAME은 모듈을 가리킨다).
  * enum 값 Color.Red, geo::Color.Red는 N_FIELD_ACCESS가 D_ENUM_VALUE를 가리킨다 (받는 쪽 이름은 D_ENUM).
  * match 갈래의 값 이름은 대상의 타입이 정하므로 types 단계가 푼다.
- * 선언 노드: N_STRUCT, N_FIELD, N_FUNC, N_METHOD, N_PARAM, N_VAR, N_RANGE_VAR, N_USE, N_ENUM, N_ENUM_VALUE.
+ * 선언 노드: N_STRUCT, N_FIELD, N_FUNC, N_METHOD, N_PARAM, N_VAR, N_RANGE_VAR, N_USE, N_ENUM, N_ENUM_VALUE, N_CONST.
+ * 다른 파일의 const geo::MAX는 a에 라이브러리 이름이 붙은 N_NAME이다.
  * 오류가 있어도 결과를 돌려준다 (해석하지 못한 자리는 0). */
 Resolved *resolve_file(Arena *arena, const Ast *ast, const SourceMap *sm, Interner *in, Diags *diags);
 

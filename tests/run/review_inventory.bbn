@@ -7,6 +7,7 @@ void Main() {
         review_stock::Make("nut", 5, 40)
     ]
     review_stock::Item[] snapshot = items
+    snapshot[1].qty = 6
     items[0].qty = 4
     review_stock::Item[] moved <- items
     int total = 0
@@ -14,6 +15,9 @@ void Main() {
         total = total + review_stock::Value(moved[i])
     }
     io::PrintLn(snapshot[0].qty, " ", moved[0].qty)
+    if (snapshot[1].qty != 6 || moved[1].qty != 5) {
+        io::PrintLn("copy alias error")
+    }
     io::PrintLn(total)
     io::PrintLn(review_stock::Label(moved[0].state))
     io::PrintLn(review_stock::Flags(0xA0))

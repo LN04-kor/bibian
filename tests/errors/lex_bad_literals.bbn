@@ -5,3 +5,7 @@ u8 d = ''
 str e = "bad \q escape"
 str f = "unterminated
 int 변수 = 3
+int h = 0xFG
+int i = 0b102
+int j = 0x
+int k = 0x_1

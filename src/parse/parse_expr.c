@@ -1,5 +1,6 @@
 /* 식: C와 같은 우선순위
- *   ||  <  &&  <  == !=  <  < <= > >=  <  + -  <  * / %  <  단항 ! - try  <  후위 . [] ()  <  기본
+ *   ||  <  &&  <  == !=  <  < <= > >=  <  + - | ^  <  * / % << >> &  <  단항 ! - ~ try  <  후위 . [] ()  <  기본
+ *   비트 연산은 Go처럼 산술과 같은 층에 둔다 (C처럼 비교보다 낮으면 'x & 1 == 0'이 틀리게 묶인다).
  * 괄호 묶음 '(식)' 안에서는 줄바꿈을 건너뛰지 않는다. 인자 목록, 배열·구조체 리터럴 안에서는 건너뛴다. */
 #include <string.h>
 
@@ -21,8 +22,8 @@ static int precedence(TokenKind k) {
     case TK_ANDAND: return 2;
     case TK_EQEQ: case TK_NOTEQ: return 3;
     case TK_LT: case TK_LTEQ: case TK_GT: case TK_GTEQ: return 4;
-    case TK_PLUS: case TK_MINUS: return 5;
-    case TK_STAR: case TK_SLASH: case TK_PERCENT: return 6;
+    case TK_PLUS: case TK_MINUS: case TK_PIPE: case TK_CARET: return 5;
+    case TK_STAR: case TK_SLASH: case TK_PERCENT: case TK_SHL: case TK_SHR: case TK_AMP: return 6;
     default: return 0;
     }
 }
@@ -318,7 +319,7 @@ static NodeId unary(Parser *p) {
 
 static NodeId unary_inner(Parser *p) {
     const Token *t = p_peek(p, 0);
-    if (t->kind == TK_BANG || t->kind == TK_MINUS) {
+    if (t->kind == TK_BANG || t->kind == TK_MINUS || t->kind == TK_TILDE) {
         p_advance(p);
         NodeId v = unary(p);
         if (!v) return 0;

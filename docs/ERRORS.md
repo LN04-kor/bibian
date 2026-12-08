@@ -19,7 +19,7 @@
 |---|---|---|
 | L0001 | unexpected character '...'; remove it / names use only ASCII letters, digits and '_' | 2 |
 | L0002 | unterminated string; close it with '"' on the same line | 2 |
-| L0003 | invalid number '...'; put '_' only between digits | 2 |
+| L0003 | invalid number '...'; put '_' only between digits / hex or binary digit rules | 2, bits |
 | L0004 | character literal must be a single byte; use a string literal instead | 2 |
 | L0005 | empty character literal; write one character between the quotes | 2 |
 | L0006 | unknown escape '\x'; use \n, \t, \r, \\, \', \" or \0 | 2 |
@@ -85,7 +85,7 @@
 | T0030 | 'match' takes an enum value, but this is 'int' | enum |
 | T0034 | a constant can only use literals, other constants, enum values and operators / a constant can be a number, 'bool', 'str' or an enum | const |
 | T0035 | constant 'A' depends on itself / is at the end of a chain of more than 1000 constants | const |
-| T0036 | this constant overflows 'int' / division by zero in a constant | const |
+| T0036 | this constant overflows 'int' / division by zero in a constant / shift count must be 0 to N | const, bits |
 | T0031 | enum 'Color' has no value 'X' (match 갈래) | enum |
 | T0032 | 'Red' is already handled at L:C | enum |
 | T0033 | 'match' does not handle 'Green', 'Blue'; add them or an 'else' (5개까지, 나머지는 'and N more') | enum |

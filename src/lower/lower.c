@@ -188,9 +188,8 @@ static IrVal int_val(TypeId t, uint64_t bits) {
 }
 
 static uint64_t parse_uint(const char *s) {
-    uint64_t v = 0;
-    for (; *s; s++)
-        if (*s != '_') v = v * 10 + (uint64_t)(*s - '0');
+    uint64_t v;
+    lex_int_value(s, &v); /* 범위는 types가 확인했다 */
     return v;
 }
 
@@ -398,7 +397,7 @@ static IrVal lower_expr(Lower *l, NodeId id) {
             IrVal a = lower_expr(l, n->a);
             SlotId dst = new_temp(l, t);
             IrInst in = {0};
-            in.op = n->flags == TK_BANG ? IR_NOT : IR_NEG;
+            in.op = n->flags == TK_BANG || n->flags == TK_TILDE ? IR_NOT : IR_NEG;
             in.span = n->span;
             in.has_dst = true;
             in.dst = slot_place(l, dst);

@@ -1,0 +1,7 @@
+use std::io
+
+void Main() {
+    i8 n = -1
+    u8 v = 1
+    io::PrintLn(v >> n)
+}

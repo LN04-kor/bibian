@@ -33,6 +33,8 @@ TokenList lex_file(Arena *arena, const SourceMap *sm, uint32_t file, Interner *i
 const char *token_kind_name(TokenKind k);
 /* 키워드·기호의 철자, 그 밖은 NULL */
 const char *token_kind_text(TokenKind k);
+/* 정수 리터럴 원문(10진, 0x 16진, 0b 2진, '_' 포함)의 값. uint64를 넘으면 false */
+bool lex_int_value(const char *s, uint64_t *out);
 
 /* 한 줄에 토큰 하나: "<line>:<col> <KIND> [값]" */
 void lex_dump(const TokenList *toks, const SourceMap *sm, const Interner *in, Buf *out);

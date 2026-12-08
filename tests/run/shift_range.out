@@ -1,0 +1,2 @@
+shift_range.bbn:5:17: runtime error: shift count out of range for '<<' (must be 0 to 63)
+exit: 101

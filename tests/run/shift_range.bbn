@@ -1,0 +1,6 @@
+use std::io
+
+void Main() {
+    int n = 64
+    io::PrintLn(1 << n)
+}

@@ -1,0 +1,11 @@
+void Main() {
+    str s = "a"
+    s.Append(1)
+    s.Append("a", "b")
+    s.Append()
+    int n = 0
+    n.Append("x")
+    str[] xs = []
+    xs.Append("x")
+    s.Push("x")
+}

@@ -1,0 +1,3 @@
+append_misuse.bbn:16:5: error[T0022]: 'HEAD' is a constant and cannot be changed; copy it into a variable first
+append_misuse.bbn:17:5: error[T0022]: 'Append' changes the value it is called on; call it on a variable, field or element
+exit: 1

@@ -1,0 +1,4 @@
+append_moves.bbn:2:5: error[O0010]: 's' is borrowed and cannot be modified; take ownership with 'str s <-'
+append_moves.bbn:8:5: error[O0001]: 'm' was freed at 7:10 and cannot be used; assign a new value first
+append_moves.bbn:11:5: error[O0001]: 'a' was moved at 10:14 and cannot be used; assign a new value first
+exit: 1

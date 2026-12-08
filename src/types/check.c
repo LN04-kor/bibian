@@ -371,6 +371,9 @@ static TypeId call(Checker *c, NodeId id, unsigned fl) {
     return fail_result(c, id, t, fl);
 }
 
+static bool is_const_name(Checker *c, NodeId id);
+static bool is_place(Checker *c, NodeId id);
+
 static TypeId method_call(Checker *c, NodeId id, unsigned fl) {
     const Node *n = nd(c, id);
     const Decl *lib = decl(c, decl_of(c, id));
@@ -403,9 +406,21 @@ static TypeId method_call(Checker *c, NodeId id, unsigned fl) {
     }
     BuiltinMethod bm;
     if (!builtin_method(&c->tt, recv, name, &bm)) {
-        diag_error(c->diags, n->span, "T0006", "'%s' has no method '%s'", ts(c, recv), name);
+        const char *hint = "";
+        if (kind_of(c, recv) == TY_ARRAY && strcmp(name, "Append") == 0) hint = "; add an element with 'Push'";
+        else if (recv == T_STR && strcmp(name, "Push") == 0) hint = "; add text with 'Append'";
+        diag_error(c->diags, n->span, "T0006", "'%s' has no method '%s'%s", ts(c, recv), name, hint);
         args_unchecked(c, n);
         return T_ERROR;
+    }
+    if ((strcmp(name, "Append") == 0 || strcmp(name, "Push") == 0) && !is_place(c, n->a)) {
+        if (is_const_name(c, n->a))
+            diag_error(c->diags, nd(c, n->a)->span, "T0022",
+                       "'%s' is a constant and cannot be changed; copy it into a variable first",
+                       sym(c, nd(c, n->a)->name));
+        else
+            diag_error(c->diags, nd(c, n->a)->span, "T0022",
+                       "'%s' changes the value it is called on; call it on a variable, field or element", name);
     }
     if ((int)n->count != bm.param_count) {
         diag_error(c->diags, n->span, "T0004", "'%s' takes %d argument%s, but %u %s given", name, bm.param_count,

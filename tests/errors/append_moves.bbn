@@ -1,0 +1,12 @@
+void Borrow(str s) {
+    s.Append("x")
+}
+
+void Main() {
+    str m = "z"
+    free(m)
+    m.Append("y")
+    str a = "a"
+    str b <- a
+    a.Append(b)
+}

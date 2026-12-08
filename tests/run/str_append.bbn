@@ -1,0 +1,34 @@
+use std::io
+
+const str HEAD = "head"
+
+struct P {
+    str name
+}
+
+void Show(str s) {
+    io::PrintLn("[", s, "]")
+}
+
+void Main() {
+    str s = "ab"
+    s.Append("cd")
+    s.Append(s)
+    s.Append(ToStr(42))
+    s.Append("")
+    io::PrintLn(s, " ", s.ByteLen())
+    str e = ""
+    loop range(int i = 0 until 1000) {
+        e.Append("x")
+    }
+    io::PrintLn(e.ByteLen())
+    P p = P{name: "n"}
+    p.name.Append("ame")
+    str[] xs = ["a", "b"]
+    xs[1].Append(HEAD)
+    io::PrintLn(p.name, " ", xs[1])
+    str t = HEAD
+    t.Append("!")
+    Show(t)
+    io::PrintLn(HEAD)
+}

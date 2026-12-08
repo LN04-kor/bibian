@@ -1,4 +1,4 @@
-/* 내장 메서드 (Spec 6.10): T[]의 Push(T), Len() int; str의 ByteLen() int, ByteAt(int) u8.
+/* 내장 메서드 (Spec 6.10): T[]의 Push(T), Len() int; str의 ByteLen() int, ByteAt(int) u8, Append(str) (mut).
  * 내장 함수(Print, PrintLn, ReadFile)와 변환(int, u8, float)은 check.c의 호출 검사에 있다. */
 #include "types/types_internal.h"
 
@@ -19,6 +19,10 @@ bool builtin_method(TypeTable *tt, TypeId recv, const char *name, BuiltinMethod 
     } else if (t->kind == TY_STR) {
         if (strcmp(name, "ByteLen") == 0) {
             *out = (BuiltinMethod){T_INT, 0, 0};
+            return true;
+        }
+        if (strcmp(name, "Append") == 0) { /* mut: 받는 문자열 끝에 붙인다. 인자는 빌린다 */
+            *out = (BuiltinMethod){T_VOID, 1, T_STR};
             return true;
         }
         if (strcmp(name, "ByteAt") == 0) {

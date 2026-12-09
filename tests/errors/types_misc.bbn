@@ -41,7 +41,7 @@ void Main(int x) {
     Name()
     str u = Name()
     bool z = ToType(1, u8) == 1
-    int q = ToType("5", int)
+    int q = try ToType("5", int) or 0
     io::PrintLn(p)
     return 1
 }

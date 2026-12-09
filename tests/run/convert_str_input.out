@@ -1,0 +1,4 @@
+sum 10
+sum 30
+error: cannot convert "x1" to 'int': not a decimal integer
+exit: 1

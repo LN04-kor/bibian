@@ -1,0 +1,11 @@
+use std::io
+
+// 입력은 바깥 데이터: 숫자가 아니면 Main이 실패를 돌려받아 끝난다
+void | Fail Main() {
+    int total = 0
+    loop (!io::AtEnd()) {
+        str line <- io::Scan()
+        total = total + (try ToType(line, int))
+        io::PrintLn("sum ", total)
+    }
+}

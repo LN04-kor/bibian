@@ -1,0 +1,15 @@
+use std::io
+
+void Main() {
+    str s = "12"
+    int a = ToType(s, int)
+    io::PrintLn(ToType("2.5", float))
+    u8 b = try ToType(5, u8) or 0
+    str t <- ToType(s, str)
+    int c = try ToType(s, int)
+    int d = try ToType(s, int) or (str why) { }
+    int e = try ToType(s, int) or 0
+    bool f = ToType(s, bool)
+    a = ToType(s, int)
+    ToType(s, u8)
+}

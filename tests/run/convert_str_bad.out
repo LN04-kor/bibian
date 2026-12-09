@@ -1,3 +1,0 @@
-before
-convert_str_bad.bbn:5:17: runtime error: cannot convert "abc" to 'int'
-exit: 101

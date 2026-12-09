@@ -274,8 +274,8 @@ static TypeId call_user(Checker *c, NodeId at, const Node *call, NodeId fn) {
     return c->decl_type[decl_of(c, fn)];
 }
 
-/* ToType(값, 타입). 바꿀 수 있는 것: 숫자 ↔ 숫자 (정수는 범위 검사), str → int·float (해석, 실패는 실행 중 오류),
- * 숫자·bool → str, enum → int (순서 번호). */
+/* ToType(값, 타입). 바꿀 수 있는 것: 숫자 ↔ 숫자 (정수는 범위 검사, 실패는 실행 중 오류),
+ * str → 숫자 타입 (해석. 바깥 데이터라 '| Fail': try가 필요하다), 숫자·bool → str, enum → int (순서 번호). */
 static TypeId to_type(Checker *c, NodeId id) {
     const Node *n = nd(c, id);
     if (n->count != 2) {
@@ -309,16 +309,16 @@ static TypeId to_type(Checker *c, NodeId id) {
     bool ok;
     if (to == T_STR) ok = type_is_numeric(t) || t == T_BOOL;
     else if (kind_of(c, t) == TY_ENUM) ok = to == T_INT;
-    else if (t == T_STR) ok = to == T_INT || to == T_FLOAT;
+    else if (t == T_STR) ok = type_is_numeric(to);
     else ok = type_is_numeric(t);
     if (!ok) {
         const char *hint = "";
         if (t == to) hint = "; it is already a 'str', copy it with 'str y = x'";
         else if (t == T_BOOL) hint = "; a bool does not convert to a number, use 'if'";
         else if (kind_of(c, t) == TY_ENUM) hint = "; an enum converts only to 'int' (its position)";
-        else if (t == T_STR) hint = "; a str converts to 'int' or 'float', then convert that";
         diag_error(c->diags, nd(c, v)->span, "T0005", "'ToType' cannot convert '%s' to '%s'%s", froms, tos, hint);
     }
+    if (ok && t == T_STR) return type_fail_union(&c->tt, to); /* 글자가 숫자가 아닐 수 있다 */
     return to;
 }
 
@@ -399,11 +399,25 @@ static const char *callee_name(Checker *c, NodeId call) {
     return sym(c, n->name);
 }
 
+static bool is_totype(Checker *c, NodeId id) {
+    const Node *n = nd(c, id);
+    if (n->kind != N_CALL) return false;
+    const Decl *d = decl(c, decl_of(c, id));
+    return d && d->kind == D_BUILTIN && d->builtin == BI_TOTYPE;
+}
+
 /* | Fail 결과를 try 없이 쓰면 T0010. 성공 값 타입으로 이어 간다. */
 static TypeId fail_result(Checker *c, NodeId id, TypeId t, unsigned fl) {
     if (kind_of(c, t) != TY_FAIL_UNION || (fl & EX_UNDER_TRY)) return t;
     const char *name = callee_name(c, id);
-    diag_error(c->diags, nd(c, id)->span, "T0010", "'%s' can fail; write 'try %s(...)'", name, name);
+    if (is_totype(c, id))
+        diag_error(c->diags, nd(c, id)->span, "T0010",
+                   "'ToType' from 'str' to '%s' can fail when the text is not a number; write %s",
+                   ts(c, type_info(&c->tt, t)->elem),
+                   (fl & EX_ORBLOCK_OK) ? "'try ToType(...) or (str why) { }'"
+                                        : "'try ToType(...) or <value>', or assign it with 'x = try ToType(...) or "
+                                          "(str why) { }'");
+    else diag_error(c->diags, nd(c, id)->span, "T0010", "'%s' can fail; write 'try %s(...)'", name, name);
     return type_info(&c->tt, t)->elem;
 }
 
@@ -587,7 +601,8 @@ static TypeId try_expr(Checker *c, NodeId id, unsigned fl) {
     bool can_fail = false;
     if (t != T_ERROR) {
         if (kind_of(c, t) != TY_FAIL_UNION)
-            diag_error(c->diags, n->span, "T0011", "'%s' cannot fail; remove 'try'", callee_name(c, n->a));
+            diag_error(c->diags, n->span, "T0011", "'%s' cannot fail; remove 'try'%s", callee_name(c, n->a),
+                       is_totype(c, n->a) ? " (only 'ToType' from 'str' to a number can fail)" : "");
         else
             inner = type_info(&c->tt, t)->elem, can_fail = true;
     }

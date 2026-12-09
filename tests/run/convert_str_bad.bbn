@@ -1,6 +1,0 @@
-use std::io
-
-void Main() {
-    io::PrintLn("before")
-    io::PrintLn(ToType("abc", int))
-}

@@ -6,6 +6,23 @@
 //bbn intrinsic EPrint
 //bbn intrinsic EPrintLn
 
+#if defined(_WIN32)
+#include <fcntl.h>
+#include <io.h>
+#endif
+
+/* 콘솔이 아닌 표준 입력(파일, 파이프)은 바이트 그대로 읽는다. Windows의 텍스트 모드는 "\r\n"을 "\n"으로 바꾸고
+ * Ctrl+Z(0x1A)를 입력 끝으로 보기 때문에 ReadAll이 받은 그대로를 돌려줄 수 없다. 첫 읽기 전에 한 번 바꾼다. */
+static void bbn_io_raw_stdin(void) {
+#if defined(_WIN32)
+    static bool done;
+    if (done) return;
+    done = true;
+    DWORD mode;
+    if (!GetConsoleMode(GetStdHandle(STD_INPUT_HANDLE), &mode)) _setmode(_fileno(stdin), _O_BINARY);
+#endif
+}
+
 /* 한 줄 읽기 버퍼에 바이트를 더한다 */
 __attribute__((unused))
 static void bbn_io_push(bbn_str *s, const char *p, size_t n) {
@@ -82,6 +99,7 @@ static int bbn_io_last_eol;
 /* 한 줄을 s에 읽는다 (줄바꿈 빼고). 입력이 끝나 읽은 것이 없으면 false */
 static bool bbn_io_read_line(bbn_str *s) {
     fflush(stdout);
+    bbn_io_raw_stdin();
     bool ok = false, nl = false;
 #if defined(_WIN32)
     if (bbn_io_console_line(GetStdHandle(STD_INPUT_HANDLE), s, &ok))
@@ -155,6 +173,7 @@ BBN_FN void bbn_std_io_Flush(const char *bbn_where) {
 BBN_FN bbn_str bbn_std_io_ReadAll(const char *bbn_where) {
     (void)bbn_where;
     fflush(stdout);
+    bbn_io_raw_stdin();
     bbn_str s = {0};
     if (bbn_io_peeked == 1) { /* AtEnd가 미리 읽은 줄을 원래 모양으로 */
         s = bbn_io_next;

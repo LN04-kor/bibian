@@ -1,0 +1,7 @@
+use std::io
+use std::text
+
+void Main() {
+    io::PrintLn("before")
+    str f <- text::FormatFloat(1.0, 18)
+}

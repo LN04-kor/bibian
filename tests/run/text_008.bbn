@@ -1,0 +1,62 @@
+use std::io
+use std::text
+
+void Show(str label, str[] xs) {
+    str s = ""
+    loop range(int i = 0 until xs.Len()) {
+        s.Append("[")
+        s.Append(xs[i])
+        s.Append("]")
+    }
+    io::PrintLn(label, " ", xs.Len(), " ", s)
+}
+
+void Main() {
+    str s = "a,b,,c,b"
+    io::PrintLn(text::FindFrom(s, "b", 0), " ", text::FindFrom(s, "b", 3), " ", text::FindFrom(s, "", 4))
+    io::PrintLn(text::FindLast(s, "b"), " ", text::FindLast(s, ","), " ", text::FindLast(s, ""))
+    io::PrintLn(text::Count(s, ","), " ", text::Count("aaa", "aa"), " ", text::Count("", "x"))
+    io::PrintLn(text::StartsWith(s, "a,"), " ", text::StartsWith(s, "b"), " ", text::StartsWith("", ""))
+    io::PrintLn(text::EndsWith("save.txt", ".txt"), " ", text::EndsWith("a", "ab"), " ", text::EndsWith("가나", "나"))
+
+    // 모든 위치 찾기: Count 후 FindFrom
+    int n = text::Count(s, "b")
+    int at = 0
+    loop range(int i = 0 until n) {
+        at = text::FindFrom(s, "b", at)
+        io::Print(at, " ")
+        at = at + 1
+    }
+    io::PrintLn()
+
+    str[] f <- text::Fields("  1 2\t\t3\n 4  ")
+    Show("fields", f)
+    str[] fe <- text::Fields("   ")
+    Show("fields empty", fe)
+    str[] l <- text::Lines("one\r\ntwo\n\nfour\n")
+    Show("lines", l)
+    str[] l2 <- text::Lines("x")
+    Show("lines x", l2)
+    str[] l3 <- text::Lines("")
+    Show("lines empty", l3)
+    str[] l4 <- text::Lines("\n")
+    Show("lines nl", l4)
+
+    str r <- text::Repeat("-=", 3)
+    str r0 <- text::Repeat("x", 0)
+    io::PrintLn(r, " [", r0, "]")
+    str up <- text::ToUpper("Hello, 세계 z")
+    str lo <- text::ToLower("Hello, 세계 Z")
+    io::PrintLn(up, " ", lo)
+    io::PrintLn(text::CharLen("가나a"), " ", text::CharLen(""), " ", "가나a".ByteLen())
+    str p1 <- text::PadLeft("7", 3)
+    str p2 <- text::PadRight("가", 3)
+    str p3 <- text::PadLeft("long", 2)
+    io::PrintLn("[", p1, "] [", p2, "] [", p3, "]")
+    str f0 <- text::FormatFloat(3.14159, 2)
+    str f1 <- text::FormatFloat(2.5, 0)
+    str f2 <- text::FormatFloat(-0.125, 3)
+    str f3 <- text::FormatFloat(1.0 / 3.0, 17)
+    str f4 <- text::FormatFloat(100.0, 0)
+    io::PrintLn(f0, " ", f1, " ", f2, " ", f3, " ", f4)
+}

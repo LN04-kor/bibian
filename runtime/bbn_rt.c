@@ -169,6 +169,12 @@ BBN_FN void bbn_str_append(bbn_str *s, bbn_str x) {
     s->len = need;
 }
 
+/* s.AppendByte(b) */
+BBN_FN void bbn_str_append_byte(bbn_str *s, uint8_t b) {
+    char c = (char)b;
+    bbn_str_append(s, (bbn_str){&c, 1, -1});
+}
+
 BBN_FN bool bbn_str_eq(bbn_str a, bbn_str b) {
     return a.len == b.len && (a.len == 0 || memcmp(a.ptr, b.ptr, (size_t)a.len) == 0);
 }
@@ -196,6 +202,26 @@ BBN_FN void bbn_arr_push(bbn_arr *a, const void *v, size_t size) {
     }
     memcpy((char *)a->ptr + (size_t)a->len * size, v, size);
     a->len++;
+}
+
+/* 용량을 n 이상으로 (길이는 그대로) */
+BBN_FN void bbn_arr_reserve(bbn_arr *a, int64_t n, size_t size) {
+    if (n <= a->cap) return;
+    if ((uint64_t)n > (uint64_t)PTRDIFF_MAX / size) bbn_oom();
+    void *p = realloc(a->ptr, (size_t)n * size);
+    if (!p) bbn_oom();
+    a->ptr = p;
+    a->cap = n;
+}
+
+/* xs.Insert(i, v): 0 <= i <= len, 뒤 원소를 한 칸씩 민다 */
+BBN_FN void bbn_arr_insert(bbn_arr *a, int64_t i, const void *v, size_t size, const char *where) {
+    if (i < 0 || i > a->len)
+        bbn_panic(where, "index %lld out of range for 'Insert' into length %lld", (long long)i, (long long)a->len);
+    bbn_arr_push(a, v, size);
+    char *p = a->ptr;
+    memmove(p + (size_t)(i + 1) * size, p + (size_t)i * size, (size_t)(a->len - 1 - i) * size);
+    memcpy(p + (size_t)i * size, v, size);
 }
 
 BBN_FN void bbn_arr_free_raw(bbn_arr *a) {

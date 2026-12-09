@@ -516,6 +516,25 @@ static void emit_call(Emit *e, const IrInst *in) {
         buf_free(&b);
         goto done;
     }
+    if (in->builtin == BI_CLAMP) {
+        Buf b = {0}, c2 = {0}, ty = {0};
+        vs(e, &in->args[0].val, &a);
+        vs(e, &in->args[1].val, &b);
+        vs(e, &in->args[2].val, &c2);
+        where(e, in->span, &w);
+        buf_putc(&w, '\0');
+        line(e, "{");
+        e->depth++;
+        line(e, "%s bbn_x = %s, bbn_lo = %s, bbn_hi = %s;", ts(e, in->dst.type, &ty), a.data, b.data, c2.data);
+        line(e, "if (bbn_lo > bbn_hi) bbn_panic(%s, \"'Clamp' minimum is greater than its maximum\");", w.data);
+        line(e, "%s = bbn_x < bbn_lo ? bbn_lo : bbn_x > bbn_hi ? bbn_hi : bbn_x;", ps(e, &in->dst, &r));
+        e->depth--;
+        line(e, "}");
+        buf_free(&b);
+        buf_free(&c2);
+        buf_free(&ty);
+        goto done;
+    }
     if (in->builtin == BI_ABS) {
         TypeId t = in->dst.type;
         vs(e, &in->args[0].val, &a);
@@ -589,6 +608,103 @@ static void emit_call(Emit *e, const IrInst *in) {
             e->depth--;
             line(e, "}");
             buf_free(&ty);
+        } else if (strcmp(m, "Insert") == 0) {
+            TypeId et = in->args[1].val.type;
+            Buf ty = {0}, b = {0};
+            where(e, in->span, &w);
+            buf_putc(&w, '\0');
+            line(e, "{");
+            e->depth++;
+            line(e, "%s bbn_v = %s;", ts(e, et, &ty), vs(e, &in->args[1].val, &b));
+            line(e, "bbn_arr_insert(&(%s), (int64_t)(%s), &bbn_v, sizeof bbn_v, %s);", r.data, vs(e, &in->args[0].val, &a),
+                 w.data);
+            e->depth--;
+            line(e, "}");
+            null_moved(e, in);
+            buf_free(&ty);
+            buf_free(&b);
+        } else if (strcmp(m, "Clear") == 0 || strcmp(m, "Resize") == 0) {
+            TypeId et = ti(e, in->recv.type)->elem;
+            bool own = owned(e, et), resize = strcmp(m, "Resize") == 0;
+            Buf ty = {0};
+            ts(e, et, &ty);
+            line(e, "{");
+            e->depth++;
+            if (resize) { /* v는 먼저 복사해 둔다: v가 이 배열의 원소여도 해제·재할당에 안전하다 */
+                Buf b = {0};
+                where(e, in->span, &w);
+                buf_putc(&w, '\0');
+                line(e, "int64_t bbn_n = %s;", vs(e, &in->args[0].val, &a));
+                line(e, "if (bbn_n < 0) bbn_panic(%s, \"'Resize' to a negative length %%lld\", (long long)bbn_n);", w.data);
+                vs(e, &in->args[1].val, &b);
+                if (own) line(e, "%s bbn_v = bbn_copy_%u(&(%s));", ty.data, (unsigned)et, b.data);
+                else line(e, "%s bbn_v = %s;", ty.data, b.data);
+                buf_free(&b);
+            } else {
+                line(e, "int64_t bbn_n = 0;");
+            }
+            if (own || resize) line(e, "%s *bbn_p = (%s *)(%s).ptr;", ty.data, ty.data, r.data);
+            if (own)
+                line(e, "for (int64_t bbn_i = bbn_n; bbn_i < (%s).len; bbn_i++) bbn_free_%u(&bbn_p[bbn_i]);", r.data,
+                     (unsigned)et);
+            line(e, "if (bbn_n < (%s).len) (%s).len = bbn_n;", r.data, r.data);
+            if (resize) {
+                line(e, "bbn_arr_reserve(&(%s), bbn_n, sizeof *bbn_p);", r.data);
+                line(e, "bbn_p = (%s *)(%s).ptr;", ty.data, r.data);
+                if (own) {
+                    line(e, "if ((%s).len == bbn_n) bbn_free_%u(&bbn_v);", r.data, (unsigned)et);
+                    line(e, "for (int64_t bbn_i = (%s).len; bbn_i < bbn_n; bbn_i++)", r.data);
+                    line(e, "    bbn_p[bbn_i] = bbn_i == bbn_n - 1 ? bbn_v : bbn_copy_%u(&bbn_v);", (unsigned)et);
+                } else {
+                    line(e, "for (int64_t bbn_i = (%s).len; bbn_i < bbn_n; bbn_i++) bbn_p[bbn_i] = bbn_v;", r.data);
+                }
+                line(e, "(%s).len = bbn_n;", r.data);
+            }
+            e->depth--;
+            line(e, "}");
+            buf_free(&ty);
+        } else if (strcmp(m, "Reverse") == 0) {
+            TypeId et = ti(e, in->recv.type)->elem;
+            Buf ty = {0};
+            ts(e, et, &ty);
+            line(e, "{");
+            e->depth++;
+            line(e, "%s *bbn_p = (%s *)(%s).ptr;", ty.data, ty.data, r.data);
+            line(e, "for (int64_t bbn_i = 0, bbn_j = (%s).len - 1; bbn_i < bbn_j; bbn_i++, bbn_j--) {", r.data);
+            line(e, "    %s bbn_t = bbn_p[bbn_i];", ty.data);
+            line(e, "    bbn_p[bbn_i] = bbn_p[bbn_j];");
+            line(e, "    bbn_p[bbn_j] = bbn_t;");
+            line(e, "}");
+            e->depth--;
+            line(e, "}");
+            buf_free(&ty);
+        } else if (strcmp(m, "Contains") == 0 || strcmp(m, "IndexOf") == 0) {
+            TypeId et = ti(e, in->recv.type)->elem;
+            Buf ty = {0}, d = {0};
+            ts(e, et, &ty);
+            bool idx = strcmp(m, "IndexOf") == 0;
+            line(e, "{");
+            e->depth++;
+            line(e, "const %s *bbn_p = (const %s *)(%s).ptr;", ty.data, ty.data, r.data);
+            line(e, "%s bbn_v = %s;", ty.data, vs(e, &in->args[0].val, &a));
+            line(e, "int64_t bbn_i = 0;");
+            line(e, "while (bbn_i < (%s).len && !(%s)) bbn_i++;", r.data,
+                 et == T_STR ? "bbn_str_eq(bbn_p[bbn_i], bbn_v)" : "bbn_p[bbn_i] == bbn_v");
+            if (idx) {
+                where(e, in->span, &w);
+                buf_putc(&w, '\0');
+                line(e, "if (bbn_i == (%s).len) bbn_panic(%s, \"'IndexOf' did not find the value; check with 'Contains' first\");",
+                     r.data, w.data);
+                if (in->has_dst) line(e, "%s = bbn_i;", ps(e, &in->dst, &d));
+            } else if (in->has_dst) {
+                line(e, "%s = bbn_i < (%s).len;", ps(e, &in->dst, &d), r.data);
+            }
+            e->depth--;
+            line(e, "}");
+            buf_free(&ty);
+            buf_free(&d);
+        } else if (strcmp(m, "AppendByte") == 0) {
+            line(e, "bbn_str_append_byte(&(%s), (uint8_t)(%s));", r.data, vs(e, &in->args[0].val, &a));
         } else if (strcmp(m, "Append") == 0) {
             line(e, "bbn_str_append(&(%s), %s);", r.data, vs(e, &in->args[0].val, &a));
         } else if (strcmp(m, "Push") == 0) {

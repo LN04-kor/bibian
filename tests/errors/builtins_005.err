@@ -1,0 +1,14 @@
+builtins_005.bbn:11:14: error[T0006]: 'P[]' has no method 'Contains'; only arrays of numbers, 'bool', 'str' or an enum can be searched
+builtins_005.bbn:14:13: error[T0006]: 'int[][]' has no method 'IndexOf'; only arrays of numbers, 'bool', 'str' or an enum can be searched
+builtins_005.bbn:17:15: error[T0001]: cannot use 'str' as 'int'
+builtins_005.bbn:18:5: error[T0004]: 'Resize' takes 2 arguments, but 1 was given
+builtins_005.bbn:19:5: error[T0004]: 'Clear' takes 0 arguments, but 1 was given
+builtins_005.bbn:20:12: error[T0004]: 'Clamp' takes 3 arguments, a value, a minimum and a maximum, but 2 were given
+builtins_005.bbn:21:19: error[T0001]: cannot use 'int' as 'float'; write '1.0'
+builtins_005.bbn:21:27: error[T0001]: cannot use 'int' as 'float'; write '3.0'
+builtins_005.bbn:22:19: error[T0005]: 'Clamp' takes numbers, not 'str'
+builtins_005.bbn:23:5: error[T0022]: 'AppendByte' changes the value it is called on; call it on a variable, field or element
+builtins_005.bbn:24:18: error[T0002]: integer literal 300 does not fit in 'u8' (0 to 255)
+builtins_005.bbn:25:18: error[T0001]: cannot use 'str' as 'u8'
+builtins_005.bbn:26:13: error[T0001]: cannot use 'void' as 'int'
+exit: 1

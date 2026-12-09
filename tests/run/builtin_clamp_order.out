@@ -1,0 +1,3 @@
+before
+builtin_clamp_order.bbn:6:17: runtime error: 'Clamp' minimum is greater than its maximum
+exit: 101

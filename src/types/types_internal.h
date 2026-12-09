@@ -35,9 +35,12 @@ DeclId struct_member(const TypeTable *tt, DeclId st, Sym name);
 /* 내장 메서드: 받는 값 타입과 이름으로 찾는다. 찾으면 true와 함께 서명을 채운다. */
 typedef struct {
     TypeId ret;
-    int param_count; /* 0 또는 1 */
-    TypeId param;
+    int param_count; /* 0, 1, 2 */
+    TypeId param;    /* 첫 인자 */
+    TypeId param2;   /* 둘째 인자 */
 } BuiltinMethod;
+/* ==로 비교할 수 있는 원소 타입 (배열 Contains, IndexOf) */
+bool type_has_eq(TypeTable *tt, TypeId t);
 bool builtin_method(TypeTable *tt, TypeId recv, const char *name, BuiltinMethod *out);
 
 #endif

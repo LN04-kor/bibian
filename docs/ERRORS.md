@@ -58,7 +58,7 @@
 | T0003 | operator 'op' cannot be used on 'T' | 6 |
 | T0004 | 'F' takes N arguments, but M were given | 6 |
 | T0005 | 'Min'/'Max' takes numbers / 'Abs' takes a signed integer or a float / 'ToType' cannot convert 'A' to 'B'[; hint] / 'ToType' cannot convert to 'T' (bool, struct, enum) / 'PrintLn' cannot print 'T' | 6, totype |
-| T0006 | 'T' has no method 'm' (Append/Push/Sort hints) / 'x' is a field of 'T', not a method | 6, append |
+| T0006 | 'T' has no method 'm' (Append/Push/Sort/Contains/IndexOf/Len hints) / 'x' is a field of 'T', not a method | 6, append, builtins-005 |
 | T0007 | 'T' has no field 'x' / 'm' is a method; call it with 'm()' | 6 |
 | T0008 | cannot index 'T' (str는 'ByteAt(i)' 안내) | 6 |
 | T0009 | cannot tell the element type of '[]' | 6 |
@@ -74,7 +74,7 @@
 | T0019 | 'F' must return a 'T' / 'F' returns nothing; remove the value | 6 |
 | T0020 | 'S' has Drop and cannot be copied with '='; move it with '<-' | 6 |
 | T0021 | 'Main' must be 'void Main()' or 'int Main()' (the exit code), optionally with '\| Fail' | 6, main-code |
-| T0022 | cannot assign to this / 'free' takes a variable / Append or Push on a constant or a non-place | 6, append |
+| T0022 | cannot assign to this / 'free' takes a variable / a mutating builtin method (Append, AppendByte, Push, Sort, Pop, RemoveAt, Insert, Clear, Resize, Reverse) on a constant or a non-place | 6, append, builtins-005 |
 | T0023 | 'F' returns an owned 'T'; receive it with '<-' | 6 |
 | T0024 | 'T' does not own memory; use '=' instead of '<-' / 'free' is not needed | 6 |
 | T0025 | '<-' moves from a variable or a call result; use '=' for a new value | 6 |

@@ -1,0 +1,5 @@
+io_006_types.bbn:8:18: error[T0005]: 'EPrintLn' cannot print 'P'; print its parts instead
+io_006_types.bbn:9:5: error[T0004]: 'io::Flush' takes 0 arguments, but 1 was given
+io_006_types.bbn:10:13: error[T0023]: 'io::ReadAll' returns an owned 'str'; receive it with '<-'
+io_006_types.bbn:11:5: error[T0029]: the result of 'io::ReadAll' owns memory and would be thrown away; receive it with 'str x <- ...'
+exit: 1

@@ -1,0 +1,6 @@
+use std::io
+
+void Main() {
+    io::PrintLn("x")
+    EPrint("x")
+}

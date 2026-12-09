@@ -71,7 +71,7 @@ typedef struct {
 } Resolver;
 
 static const char *const BUILTIN_NAMES[BI_COUNT] = {
-    [BI_PRINT] = "Print", [BI_PRINTLN] = "PrintLn", [BI_MIN] = "Min", [BI_MAX] = "Max", [BI_ABS] = "Abs", [BI_CLAMP] = "Clamp", [BI_TOTYPE] = "ToType", [BI_TOSTR] = "ToStr",
+    [BI_PRINT] = "Print", [BI_PRINTLN] = "PrintLn", [BI_EPRINT] = "EPrint", [BI_EPRINTLN] = "EPrintLn", [BI_MIN] = "Min", [BI_MAX] = "Max", [BI_ABS] = "Abs", [BI_CLAMP] = "Clamp", [BI_TOTYPE] = "ToType", [BI_TOSTR] = "ToStr",
     [BI_TOINT] = "ToInt", [BI_TOI8] = "ToI8",       [BI_TOI16] = "ToI16",     [BI_TOI32] = "ToI32",
     [BI_TOI64] = "ToI64", [BI_TOU8] = "ToU8",       [BI_TOU16] = "ToU16",     [BI_TOU32] = "ToU32",
     [BI_TOU64] = "ToU64", [BI_TOFLOAT] = "ToFloat", [BI_INT] = "int",         [BI_I8] = "i8",
@@ -586,7 +586,14 @@ static void use_call(Resolver *r, NodeId id) {
             DeclId g = global_in(r, u->target, n->name);
             if (g && decl_at(r, g)->kind == D_FUNC) lib = u;
         }
-        if (m >= 0) {
+        bool used = false; /* 이 파일이 이미 use std::<m>을 했는가 */
+        for (size_t i = 0; i < r->uses.len && m >= 0; i++)
+            if (r->uses.items[i].file == r->cur_file && r->uses.items[i].std_index == m) used = true;
+        if (m >= 0 && used) {
+            const char *mn = std_module_name(m);
+            diag_error(r->diags, n->span, "R0002", "unknown name '%s'; it is in 'std::%s': call '%s::%s(...)'", s, mn, mn,
+                       s);
+        } else if (m >= 0) {
             const char *mn = std_module_name(m);
             diag_error(r->diags, n->span, "R0002",
                        "unknown name '%s'; it is in 'std::%s': add 'use std::%s' and call '%s::%s(...)'", s, mn, mn, mn,

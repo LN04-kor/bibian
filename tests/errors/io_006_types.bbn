@@ -1,0 +1,12 @@
+use std::io
+
+struct P {
+    int x
+}
+
+void Main() {
+    io::EPrintLn(P{x: 1})
+    io::Flush(1)
+    str s = io::ReadAll()
+    io::ReadAll()
+}

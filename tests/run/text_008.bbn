@@ -19,10 +19,14 @@ void Main() {
     io::PrintLn(text::StartsWith(s, "a,"), " ", text::StartsWith(s, "b"), " ", text::StartsWith("", ""))
     io::PrintLn(text::EndsWith("save.txt", ".txt"), " ", text::EndsWith("a", "ab"), " ", text::EndsWith("가나", "나"))
 
-    // 모든 위치 찾기: Count 후 FindFrom
-    int n = text::Count(s, "b")
+    io::PrintLn(text::ContainsFrom("abc", "a", 1), " ",
+        text::ContainsFrom("가나", "나", 3), " ",
+        text::ContainsFrom("abc", "c", 3), " ",
+        text::ContainsFrom("abc", "", 3), " ",
+        text::ContainsFrom("", "", 0))
+
     int at = 0
-    loop range(int i = 0 until n) {
+    loop (text::ContainsFrom(s, "b", at)) {
         at = text::FindFrom(s, "b", at)
         io::Print(at, " ")
         at = at + 1

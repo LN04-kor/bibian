@@ -1,0 +1,87 @@
+use std::io
+use std::fs
+
+void Show(str[] xs) {
+    str s = ""
+    loop range(int i = 0 until xs.Len()) {
+        if (i > 0) {
+            s.Append(" ")
+        }
+        s.Append(xs[i])
+    }
+    io::PrintLn(xs.Len(), ": ", s)
+}
+
+// 앞선 실패한 실행이 남긴 것을 지운다 (없으면 실패하지만 무시)
+void Clean(str dir) {
+    str[] names = []
+    names <- try fs::ListDir(dir) or {
+        return
+    }
+    loop range(int i = 0 until names.Len()) {
+        str p = dir
+        p.Append("/")
+        p.Append(names[i])
+        try fs::Remove(p) or { }
+    }
+    try fs::Remove(dir) or { }
+}
+
+void | Fail Main() {
+    str d = "std_fs_007.tmp"
+    Clean(d)
+
+    try fs::MakeDir(d)
+    try fs::MakeDir(d) or (str why) {
+        io::PrintLn("again: ", why)
+    }
+    try fs::AppendFile("std_fs_007.tmp/log.txt", "one\n")
+    try fs::AppendFile("std_fs_007.tmp/log.txt", "two\n")
+    str log <- try fs::ReadFile("std_fs_007.tmp/log.txt")
+    io::Print(log)
+
+    try fs::WriteFile("std_fs_007.tmp/b.txt", "b")
+    try fs::WriteFile("std_fs_007.tmp/한글.txt", "가")
+    try fs::MakeDir("std_fs_007.tmp/sub")
+    str[] names <- try fs::ListDir(d)
+    Show(names)
+
+    try fs::Rename("std_fs_007.tmp/b.txt", "std_fs_007.tmp/a.txt")
+    try fs::Rename("std_fs_007.tmp/a.txt", "std_fs_007.tmp/log.txt")
+    str moved <- try fs::ReadFile("std_fs_007.tmp/log.txt")
+    io::PrintLn("log now: ", moved)
+    str k <- try fs::ReadFile("std_fs_007.tmp/한글.txt")
+    io::PrintLn(k)
+    try fs::Rename("std_fs_007.tmp/none.txt", "std_fs_007.tmp/x.txt") or (str why) {
+        io::PrintLn(why)
+    }
+
+    try fs::Remove(d) or (str why) {
+        io::PrintLn(why)
+    }
+    try fs::Remove("std_fs_007.tmp/none.txt") or (str why) {
+        io::PrintLn(why)
+    }
+    str[] bad = []
+    bad <- try fs::ListDir("std_fs_007.tmp/log.txt") or (str why) {
+        io::PrintLn(why)
+    }
+    bad <- try fs::ListDir("std_fs_007.tmp/none") or (str why) {
+        io::PrintLn(why)
+    }
+    try fs::AppendFile("std_fs_007.tmp/none/x.txt", "x") or (str why) {
+        io::PrintLn(why)
+    }
+    try fs::MakeDir("std_fs_007.tmp/none/x") or (str why) {
+        io::PrintLn(why)
+    }
+    str[] empty <- try fs::ListDir("std_fs_007.tmp/sub")
+    Show(empty)
+
+    try fs::Remove("std_fs_007.tmp/sub")
+    try fs::Remove("std_fs_007.tmp/log.txt")
+    try fs::Remove("std_fs_007.tmp/한글.txt")
+    try fs::Remove(d)
+    str[] after <- try fs::ListDir(".")
+    io::PrintLn("left: ", after.Contains(d))
+}

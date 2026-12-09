@@ -1,0 +1,9 @@
+prompt> first [one]
+false rest 22 bytes
+two
+three
+가나
+lastend true
+again 0
+warn: 3 2.5 true line one
+exit: 0

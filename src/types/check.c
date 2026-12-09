@@ -400,6 +400,8 @@ static TypeId call_builtin(Checker *c, NodeId id, Builtin b) {
     switch (b) {
     case BI_PRINT:
     case BI_PRINTLN:
+    case BI_EPRINT:
+    case BI_EPRINTLN:
         for (uint32_t i = 0; i < n->count; i++) {
             NodeId v = arg_value(c, n, i);
             TypeId t = expr(c, v, 0, 0);

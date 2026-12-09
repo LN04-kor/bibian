@@ -40,6 +40,8 @@ typedef enum {
     /* 함수 */
     BI_PRINT,
     BI_PRINTLN,
+    BI_EPRINT, /* io::EPrint, EPrintLn: 표준 오류로 */
+    BI_EPRINTLN,
     BI_MIN, /* Min(a, b), Max(a, b): 같은 숫자 타입 둘 */
     BI_MAX,
     BI_ABS, /* Abs(x): 부호 있는 정수, float */

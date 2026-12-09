@@ -1,0 +1,7 @@
+use std::io
+
+void Main() {
+    str all <- io::ReadAll()
+    io::PrintLn("[", all, "] ", all.ByteLen(), " ", io::AtEnd())
+    str s <- io::Scan()
+}

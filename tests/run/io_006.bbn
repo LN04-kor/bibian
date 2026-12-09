@@ -1,0 +1,17 @@
+use std::io
+
+void Main() {
+    io::Print("prompt> ")
+    io::Flush()
+    str first <- io::Scan()
+    io::PrintLn("first [", first, "]")
+    io::EPrint("warn: ", 3, " ", 2.5, " ", true, " ")
+    io::EPrintLn("line ", first)
+    bool end = io::AtEnd()
+    str rest <- io::ReadAll()
+    io::PrintLn(end, " rest ", rest.ByteLen(), " bytes")
+    io::Print(rest)
+    io::PrintLn("end ", io::AtEnd())
+    str again <- io::ReadAll()
+    io::PrintLn("again ", again.ByteLen())
+}

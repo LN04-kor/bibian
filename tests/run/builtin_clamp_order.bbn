@@ -1,0 +1,7 @@
+use std::io
+
+void Main() {
+    io::PrintLn("before")
+    int lo = 5
+    io::PrintLn(Clamp(3, lo, 1))
+}

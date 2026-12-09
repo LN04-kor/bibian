@@ -1,0 +1,20 @@
+str Name() {
+    return "n"
+}
+
+void Fill(str[] ws) {
+    ws.Clear()
+}
+
+void Main() {
+    str[] ws = []
+    str w = "w"
+    ws.Insert(0, w)
+    ws.Insert(0, Name())
+    str v = "v"
+    ws.Insert(0, <-v)
+    io_use(v)
+}
+
+void io_use(str s) {
+}

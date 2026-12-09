@@ -149,7 +149,7 @@ void Main() {
 - `str`은 `==`, `!=`로 비교합니다. `+`로 이어 붙이는 기능은 없고, `s.Append(t)`를 씁니다 ([8절](#8-배열과-문자열)).
 - 복합 대입(`+=`), 증감(`++`)은 없습니다. `a = a + 1`로 씁니다.
 
-### `Min`, `Max`, `Abs`
+### `Min`, `Max`, `Abs`, `Clamp`
 
 `use` 없이 쓰는 내장 함수입니다.
 
@@ -159,15 +159,18 @@ use std::io
 void Main() {
     i32 a = -5
     io::PrintLn(Min(a, 3), " ", Max(a, 3), " ", Abs(a), " ", Abs(-2.5))
+    io::PrintLn(Clamp(a, 0, 10), " ", Clamp(15, 0, 10), " ", Clamp(0.5, 0.0, 1.0))
 }
 ```
 
 ```output
 -5 3 5 2.5
+0 10 0.5
 ```
 
 - `Min(a, b)`, `Max(a, b)`는 같은 숫자 타입 둘을 받고 그 타입을 돌려줍니다. 정수 리터럴은 다른 쪽 타입을 따릅니다.
 - `Abs(x)`는 부호 있는 정수와 `float`만 받습니다. `Abs(-128)`을 `i8`에서 하는 것처럼 결과가 타입을 넘으면 실행 중 오류입니다.
+- `Clamp(x, lo, hi)`는 `x`를 `lo`와 `hi` 사이로 맞춥니다. 셋은 같은 숫자 타입이고, 정수 리터럴은 다른 인자의 타입을 따릅니다. `lo > hi`이면 실행 중 오류입니다.
 
 ### 비트 연산
 
@@ -384,11 +387,18 @@ void Main() {
     int last = xs.Pop()
     xs.RemoveAt(0)
     io::PrintLn(last, " ", xs.Len(), " ", xs[0])
+    xs.Insert(0, 7)
+    xs.Reverse()
+    io::PrintLn(xs[0], " ", xs.Contains(7), " ", xs.IndexOf(7))
+    xs.Resize(5, 0)
+    io::PrintLn(xs.Len(), " ", xs[4])
+    xs.Clear()
 
     str s = "hello"
     io::PrintLn(s.ByteLen(), " ", s.ByteAt(0))
     s.Append(", world ")
     s.Append(ToType(xs.Len(), str))
+    s.AppendByte('!')
     io::PrintLn(s)
 }
 ```
@@ -396,8 +406,10 @@ void Main() {
 ```output
 4 9 1
 1 2 1
+4 true 2
+5 0
 5 104
-hello, world 2
+hello, world 0!
 ```
 
 | 무엇 | 뜻 |
@@ -408,12 +420,19 @@ hello, world 2
 | `xs.Sort()` | 오름차순으로 정렬합니다. 숫자와 `str` 배열만 됩니다 (`str`은 바이트 순서) |
 | `xs.Pop()` | 끝 원소를 꺼내 돌려줍니다 (O(1)). 소유 값이면 `<-`로 받습니다. 빈 배열이면 실행 중 오류 |
 | `xs.RemoveAt(i)` | `i`번째 원소를 빼고 뒤 원소를 한 칸씩 당깁니다 (순서 유지, 뒤 원소 수만큼 비용). 빠진 원소는 그 자리에서 해제됩니다. 범위 밖이면 실행 중 오류 |
+| `xs.Insert(i, v)` | `i`번째 자리(0부터 `Len()`까지)에 넣고 뒤 원소를 한 칸씩 밉니다 (뒤 원소 수만큼 비용). 소유 값은 `Push`처럼 `<-`로 넘깁니다. 범위 밖이면 실행 중 오류 |
+| `xs.Clear()` | 원소를 모두 해제하고 길이를 0으로 만듭니다. 잡아 둔 메모리는 그대로 둡니다 |
+| `xs.Resize(n, v)` | 길이를 `n`으로 바꿉니다. 늘어난 칸은 `v`의 복사로 채우고, 줄어든 칸은 해제합니다. `v`는 빌리기만 합니다. `n`이 음수면 실행 중 오류 |
+| `xs.Reverse()` | 순서를 그 자리에서 뒤집습니다 |
+| `xs.Contains(v)` | `v`와 같은(`==`) 원소가 있으면 `true` (앞에서부터 찾음). 숫자, `bool`, `str`, enum 배열만 됩니다 |
+| `xs.IndexOf(v)` | `v`와 같은 첫 원소의 위치. 없으면 실행 중 오류이므로 `Contains`로 먼저 확인합니다 |
 | `s.ByteLen()` | 바이트 수 (한글 한 글자는 3바이트) |
 | `s.ByteAt(i)` | `i`번째 바이트 (`u8`) |
 | `s.Append(t)` | `s` 끝에 `t`를 붙입니다 (필요하면 메모리를 늘립니다). `t`는 빌리기만 합니다 |
+| `s.AppendByte(b)` | `s` 끝에 바이트 `b`(`u8`) 하나를 붙입니다. `'#'` 같은 문자 리터럴이 `u8`입니다 |
 
 - 문자열을 잇는 `+`는 없습니다. 식마다 새 메모리를 할당하는 비용이 숨기 때문입니다. `s.Append(t)`로 한 변수에 붙여 나갑니다. 숫자는 `ToType(n, str)`로 바꿔 붙입니다.
-- `Push`, `Sort`, `Pop`, `RemoveAt`, `Append`는 부르는 값을 바꾸므로 변수, 필드, 원소에만 씁니다. 빌린 매개변수에는 쓸 수 없습니다.
+- `Push`, `Sort`, `Pop`, `RemoveAt`, `Insert`, `Clear`, `Resize`, `Reverse`, `Append`, `AppendByte`는 부르는 값을 바꾸므로 변수, 필드, 원소에만 씁니다. 빌린 매개변수에는 쓸 수 없습니다.
 
 - 빈 배열 `[]`은 선언된 타입에서 원소 타입을 압니다 (`int[] e = []`).
 - 배열 안에 배열(`int[][]`), 구조체 배열(`Point[]`) 모두 쓸 수 있습니다.
@@ -959,7 +978,7 @@ example.bbn:5:17: runtime error: index 3 out of range for length 3
 
 그 자리에서만 낱말로 읽는 문맥 단어: `range`, `until`(반복), `pubSOF`, `pubEOF`(공개 구역). 다른 곳에서는 이름으로 쓸 수 있습니다.
 
-내장 이름(다시 정의할 수 없음): 타입 `int` `i8` `i16` `i32` `i64` `u8` `u16` `u32` `u64` `float` `bool` `str`, 함수 `ToType` `Min` `Max` `Abs`.
+내장 이름(다시 정의할 수 없음): 타입 `int` `i8` `i16` `i32` `i64` `u8` `u16` `u32` `u64` `float` `bool` `str`, 함수 `ToType` `Min` `Max` `Abs` `Clamp`.
 
 ### 파일
 

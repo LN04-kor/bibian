@@ -22,6 +22,7 @@ typedef struct {
     uint32_t block_scope; /* 지역 변수를 넣을 범위 (문장 범위 바로 아래) */
     SlotId *slot_of;      /* DeclId → 지금 함수의 칸 */
     Sym push_sym;
+    Sym insert_sym;
 } Lower;
 
 /* ---------- 도움 ---------- */
@@ -290,11 +291,12 @@ static void build_call(Lower *l, NodeId id, IrInst *in, bool keep_temp) {
         in->nargs = 1;
     }
     in->args = alloc(l, in->nargs * sizeof *in->args);
-    bool push = in->method && in->method == l->push_sym;
+    /* Push(v), Insert(i, v): 소유 값은 배열로 옮긴다 */
+    int slot = !in->method ? -1 : in->method == l->push_sym ? 0 : in->method == l->insert_sym ? 1 : -1;
     for (uint32_t i = 0; i < in->nargs; i++) {
         const Node *a = nd(l, ast_child(l->ast, n, i));
         bool takes = fn && i < fn->count && (nd(l, ast_child(l->ast, fn, i))->flags & PF_MOVE);
-        in->args[i] = push ? slot_arg(l, a->a) : arg_for(l, a->a, takes);
+        in->args[i] = (int)i == slot ? slot_arg(l, a->a) : arg_for(l, a->a, takes);
     }
     TypeId rt = typed_expr(l->typed, id);
     if (tinfo(l, rt)->kind == TY_FAIL_UNION) rt = tinfo(l, rt)->elem;
@@ -885,6 +887,7 @@ Ir *lower_program(Arena *arena, const Ast *ast, const Resolved *res, const Typed
     l.ir = ir;
     l.slot_of = bbn_calloc(res->decl_count ? res->decl_count : 1, sizeof *l.slot_of);
     l.push_sym = intern(in, "Push", 4);
+    l.insert_sym = intern(in, "Insert", 6);
     const Node *file = ast_node(ast, ast->root);
     for (uint32_t i = 0; i < file->count; i++) {
         NodeId it = ast_child(ast, file, i);

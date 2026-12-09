@@ -322,6 +322,35 @@ static TypeId to_type(Checker *c, NodeId id) {
     return to;
 }
 
+/* Clamp(x, lo, hi): 같은 숫자 타입 셋. 타입은 리터럴이 아닌 첫 인자(모두 리터럴이면 int)를 따른다 */
+static TypeId clamp_builtin(Checker *c, NodeId id, TypeId want) {
+    const Node *n = nd(c, id);
+    if (n->count != 3) {
+        diag_error(c->diags, n->span, "T0004", "'Clamp' takes 3 arguments, a value, a minimum and a maximum, but %u %s given",
+                   n->count, n->count == 1 ? "was" : "were");
+        args_unchecked(c, n);
+        return T_ERROR;
+    }
+    NodeId v[3] = {arg_value(c, n, 0), arg_value(c, n, 1), arg_value(c, n, 2)};
+    int lead = 0;
+    while (lead < 3 && is_int_lit(c, v[lead])) lead++;
+    if (lead == 3) lead = 0;
+    TypeId t = expr(c, v[lead], type_is_numeric(want) ? want : 0, 0);
+    if (t == T_ERROR) {
+        for (int i = 0; i < 3; i++)
+            if (i != lead) expr(c, v[i], 0, 0);
+        return T_ERROR;
+    }
+    if (!type_is_numeric(t)) {
+        diag_error(c->diags, nd(c, v[lead])->span, "T0005", "'Clamp' takes numbers, not '%s'", ts(c, t));
+        return T_ERROR;
+    }
+    bool ok = true;
+    for (int i = 0; i < 3; i++)
+        if (i != lead && !expect(c, v[i], expr(c, v[i], t, 0), t)) ok = false;
+    return ok ? t : T_ERROR;
+}
+
 /* Min, Max: 같은 숫자 타입 둘 (정수 리터럴은 다른 쪽 타입을 따른다). Abs: 부호 있는 정수나 float */
 static TypeId math_builtin(Checker *c, NodeId id, Builtin b, TypeId want) {
     const Node *n = nd(c, id);
@@ -427,6 +456,7 @@ static TypeId call(Checker *c, NodeId id, TypeId want, unsigned fl) {
     TypeId t;
     if (d->kind == D_BUILTIN && (d->builtin == BI_MIN || d->builtin == BI_MAX || d->builtin == BI_ABS))
         c->callee[id] = decl_of(c, id), t = math_builtin(c, id, d->builtin, want);
+    else if (d->kind == D_BUILTIN && d->builtin == BI_CLAMP) c->callee[id] = decl_of(c, id), t = clamp_builtin(c, id, want);
     else if (d->kind == D_BUILTIN) c->callee[id] = decl_of(c, id), t = call_builtin(c, id, d->builtin);
     else if (d->kind == D_FUNC || d->kind == D_METHOD) t = call_user(c, id, n, d->node);
     else {
@@ -479,13 +509,14 @@ static TypeId method_call(Checker *c, NodeId id, unsigned fl) {
             hint = "; remove an element with 'RemoveAt(i)' or take the last one with 'Pop()'";
         else if (kind_of(c, recv) == TY_ARRAY && strcmp(name, "Sort") == 0)
             hint = "; only arrays of numbers or 'str' can be sorted";
+        else if (kind_of(c, recv) == TY_ARRAY && (strcmp(name, "Contains") == 0 || strcmp(name, "IndexOf") == 0))
+            hint = "; only arrays of numbers, 'bool', 'str' or an enum can be searched";
+        else if (recv == T_STR && strcmp(name, "Len") == 0) hint = "; use 'ByteLen()'";
         diag_error(c->diags, n->span, "T0006", "'%s' has no method '%s'%s", ts(c, recv), name, hint);
         args_unchecked(c, n);
         return T_ERROR;
     }
-    if ((strcmp(name, "Append") == 0 || strcmp(name, "Push") == 0 || strcmp(name, "Sort") == 0 ||
-         strcmp(name, "Pop") == 0 || strcmp(name, "RemoveAt") == 0) &&
-        !is_place(c, n->a)) {
+    if (builtin_method_mutates(name) && !is_place(c, n->a)) {
         if (is_const_name(c, n->a))
             diag_error(c->diags, nd(c, n->a)->span, "T0022",
                        "'%s' is a constant and cannot be changed; copy it into a variable first",
@@ -498,8 +529,9 @@ static TypeId method_call(Checker *c, NodeId id, unsigned fl) {
         diag_error(c->diags, n->span, "T0004", "'%s' takes %d argument%s, but %u %s given", name, bm.param_count,
                    bm.param_count == 1 ? "" : "s", n->count, n->count == 1 ? "was" : "were");
         args_unchecked(c, n);
-    } else if (bm.param_count == 1) {
-        check(c, arg_value(c, n, 0), bm.param);
+    } else {
+        if (bm.param_count >= 1) check(c, arg_value(c, n, 0), bm.param);
+        if (bm.param_count >= 2) check(c, arg_value(c, n, 1), bm.param2);
     }
     return bm.ret;
 }

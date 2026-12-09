@@ -394,30 +394,28 @@ static void slot_value(Own *o, NodeId v, bool marked, NodeId at) {
     ex(o, v);
 }
 
-static bool is_push(Own *o, NodeId call) {
+/* 소유 값을 옮겨 받는 내장 메서드 인자의 위치: Push(v)는 0, Insert(i, v)는 1. 아니면 -1 */
+static int slot_param(Own *o, NodeId call) {
+    const Node *n = nd(o, call);
+    if (n->kind != N_METHOD_CALL || typed_callee(o->typed, call)) return -1;
+    TypeId r = typed_expr(o->typed, n->a);
+    if (type_info(o->typed->table, r)->kind != TY_ARRAY) return -1;
+    const char *m = sym_str(o->in, n->name);
+    return strcmp(m, "Push") == 0 ? 0 : strcmp(m, "Insert") == 0 ? 1 : -1;
+}
+
+/* 받는 값을 바꾸는 내장 메서드 (Push, Append, Sort, Pop, RemoveAt, Insert, Clear, Resize, Reverse, AppendByte) */
+static bool builtin_mutates(Own *o, NodeId call) {
     const Node *n = nd(o, call);
     if (n->kind != N_METHOD_CALL || typed_callee(o->typed, call)) return false;
     TypeId r = typed_expr(o->typed, n->a);
-    return type_info(o->typed->table, r)->kind == TY_ARRAY && strcmp(sym_str(o->in, n->name), "Push") == 0;
+    if (type_info(o->typed->table, r)->kind != TY_ARRAY && r != T_STR) return false;
+    return builtin_method_mutates(sym_str(o->in, n->name));
 }
 
-static bool is_append(Own *o, NodeId call) {
-    const Node *n = nd(o, call);
-    if (n->kind != N_METHOD_CALL || typed_callee(o->typed, call)) return false;
-    return typed_expr(o->typed, n->a) == T_STR && strcmp(sym_str(o->in, n->name), "Append") == 0;
-}
-
-static bool is_sort(Own *o, NodeId call) {
-    const Node *n = nd(o, call);
-    if (n->kind != N_METHOD_CALL || typed_callee(o->typed, call)) return false;
-    if (type_info(o->typed->table, typed_expr(o->typed, n->a))->kind != TY_ARRAY) return false;
-    const char *m = sym_str(o->in, n->name);
-    return strcmp(m, "Sort") == 0 || strcmp(m, "Pop") == 0 || strcmp(m, "RemoveAt") == 0;
-}
-
-/* 호출이 받는 값을 바꾸는지: mut 메서드, Push, Append, Sort, Pop, RemoveAt (is_sort가 셋을 함께 본다) */
+/* 호출이 받는 값을 바꾸는지: mut 메서드, 바꾸는 내장 메서드 */
 static bool mutating_call(Own *o, NodeId call) {
-    if (is_push(o, call) || is_append(o, call) || is_sort(o, call)) return true;
+    if (builtin_mutates(o, call)) return true;
     const Decl *cd = decl(o, typed_callee(o->typed, call));
     return cd->kind == D_METHOD && (nd(o, cd->node)->flags & MF_MUT);
 }
@@ -465,10 +463,12 @@ static void ex(Own *o, NodeId id) {
             break;
         }
         ex(o, n->a);
-        if (is_push(o, id)) {
-            if (n->count == 1) {
-                const Node *a = nd(o, ast_child(o->ast, n, 0));
-                slot_value(o, a->a, (a->flags & AF_MOVE) != 0, ast_child(o->ast, n, 0));
+        int slot = slot_param(o, id);
+        if (slot >= 0) {
+            for (uint32_t i = 0; i < n->count; i++) {
+                const Node *a = nd(o, ast_child(o->ast, n, i));
+                if ((int)i == slot) slot_value(o, a->a, (a->flags & AF_MOVE) != 0, ast_child(o->ast, n, i));
+                else ex(o, a->a);
             }
         } else {
             args(o, id);

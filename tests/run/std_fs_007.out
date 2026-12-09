@@ -1,0 +1,16 @@
+again: cannot make folder 'std_fs_007.tmp': already exists
+one
+two
+4: b.txt log.txt sub 한글.txt
+log now: b
+가
+cannot rename 'std_fs_007.tmp/none.txt' to 'std_fs_007.tmp/x.txt': no such file or folder
+cannot remove 'std_fs_007.tmp': folder is not empty
+cannot remove 'std_fs_007.tmp/none.txt': no such file or folder
+cannot list folder 'std_fs_007.tmp/log.txt': not a folder
+cannot list folder 'std_fs_007.tmp/none': no such file or folder
+cannot append to 'std_fs_007.tmp/none/x.txt': no such file or folder
+cannot make folder 'std_fs_007.tmp/none/x': no such file or folder
+0: 
+left: false
+exit: 0

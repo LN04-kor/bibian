@@ -61,21 +61,21 @@
 | `AtEnd` | `bool AtEnd()` | 한 줄 미리 읽기 | 있음 |
 | `ReadAll` | `str ReadAll()` 남은 입력 전부. 끝이면 `""` | 할당 | 완료 (0.0.6) |
 
-## 5. std::fs — 파일 시스템
+## 5. std::fs — 파일 시스템 [결정 2026-12-10 03:13 KST, 주인 "그렇게 하자": 제안대로]
 
 **맡는 일:** 경로로 가리키는 파일·디렉터리 전체 단위 작업 (통째로 읽기·쓰기, 만들기, 지우기, 이름 바꾸기, 목록).
 **맡지 않는 일:** 파일 핸들·스트림(열어 두고 조금씩 읽기 → 0.2, `Drop` 타입으로), 존재 확인 `Exists`(거절됨: 확인과 사용 사이에 상태가 바뀜. `or (str why)`로 처리), 경로 문자열 조작(→ 4번 결정), 권한·시간 같은 메타데이터, 감시.
-**실패:** OS를 건드리는 함수는 모두 `| Fail`. 이유 문구는 `no such file 'a.txt'`처럼 경로를 포함한다.
+**실패:** OS를 건드리는 함수는 모두 `| Fail`. 이유 문구는 경로를 포함한다. 새 함수는 `cannot <동작> '<경로>': <까닭>` (까닭 8가지 고정 문구). Windows에서는 경로를 UTF-16으로 바꿔 넓은 문자 API를 쓴다 (ReadFile, WriteFile 포함).
 
 | 이름 | 시그니처 | 비용 | 상태 |
 |---|---|---|---|
 | `ReadFile` | `str \| Fail ReadFile(str path)` | 할당, O(크기) | 있음 |
 | `WriteFile` | `void \| Fail WriteFile(str path, str data)` 덮어씀 | O(크기) | 있음 |
-| `AppendFile` | `void \| Fail AppendFile(str path, str data)` 없으면 만듦 | O(크기) | [제안] |
-| `Remove` | `void \| Fail Remove(str path)` 파일이나 빈 디렉터리 | | [제안] |
-| `Rename` | `void \| Fail Rename(str from, str to)` | | [제안] |
-| `MakeDir` | `void \| Fail MakeDir(str path)` 한 단계만. 이미 있으면 실패 | | [제안] |
-| `ListDir` | `str[] \| Fail ListDir(str path)` 이름만, `.`·`..` 뺌, 바이트 순 정렬(운영체제마다 순서가 달라서) | 할당 | [제안] |
+| `AppendFile` | `void \| Fail AppendFile(str path, str data)` 없으면 만듦 | O(크기) | 완료 (0.0.7) |
+| `Remove` | `void \| Fail Remove(str path)` 파일이나 빈 디렉터리 | | 완료 (0.0.7) |
+| `Rename` | `void \| Fail Rename(str from, str to)` | | 완료 (0.0.7) |
+| `MakeDir` | `void \| Fail MakeDir(str path)` 한 단계만. 이미 있으면 실패 | | 완료 (0.0.7) |
+| `ListDir` | `str[] \| Fail ListDir(str path)` 이름만, `.`·`..` 뺌, 바이트 순 정렬(운영체제마다 순서가 달라서) | 할당 | 완료 (0.0.7) |
 
 `ReadLines`는 두지 않는다. `text::Lines(try fs::ReadFile(p))`와 같은 일을 하는 두 번째 이름이기 때문이다.
 

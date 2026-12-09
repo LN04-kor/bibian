@@ -1,8 +1,10 @@
 /* std::io: 콘솔 입출력. 생성 C에서 코어 런타임(runtime/bbn_rt.c) 뒤에 붙는다. 다른 std 파일을 부르지 않는다.
- * "//bbn " 줄은 bibian 시그니처다 (src/std/std.h). Print, PrintLn은 가변 인자라 컴파일러 고유 함수다. */
+ * "//bbn " 줄은 bibian 시그니처다 (src/std/std.h). Print, PrintLn, EPrint, EPrintLn은 가변 인자라 컴파일러 고유 함수다. */
 
 //bbn intrinsic Print
 //bbn intrinsic PrintLn
+//bbn intrinsic EPrint
+//bbn intrinsic EPrintLn
 
 /* 한 줄 읽기 버퍼에 바이트를 더한다 */
 __attribute__((unused))
@@ -74,12 +76,17 @@ static bool bbn_io_console_line(HANDLE h, bbn_str *s, bool *ok) {
 }
 #endif
 
+/* 마지막으로 읽은 줄의 끝: 0 줄바꿈 없음(입력 끝), 1 "\n", 2 "\r\n". ReadAll이 AtEnd가 미리 읽은 줄을 되살릴 때 쓴다 */
+static int bbn_io_last_eol;
+
 /* 한 줄을 s에 읽는다 (줄바꿈 빼고). 입력이 끝나 읽은 것이 없으면 false */
 static bool bbn_io_read_line(bbn_str *s) {
     fflush(stdout);
-    bool ok = false;
+    bool ok = false, nl = false;
 #if defined(_WIN32)
-    if (!bbn_io_console_line(GetStdHandle(STD_INPUT_HANDLE), s, &ok))
+    if (bbn_io_console_line(GetStdHandle(STD_INPUT_HANDLE), s, &ok))
+        nl = true; /* 콘솔 줄은 Enter로 끝난다 (Ctrl+Z로 끝난 마지막 줄도 줄로 친다) */
+    else
 #endif
     {
         char chunk[256];
@@ -87,7 +94,10 @@ static bool bbn_io_read_line(bbn_str *s) {
         int c;
         while ((c = getc(stdin)) != EOF) {
             ok = true;
-            if (c == '\n') break;
+            if (c == '\n') {
+                nl = true;
+                break;
+            }
             chunk[n++] = (char)c;
             if (n == sizeof chunk) {
                 bbn_io_push(s, chunk, n);
@@ -100,7 +110,11 @@ static bool bbn_io_read_line(bbn_str *s) {
         bbn_str_free(s);
         return false;
     }
-    if (s->len > 0 && s->ptr[s->len - 1] == '\r') s->len--;
+    bbn_io_last_eol = nl ? 1 : 0;
+    if (s->len > 0 && s->ptr[s->len - 1] == '\r') {
+        s->len--;
+        if (nl) bbn_io_last_eol = 2;
+    }
     return true;
 }
 
@@ -127,4 +141,52 @@ BBN_FN bool bbn_std_io_AtEnd(const char *bbn_where) {
     (void)bbn_where;
     if (bbn_io_peeked == 0) bbn_io_peeked = bbn_io_read_line(&bbn_io_next) ? 1 : 2;
     return bbn_io_peeked == 2;
+}
+
+//bbn void Flush()
+/* 표준 출력의 버퍼를 바로 내보낸다. Scan, AtEnd, EPrint와 프로그램 끝은 저절로 비운다 */
+BBN_FN void bbn_std_io_Flush(const char *bbn_where) {
+    (void)bbn_where;
+    fflush(stdout);
+}
+
+//bbn str ReadAll()
+/* 남은 입력 전부를 받은 그대로 (줄바꿈 포함). 끝이면 "". 그 뒤에는 입력이 끝난 상태다 (AtEnd는 true) */
+BBN_FN bbn_str bbn_std_io_ReadAll(const char *bbn_where) {
+    (void)bbn_where;
+    fflush(stdout);
+    bbn_str s = {0};
+    if (bbn_io_peeked == 1) { /* AtEnd가 미리 읽은 줄을 원래 모양으로 */
+        s = bbn_io_next;
+        bbn_io_next = (bbn_str){0};
+        if (bbn_io_last_eol == 2) bbn_io_push(&s, "\r\n", 2);
+        else if (bbn_io_last_eol == 1) bbn_io_push(&s, "\n", 1);
+    }
+    if (bbn_io_peeked != 2) {
+#if defined(_WIN32)
+        HANDLE h = GetStdHandle(STD_INPUT_HANDLE);
+        DWORD mode;
+        if (GetConsoleMode(h, &mode)) { /* 콘솔: 줄 단위로 UTF-16을 UTF-8로 (줄 첫머리 Ctrl+Z까지) */
+            for (;;) {
+                bbn_str line = {0};
+                bool ok = false;
+                bbn_io_console_line(h, &line, &ok);
+                if (!ok) {
+                    bbn_str_free(&line);
+                    break;
+                }
+                bbn_io_push(&s, line.ptr, (size_t)line.len);
+                bbn_io_push(&s, "\n", 1);
+                bbn_str_free(&line);
+            }
+        } else
+#endif
+        {
+            char chunk[16384];
+            size_t n;
+            while ((n = fread(chunk, 1, sizeof chunk, stdin)) > 0) bbn_io_push(&s, chunk, n);
+        }
+    }
+    bbn_io_peeked = 2;
+    return s;
 }

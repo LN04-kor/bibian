@@ -1,0 +1,2 @@
+io_006.bbn:5:5: error[R0002]: unknown name 'EPrint'; it is in 'std::io': call 'io::EPrint(...)'
+exit: 1

@@ -722,6 +722,9 @@ void Main() {
 | `std::io` | `Print(...)`, `PrintLn(...)` | 값을 출력합니다 (인자 개수 자유, 사이에 아무것도 넣지 않음). `PrintLn`은 끝에 줄을 바꿉니다. |
 | `std::io` | `str Scan()` | 엔터까지 한 줄을 읽습니다 (줄바꿈 문자는 빠짐). 입력이 끝났으면 실행 중 오류. |
 | `std::io` | `bool AtEnd()` | 더 읽을 줄이 없으면 `true`. 다음 줄을 미리 읽어 두고 다음 `Scan`이 그 줄을 돌려줍니다 (입력을 기다릴 수 있음). |
+| `std::io` | `str ReadAll()` | 남은 입력 전부를 받은 그대로 돌려줍니다 (줄바꿈 포함). 끝이면 `""`. 그 뒤로는 입력이 끝난 상태입니다 (`AtEnd()`는 `true`). |
+| `std::io` | `EPrint(...)`, `EPrintLn(...)` | `Print`, `PrintLn`과 같지만 표준 오류로 씁니다. 순서가 섞이지 않게 표준 출력을 먼저 비웁니다. |
+| `std::io` | `void Flush()` | 표준 출력에 모아 둔 것을 바로 내보냅니다. `Scan`, `AtEnd`, `ReadAll`, `EPrint`과 프로그램 끝은 저절로 비우므로, 줄바꿈 없이 진행 상황을 보여 줄 때만 씁니다. |
 | `std::fs` | `str \| Fail ReadFile(str path)` | 파일 전체를 읽습니다. 없거나 읽을 수 없으면 실패. |
 | `std::fs` | `void \| Fail WriteFile(str path, str data)` | 파일을 만들거나 덮어씁니다. 폴더가 없거나 쓸 수 없으면 실패. |
 | `std::text` | `str[] Split(str s, str sep)` | `sep`으로 나눕니다. 빈 조각은 버립니다. `sep`이 비어 있으면 실행 중 오류. |
@@ -826,6 +829,28 @@ b
 
 ```output
 2 lines
+```
+
+입력 전부를 한 번에 받기 (`ReadAll`은 표준 입력이 파일이나 파이프일 때 특히 유용합니다):
+
+```bbn
+use std::io
+use std::text
+
+void Main() {
+    str all <- io::ReadAll()
+    str[] words <- text::Split(all, "\n")
+    io::PrintLn(words.Len(), " lines, last: ", words[words.Len() - 1])
+}
+```
+
+```input
+a
+bb
+```
+
+```output
+2 lines, last: bb
 ```
 
 - `{ A, B }` 목록을 쓰면 그 함수만 쓸 수 있다는 선언이 됩니다. 빈 `{}`는 오류입니다.

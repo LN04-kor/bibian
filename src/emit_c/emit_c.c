@@ -376,24 +376,30 @@ static void emit_bin(Emit *e, const IrInst *in) {
     buf_free(&w);
 }
 
+/* Print, PrintLn: 표준 출력 (버퍼). EPrint, EPrintLn: 표준 출력을 먼저 비우고 표준 오류로 (순서가 섞이지 않게) */
 static void emit_print(Emit *e, const IrInst *in) {
     Buf a = {0};
+    bool err = in->builtin == BI_EPRINT || in->builtin == BI_EPRINTLN;
+    const char *f = err ? "fprint" : "print", *to = err ? "stderr, " : "";
+    if (err) line(e, "fflush(stdout);");
     for (uint32_t i = 0; i < in->nargs; i++) {
         const IrVal *v = &in->args[i].val;
         vs(e, v, &a);
         TypeId t = v->type;
-        if (is_int(t)) line(e, is_signed(t) ? "bbn_print_i((int64_t)(%s));" : "bbn_print_u((uint64_t)(%s));", a.data);
-        else if (t == T_FLOAT) line(e, "bbn_print_f(%s);", a.data);
-        else if (t == T_BOOL) line(e, "bbn_print_b(%s);", a.data);
+        if (is_int(t))
+            line(e, is_signed(t) ? "bbn_%s_i(%s(int64_t)(%s));" : "bbn_%s_u(%s(uint64_t)(%s));", f, to, a.data);
+        else if (t == T_FLOAT) line(e, "bbn_%s_f(%s%s);", f, to, a.data);
+        else if (t == T_BOOL) line(e, "bbn_%s_b(%s%s);", f, to, a.data);
         else if (ti(e, t)->kind == TY_ENUM) {
             Buf nm = {0};
             enum_names_cname(e, ti(e, t)->decl, &nm);
             buf_putc(&nm, '\0');
-            line(e, "bbn_print_s(%s[%s]);", nm.data, a.data);
+            line(e, "bbn_%s_s(%s%s[%s]);", f, to, nm.data, a.data);
             buf_free(&nm);
-        } else line(e, "bbn_print_s(%s);", a.data);
+        } else line(e, "bbn_%s_s(%s%s);", f, to, a.data);
     }
     if (in->builtin == BI_PRINTLN) line(e, "putchar('\\n');");
+    if (in->builtin == BI_EPRINTLN) line(e, "fputc('\\n', stderr);");
     buf_free(&a);
 }
 
@@ -495,7 +501,7 @@ static void call_branches(Emit *e, const IrInst *in, const char *call) {
 
 static void emit_call(Emit *e, const IrInst *in) {
     Buf c = {0}, a = {0}, r = {0}, w = {0};
-    if (in->builtin == BI_PRINT || in->builtin == BI_PRINTLN) {
+    if (in->builtin == BI_PRINT || in->builtin == BI_PRINTLN || in->builtin == BI_EPRINT || in->builtin == BI_EPRINTLN) {
         emit_print(e, in);
         return;
     }

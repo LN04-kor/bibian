@@ -3,6 +3,6 @@ use_errors.bbn:3:25: error[R0012]: 'std::fs' has no function 'DeleteFile'
 use_errors.bbn:4:1: error[R0001]: 'std::io' is already used at 1:1; keep one 'use' line
 use_errors.bbn:7:5: error[R0013]: 'Print' is not in the list of 'use std::io { ... }'; add it to the list
 use_errors.bbn:8:17: error[R0009]: 'io' is a library, not a value; call its functions like 'io::F(...)'
-use_errors.bbn:9:5: error[R0002]: unknown name 'Print'; it is in 'std::io': add 'use std::io' and call 'io::Print(...)'
+use_errors.bbn:9:5: error[R0002]: unknown name 'Print'; it is in 'std::io': call 'io::Print(...)'
 use_errors.bbn:10:5: error[R0012]: 'std::fs' has no function 'Open'
 exit: 1

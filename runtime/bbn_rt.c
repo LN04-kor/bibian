@@ -238,12 +238,13 @@ BBN_FN bbn_arr bbn_arr_clone_raw(const bbn_arr *a, size_t size) {
 
 /* ---------- 출력 ---------- */
 
-BBN_FN void bbn_print_i(int64_t v) {
-    printf("%lld", (long long)v);
+/* f에 쓴다: 표준 출력(Print, PrintLn)과 표준 오류(EPrint, EPrintLn)가 같이 쓴다 */
+BBN_FN void bbn_fprint_i(FILE *f, int64_t v) {
+    fprintf(f, "%lld", (long long)v);
 }
 
-BBN_FN void bbn_print_u(uint64_t v) {
-    printf("%llu", (unsigned long long)v);
+BBN_FN void bbn_fprint_u(FILE *f, uint64_t v) {
+    fprintf(f, "%llu", (unsigned long long)v);
 }
 
 /* 실수 서식: 기본 소수점 아래 6자리(C의 %f), 끝의 0은 정리하되 소수점 아래 한 자리는 남긴다.
@@ -257,19 +258,25 @@ BBN_FN void bbn_format_f(char *buf, size_t cap, double v) {
     }
 }
 
-BBN_FN void bbn_print_f(double v) {
+BBN_FN void bbn_fprint_f(FILE *f, double v) {
     char buf[512];
     bbn_format_f(buf, sizeof buf, v);
-    fputs(buf, stdout);
+    fputs(buf, f);
 }
 
-BBN_FN void bbn_print_b(bool v) {
-    fputs(v ? "true" : "false", stdout);
+BBN_FN void bbn_fprint_b(FILE *f, bool v) {
+    fputs(v ? "true" : "false", f);
 }
 
-BBN_FN void bbn_print_s(bbn_str s) {
-    if (s.len) fwrite(s.ptr, 1, (size_t)s.len, stdout);
+BBN_FN void bbn_fprint_s(FILE *f, bbn_str s) {
+    if (s.len) fwrite(s.ptr, 1, (size_t)s.len, f);
 }
+
+BBN_FN void bbn_print_i(int64_t v) { bbn_fprint_i(stdout, v); }
+BBN_FN void bbn_print_u(uint64_t v) { bbn_fprint_u(stdout, v); }
+BBN_FN void bbn_print_f(double v) { bbn_fprint_f(stdout, v); }
+BBN_FN void bbn_print_b(bool v) { bbn_fprint_b(stdout, v); }
+BBN_FN void bbn_print_s(bbn_str s) { bbn_fprint_s(stdout, s); }
 
 /* ---------- 변환 ---------- */
 

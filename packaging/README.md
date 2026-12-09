@@ -68,7 +68,7 @@ bbnc run hello.bbn
 
 ### 입력 받기
 
-`io::Scan()`은 엔터까지 한 줄을 읽습니다. 숫자는 `ToType(s, int)`, `ToType(s, float)`로 바꿉니다. 한 줄에 여러 값을 넣으면 `text::Split`으로 나눕니다.
+`io::Scan()`은 엔터까지 한 줄을 읽습니다. 숫자는 `try ToType(s, int)`, `try ToType(s, float)`로 바꿉니다. 글자가 숫자가 아닐 수 있으니 `try`와 `or`로 실패를 처리합니다. 한 줄에 여러 값을 넣으면 `text::Split`으로 나눕니다.
 
 ```
 use std::io
@@ -76,20 +76,24 @@ use std::text
 
 void Main() {
     io::Print("나이: ")
-    int age = ToType(io::Scan(), int)
+    int age = 0
+    age = try ToType(io::Scan(), int) or (str why) {
+        io::PrintLn("숫자를 넣어 주세요: ", why)
+        return
+    }
     io::PrintLn("내년에 ", age + 1, "살")
 
     io::Print("숫자들: ")
     str[] w <- text::Split(io::Scan(), " ")
     int sum = 0
     loop range(int i = 0 until w.Len()) {
-        sum = sum + ToType(w[i], int)
+        sum = sum + (try ToType(w[i], int) or 0)
     }
     io::PrintLn("합계 ", sum)
 }
 ```
 
-숫자가 아닌 값을 넣거나 입력이 끝났는데 읽으면 프로그램은 오류 위치를 알려 주고 끝납니다.
+입력이 끝났는데 읽으면 프로그램은 오류 위치를 알려 주고 끝납니다. 끝인지는 `io::AtEnd()`로 먼저 확인합니다.
 
 ## 자주 쓰는 명령
 

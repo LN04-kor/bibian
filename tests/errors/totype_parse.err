@@ -1,0 +1,10 @@
+totype_parse.bbn:5:13: error[T0010]: 'ToType' from 'str' to 'int' can fail when the text is not a number; write 'try ToType(...) or <value>', or assign it with 'x = try ToType(...) or (str why) { }'
+totype_parse.bbn:6:17: error[T0010]: 'ToType' from 'str' to 'float' can fail when the text is not a number; write 'try ToType(...) or <value>', or assign it with 'x = try ToType(...) or (str why) { }'
+totype_parse.bbn:7:12: error[T0011]: 'ToType' cannot fail; remove 'try' (only 'ToType' from 'str' to a number can fail)
+totype_parse.bbn:8:21: error[T0005]: 'ToType' cannot convert 'str' to 'str'; it is already a 'str', copy it with 'str y = x'
+totype_parse.bbn:9:13: error[T0014]: 'try' without 'or' needs a function that returns '... | Fail'; add 'or <value>' or make 'Main' return 'void | Fail'
+totype_parse.bbn:10:13: error[T0015]: 'or { }' can only be used in a statement or an assignment; use 'or <value>' here
+totype_parse.bbn:12:24: error[T0005]: 'ToType' cannot convert to 'bool'; it converts to a number or 'str' (for a bool, compare: 'x != 0')
+totype_parse.bbn:13:9: error[T0010]: 'ToType' from 'str' to 'int' can fail when the text is not a number; write 'try ToType(...) or (str why) { }'
+totype_parse.bbn:14:5: error[T0010]: 'ToType' from 'str' to 'u8' can fail when the text is not a number; write 'try ToType(...) or (str why) { }'
+exit: 1

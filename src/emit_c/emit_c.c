@@ -397,6 +397,8 @@ static void emit_print(Emit *e, const IrInst *in) {
     buf_free(&a);
 }
 
+static void call_branches(Emit *e, const IrInst *in, const char *call);
+
 static void emit_convert(Emit *e, const IrInst *in) {
     Buf a = {0}, d = {0}, w = {0}, name = {0};
     vs(e, &in->args[0].val, &a);
@@ -413,9 +415,17 @@ static void emit_convert(Emit *e, const IrInst *in) {
         else if (from == T_BOOL) line(e, "%s = bbn_to_str_b(%s);", d.data, a.data);
         else if (is_signed(from)) line(e, "%s = bbn_to_str_i((int64_t)(%s));", d.data, a.data);
         else line(e, "%s = bbn_to_str_u((uint64_t)(%s));", d.data, a.data);
-    } else if (from == T_STR) { /* ToType(s, int), ToType(s, float) */
-        if (to == T_FLOAT) line(e, "%s = bbn_str_to_float(%s, %s);", d.data, a.data, w.data);
-        else line(e, "%s = bbn_str_to_int(%s, %s);", d.data, a.data, w.data);
+    } else if (from == T_STR) { /* try ToType(s, 숫자 타입): 실패할 수 있는 호출 */
+        Buf c = {0};
+        if (to == T_FLOAT)
+            buf_printf(&c, "bbn_str_parse_float(&(%s), &v%u, %s)", d.data, (unsigned)in->err, a.data);
+        else
+            buf_printf(&c, "bbn_str_parse_int(&(%s), (int)sizeof(%s), %s, %s, %s, &v%u, %s, \"%s\")", d.data, d.data,
+                       is_signed(to) ? "true" : "false", is_signed(to) ? int_min(to) : "0", int_max(to),
+                       (unsigned)in->err, a.data, name.data);
+        buf_putc(&c, '\0');
+        call_branches(e, in, c.data);
+        buf_free(&c);
     } else if (to == T_FLOAT) {
         line(e, "%s = (double)(%s);", d.data, a.data);
     } else if (from == T_FLOAT) {

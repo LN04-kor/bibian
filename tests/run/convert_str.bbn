@@ -5,23 +5,88 @@ str Make() {
     return s
 }
 
+// 실패하면 이유를 출력한다
+void Int(str s) {
+    int v = 0
+    v = try ToType(s, int) or (str why) {
+        io::PrintLn("fail: ", why)
+        return
+    }
+    io::PrintLn(v)
+}
+
+// 실패를 호출한 쪽으로 넘긴다
+int | Fail Sum(str a, str b) {
+    i32 x = try ToType(a, i32)
+    i32 y = try ToType(b, i32)
+    return ToType(x, int) + ToType(y, int)
+}
+
 void Main() {
-    io::PrintLn(ToType("42", int))
-    io::PrintLn(ToType(" -7\t", int))
-    io::PrintLn(ToType("+5", int))
-    io::PrintLn(ToType("-9223372036854775808", int))
-    io::PrintLn(ToType("9223372036854775807", int))
-    io::PrintLn(ToType(Make(), int) + 1)
-    io::PrintLn(ToType("3.5", float))
-    io::PrintLn(ToType("1e3", float))
-    io::PrintLn(ToType(" -0.25 ", float))
-    io::PrintLn(ToType("7", float))
-    str a <- ToType(12, str)
-    str b <- ToType(ToType(200, u8), str)
-    str c <- ToType(2.5, str)
-    str d <- ToType(true, str)
-    str e <- ToType(-0.0, str)
-    str f <- ToType(-9223372036854775807 - 1, str)
-    io::PrintLn(a, " ", b, " ", c, " ", d, " ", e, " ", f)
-    io::PrintLn(ToType(5, str), ToType(ToType(41, str), int) + 1)
+    Int("42")
+    Int(" -7\t")
+    Int("+5")
+    Int("007")
+    Int("-0")
+    Int("-9223372036854775808")
+    Int("9223372036854775807")
+    Int("9223372036854775808")
+    Int("-9223372036854775809")
+    Int("99999999999999999999999")
+    Int("")
+    Int("   ")
+    Int("-")
+    Int("1.5")
+    Int("1e3")
+    Int("12abc")
+    Int("1 2")
+    Int("0x10")
+    Int("1_000")
+    Int("가나다라마바사아자차카타파하가나다라마바사아자차카타파하")
+
+    u8 a = try ToType("255", u8) or 0
+    u8 b = try ToType("256", u8) or 1
+    u8 c = try ToType("-1", u8) or 2
+    u8 d = try ToType("-0", u8) or 3
+    i8 e = try ToType("-128", i8) or 0
+    i8 f = try ToType("128", i8) or 4
+    i16 g = try ToType("-32768", i16) or 0
+    u16 h = try ToType("65535", u16) or 0
+    i32 i = try ToType("-2147483648", i32) or 0
+    u32 j = try ToType("4294967296", u32) or 5
+    u64 k = try ToType("18446744073709551615", u64) or 0
+    u64 m = try ToType("18446744073709551616", u64) or 6
+    i64 n = try ToType(Make(), i64) or 0
+    io::PrintLn(a, " ", b, " ", c, " ", d, " ", e, " ", f, " ", g, " ", h, " ", i, " ", j, " ", k, " ", m, " ", n)
+
+    float x = try ToType("3.5", float) or 0.0
+    float y = try ToType(" -0.25 ", float) or 0.0
+    float z = try ToType("1e3", float) or 0.0
+    float w = try ToType(".5", float) or 0.0
+    float v = try ToType("7", float) or 0.0
+    io::PrintLn(x, " ", y, " ", z, " ", w, " ", v)
+    str[] bad = ["", "abc", "1e", "1.2.3", "inf", "nan", "1e999", "-1e999", "e5", "."]
+    loop range(int q = 0 until bad.Len()) {
+        float r = 0.0
+        r = try ToType(bad[q], float) or (str why) {
+            io::PrintLn("fail: ", why)
+        }
+    }
+
+    int s = try Sum("40", "2") or -1
+    int t = try Sum("40", "x") or -1
+    io::PrintLn(s, " ", t)
+    try Sum("1", "3000000000") or (str why) {
+        io::PrintLn("fail: ", why)
+    }
+
+    str p <- ToType(12, str)
+    str pb <- ToType(ToType(200, u8), str)
+    str pc <- ToType(2.5, str)
+    str pd <- ToType(true, str)
+    str pe <- ToType(-0.0, str)
+    str pf <- ToType(-9223372036854775807 - 1, str)
+    io::PrintLn(p, " ", pb, " ", pc, " ", pd, " ", pe, " ", pf)
+    int back = try ToType(ToType(41, str), int) or 0
+    io::PrintLn(ToType(5, str), back + 1)
 }

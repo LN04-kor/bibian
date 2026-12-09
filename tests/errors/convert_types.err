@@ -1,4 +1,3 @@
-convert_types.bbn:2:20: error[T0005]: 'ToType' cannot convert 'str' to 'i32'; a str converts to 'int' or 'float', then convert that
 convert_types.bbn:3:21: error[T0005]: 'ToType' cannot convert 'str' to 'str'; it is already a 'str', copy it with 'str y = x'
 convert_types.bbn:4:20: error[T0005]: 'ToType' cannot convert 'bool' to 'int'; a bool does not convert to a number, use 'if'
 exit: 1

@@ -1,5 +1,5 @@
 void Main() {
-    i32 a = ToType("7", i32)
+    i32 a = try ToType("7", i32) or 0
     str s <- ToType("x", str)
     int b = ToType(true, int)
 }

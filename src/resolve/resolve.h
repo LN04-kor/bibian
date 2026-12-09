@@ -43,6 +43,7 @@ typedef enum {
     BI_MIN, /* Min(a, b), Max(a, b): 같은 숫자 타입 둘 */
     BI_MAX,
     BI_ABS, /* Abs(x): 부호 있는 정수, float */
+    BI_CLAMP, /* Clamp(x, lo, hi): 같은 숫자 타입 셋 */
     BI_TOTYPE, /* ToType(값, 타입): 사용자가 쓰는 유일한 변환. types가 아래 BI_TO...중 하나로 정한다 */
     BI_TOSTR,  /* 숫자·bool → str (내부용, 이름으로 부를 수 없다) */
     /* 변환 (BI_TOINT..BI_TOFLOAT, 순서는 아래 타입과 같다). 내부용, 이름으로 부를 수 없다 */

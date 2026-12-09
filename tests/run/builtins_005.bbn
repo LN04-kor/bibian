@@ -1,0 +1,122 @@
+use std::io
+
+enum Dir { Up, Down }
+
+struct Item {
+    str name
+    int[] tags
+}
+
+void ShowInts(int[] xs) {
+    str s = ""
+    loop range(int i = 0 until xs.Len()) {
+        if (i > 0) {
+            s.Append(",")
+        }
+        s.Append(ToType(xs[i], str))
+    }
+    io::PrintLn("[", s, "] len ", xs.Len())
+}
+
+void ShowStrs(str[] xs) {
+    str s = ""
+    loop range(int i = 0 until xs.Len()) {
+        if (i > 0) {
+            s.Append(",")
+        }
+        s.Append(xs[i])
+    }
+    io::PrintLn("[", s, "] len ", xs.Len())
+}
+
+void Main() {
+    // Clamp
+    io::PrintLn(Clamp(15, 0, 10), " ", Clamp(-3, 0, 10), " ", Clamp(5, 0, 10))
+    u8 b = 200
+    io::PrintLn(Clamp(b, 10, 100), " ", Clamp(2.5, 0.0, 1.0), " ", Clamp(-7, -5, 5))
+
+    // Insert
+    int[] xs = [1, 2, 3]
+    xs.Insert(0, 0)
+    xs.Insert(4, 4)
+    xs.Insert(2, 9)
+    ShowInts(xs)
+    int[] empty = []
+    empty.Insert(0, 7)
+    ShowInts(empty)
+
+    // Reverse, Contains, IndexOf
+    xs.Reverse()
+    ShowInts(xs)
+    io::PrintLn(xs.Contains(9), " ", xs.Contains(8), " ", xs.IndexOf(9), " ", xs.IndexOf(4))
+    empty.Clear()
+    empty.Reverse()
+    io::PrintLn(empty.Contains(1))
+
+    // Resize
+    xs.Resize(2, 0)
+    ShowInts(xs)
+    xs.Resize(5, -1)
+    ShowInts(xs)
+    xs.Resize(5, 100)
+    ShowInts(xs)
+    xs.Resize(0, 1)
+    ShowInts(xs)
+
+    // owned elements
+    str[] ws = ["b", "c"]
+    str a = "a"
+    ws.Insert(0, <-a)
+    ws.Insert(3, "d")
+    ShowStrs(ws)
+    io::PrintLn(ws.Contains("c"), " ", ws.Contains("z"), " ", ws.IndexOf("d"))
+    ws.Resize(6, ws[0])
+    ShowStrs(ws)
+    ws.Resize(2, "x")
+    ShowStrs(ws)
+    ws.Reverse()
+    ShowStrs(ws)
+    ws.Clear()
+    ShowStrs(ws)
+    ws.Push("again")
+    ShowStrs(ws)
+
+    // grid
+    str[][] grid = []
+    str[] row = []
+    row.Resize(3, ".")
+    grid.Resize(2, row)
+    grid[1][2] = "#"
+    loop range(int y = 0 until grid.Len()) {
+        ShowStrs(grid[y])
+    }
+
+    Item[] items = []
+    items.Resize(2, Item{name: "potion", tags: [1]})
+    items[1].tags.Push(2)
+    items.Insert(1, Item{name: "sword", tags: []})
+    io::PrintLn(items[0].name, items[0].tags.Len(), " ", items[1].name, " ", items[2].name, items[2].tags.Len())
+    items.Clear()
+
+    // enum, bool, float
+    Dir[] ds = [Dir.Up, Dir.Up]
+    io::PrintLn(ds.Contains(Dir.Down), " ", ds.IndexOf(Dir.Up))
+    bool[] fs = [false, true]
+    io::PrintLn(fs.IndexOf(true))
+    float[] vs = [1.5, 2.5]
+    io::PrintLn(vs.Contains(2.5))
+
+    // AppendByte
+    str line = ""
+    loop range(int i = 0 until 5) {
+        line.AppendByte('#')
+    }
+    line.AppendByte(' ')
+    line.AppendByte(ToType(65 + 2, u8))
+    str han = "가"
+    str copy = ""
+    loop range(int i = 0 until han.ByteLen()) {
+        copy.AppendByte(han.ByteAt(i))
+    }
+    io::PrintLn(line, " ", copy, " ", line.ByteLen())
+}

@@ -1,0 +1,26 @@
+10 0 5
+100 1.0 -5
+[0,1,9,2,3,4] len 6
+[7] len 1
+[4,3,2,9,1,0] len 6
+true false 3 0
+false
+[4,3] len 2
+[4,3,-1,-1,-1] len 5
+[4,3,-1,-1,-1] len 5
+[] len 0
+[a,b,c,d] len 4
+true false 3
+[a,b,c,d,a,a] len 6
+[a,b] len 2
+[b,a] len 2
+[] len 0
+[again] len 1
+[.,.,.] len 3
+[.,.,#] len 3
+potion1 sword potion2
+false 0
+1
+true
+##### C 가 7
+exit: 0

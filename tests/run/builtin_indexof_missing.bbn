@@ -1,0 +1,7 @@
+use std::io
+
+void Main() {
+    io::PrintLn("before")
+    int[] xs = [1]
+    io::PrintLn(xs.IndexOf(3))
+}

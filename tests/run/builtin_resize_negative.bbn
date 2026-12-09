@@ -1,0 +1,8 @@
+use std::io
+
+void Main() {
+    io::PrintLn("before")
+    int[] xs = [1]
+    int n = -2
+    xs.Resize(n, 0)
+}

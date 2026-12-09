@@ -1,0 +1,27 @@
+struct P {
+    int x
+}
+
+str Name() {
+    return "n"
+}
+
+void Main() {
+    P[] ps = []
+    bool a = ps.Contains(P{x: 1})
+    int[][] grid = []
+    int[] row = []
+    int b = grid.IndexOf(row)
+    str[] ws = []
+    str w = "w"
+    ws.Insert("0", "x")
+    ws.Resize(2)
+    ws.Clear(1)
+    u8 c = Clamp(1, 2)
+    int d = Clamp(1, 2.0, 3)
+    str e = Clamp("a", "b", "c")
+    Name().AppendByte('x')
+    w.AppendByte(300)
+    w.AppendByte("x")
+    int f = ws.Reverse()
+}

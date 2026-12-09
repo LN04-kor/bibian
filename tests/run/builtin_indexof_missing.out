@@ -1,0 +1,3 @@
+before
+builtin_indexof_missing.bbn:6:17: runtime error: 'IndexOf' did not find the value; check with 'Contains' first
+exit: 101

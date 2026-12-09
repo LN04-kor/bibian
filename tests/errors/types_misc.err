@@ -4,7 +4,7 @@ types_misc.bbn:16:5: error[T0018]: 'NoReturn' must return a 'int' on every path;
 types_misc.bbn:26:6: error[T0021]: 'Main' must be 'void Main()' or 'int Main()' (the exit code), optionally with '| Fail'
 types_misc.bbn:27:15: error[T0017]: 'Fail(...)' can only be returned from a function that returns '... | Fail'
 types_misc.bbn:28:5: error[T0004]: 'NoReturn' takes 1 argument, but 2 were given
-types_misc.bbn:30:5: error[T0006]: 'int[]' has no method 'Clear'
+types_misc.bbn:30:5: error[T0006]: 'int[]' has no method 'Shuffle'
 types_misc.bbn:32:5: error[T0007]: 'str' has no field 'size'
 types_misc.bbn:33:15: error[T0008]: cannot index 'str'; use 's.ByteAt(i)'
 types_misc.bbn:35:9: error[T0027]: loop variable 'i' is read-only

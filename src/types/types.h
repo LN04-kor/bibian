@@ -95,4 +95,7 @@ void type_string(const TypeTable *tt, const Interner *in, TypeId id, Buf *out);
 void types_dump(const Typed *t, const Resolved *res, const Ast *ast, const SourceMap *sm, const Interner *in,
                 Buf *out);
 
+/* 받는 값을 바꾸는 내장 메서드 이름 (변수·필드·원소에만 부를 수 있다. own이 수정으로 본다) */
+bool builtin_method_mutates(const char *name);
+
 #endif

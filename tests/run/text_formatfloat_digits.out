@@ -1,0 +1,3 @@
+before
+text_formatfloat_digits.bbn:6:14: runtime error: FormatFloat digits 18 out of range (0 to 17)
+exit: 101

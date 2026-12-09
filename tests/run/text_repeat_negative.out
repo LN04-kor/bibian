@@ -1,0 +1,3 @@
+before
+text_repeat_negative.bbn:6:14: runtime error: Repeat count -1 is negative
+exit: 101

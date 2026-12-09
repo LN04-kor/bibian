@@ -79,7 +79,7 @@
 
 `ReadLines`는 두지 않는다. `text::Lines(try fs::ReadFile(p))`와 같은 일을 하는 두 번째 이름이기 때문이다.
 
-## 6. std::text — 문자열 계산
+## 6. std::text — 문자열 계산 [결정 2026-12-10 03:28 KST, 주인 "만들어줘": 제안대로]
 
 **맡는 일:** `str`을 읽어 새 값(`str`, `str[]`, `int`, `bool`)을 만드는 순수 계산. OS를 건드리지 않으므로 `| Fail`이 없다.
 **맡지 않는 일:** 문자열 → 숫자(→ 내장 `try ToType`), 정규식(0.2 이후 검토), 유니코드 대소문자·정규화·로케일, 서식 문자열, 문자열 수정(→ `s.Append`).
@@ -88,21 +88,21 @@
 |---|---|---|---|---|
 | 찾기 | `Contains` | `bool Contains(str s, str part)` | O(n·m) | 있음 |
 | | `Find` | `int Find(str s, str part)` 없으면 실행 중 오류 | O(n·m) | 있음 |
-| | `FindFrom` | `int FindFrom(str s, str part, int from)` `from`부터. 없으면 실행 중 오류 | O(n·m) | [제안] |
-| | `FindLast` | `int FindLast(str s, str part)` | O(n·m) | [제안] |
-| | `Count` | `int Count(str s, str part)` 겹치지 않게 셈. `part`가 `""`이면 실행 중 오류 | O(n·m) | [제안] |
-| | `StartsWith`, `EndsWith` | `bool StartsWith(str s, str prefix)` | O(m) | [제안] |
+| | `FindFrom` | `int FindFrom(str s, str part, int from)` `from`부터. 없으면 실행 중 오류 | O(n·m) | 완료 (0.0.8) |
+| | `FindLast` | `int FindLast(str s, str part)` | O(n·m) | 완료 (0.0.8) |
+| | `Count` | `int Count(str s, str part)` 겹치지 않게 셈. `part`가 `""`이면 실행 중 오류 | O(n·m) | 완료 (0.0.8) |
+| | `StartsWith`, `EndsWith` | `bool StartsWith(str s, str prefix)` | O(m) | 완료 (0.0.8) |
 | 나누기·잇기 | `Split`, `Join` | | 할당 | 있음 |
-| | `Fields` | `str[] Fields(str s)` 공백(스페이스, 탭, 줄바꿈)이 이어진 곳에서 나눔. 빈 칸 없음 | 할당 | [제안] |
-| | `Lines` | `str[] Lines(str s)` `\n`으로 나누고 끝의 `\r`을 뗌. 마지막 빈 줄은 만들지 않음 | 할당 | [제안] |
+| | `Fields` | `str[] Fields(str s)` 공백(스페이스, 탭, 줄바꿈)이 이어진 곳에서 나눔. 빈 칸 없음 | 할당 | 완료 (0.0.8) |
+| | `Lines` | `str[] Lines(str s)` `\n`으로 나누고 끝의 `\r`을 뗌. 마지막 빈 줄은 만들지 않음 | 할당 | 완료 (0.0.8) |
 | | `Slice` | | 할당 | 있음 |
 | 다듬기 | `Trim` | | 할당 | 있음 |
 | | `Replace` | | 할당 | 있음 |
-| | `Repeat` | `str Repeat(str s, int n)` `n < 0`이면 실행 중 오류 | 할당 O(n·len) | [제안] |
-| | `ToUpper`, `ToLower` | ASCII 글자만 바꿈 | 할당 | [제안] |
-| | `PadLeft`, `PadRight` | `str PadLeft(str s, int width)` 스페이스로 `width` 글자(UTF-8 글자 수)까지 채움. 이미 길면 그대로 | 할당 | [제안] |
-| 글자 | `CharLen` | `int CharLen(str s)` UTF-8 글자 수 | O(n) | [제안] |
-| 숫자 서식 | `FormatFloat` | `str FormatFloat(float x, int digits)` 소수점 아래 `digits`자리, 반올림. `digits`는 0..17, 밖이면 실행 중 오류 | 할당 | [제안] |
+| | `Repeat` | `str Repeat(str s, int n)` `n < 0`이면 실행 중 오류 | 할당 O(n·len) | 완료 (0.0.8) |
+| | `ToUpper`, `ToLower` | ASCII 글자만 바꿈 | 할당 | 완료 (0.0.8) |
+| | `PadLeft`, `PadRight` | `str PadLeft(str s, int width)` 스페이스로 `width` 글자(UTF-8 글자 수)까지 채움. 이미 길면 그대로 | 할당 | 완료 (0.0.8) |
+| 글자 | `CharLen` | `int CharLen(str s)` UTF-8 글자 수 | O(n) | 완료 (0.0.8) |
+| 숫자 서식 | `FormatFloat` | `str FormatFloat(float x, int digits)` 소수점 아래 `digits`자리, 반올림. `digits`는 0..17, 밖이면 실행 중 오류 | 할당 | 완료 (0.0.8) |
 
 찾기 반복은 특별한 값 없이 이렇게 쓴다: `int n = text::Count(s, ",")` 후 `n`번 `FindFrom`.
 
@@ -124,7 +124,7 @@
 | S4 | 경로 조작(`Join`, `Base`, `Ext`, `Dir`)을 어디에 둘 것인가 | 0.0.5에서는 빼고, 나중에 `std::path`로 | `fs`는 OS를 건드리는 함수만 두고, 문자열 계산은 섞지 않는다 (Go의 `path/filepath`와 같은 분리) |
 | S5 | 바이너리 파일(`u8[] \| Fail ReadBytes`, `WriteBytes`) | 0.0.5에서는 빼기 | 지금 프로그램은 텍스트만 다룬다. 넣는 비용은 작으니 필요하면 바로 |
 | S6 | `std::rand`, `std::time`을 0.0.5에 넣을 것인가 | 넣는다 (`rand`: 시드, `Int(lo, hi)`, `Float()` / `time`: `NowMs`, `Sleep`) | 다른 언어 대비 가장 큰 빈자리. 다만 이번 요청 범위 밖이라 따로 결정 |
-| S7 | `PadLeft`의 폭을 글자 수로 셀 것인가 | 글자 수 | 바이트 수면 한글이 어긋난다. 한글 글자 하나가 터미널 두 칸인 문제는 다루지 않는다 (문서에 적음) |
+| S7 | **[결정 03:28 KST: 글자 수]** `PadLeft`의 폭을 글자 수로 셀 것인가 | 글자 수 | 바이트 수면 한글이 어긋난다. 한글 글자 하나가 터미널 두 칸인 문제는 다루지 않는다 (문서에 적음) |
 
 ## 9. 승인되면
 

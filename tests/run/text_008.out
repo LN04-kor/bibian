@@ -1,0 +1,18 @@
+2 7 4
+7 6 8
+4 1 0
+true false true
+true false true
+2 7 
+fields 4 [1][2][3][4]
+fields empty 0 
+lines 4 [one][two][][four]
+lines x 1 [x]
+lines empty 0 
+lines nl 1 []
+-=-=-= []
+HELLO, 세계 Z hello, 세계 z
+3 0 7
+[  7] [가  ] [long]
+3.14 2 -0.125 0.33333333333333331 100
+exit: 0

@@ -1,0 +1,7 @@
+use std::io
+use std::text
+
+void Main() {
+    io::PrintLn("before")
+    io::PrintLn(text::FindLast("abc", "x"))
+}

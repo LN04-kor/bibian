@@ -149,7 +149,7 @@ void Main() {
 - `str`은 `==`, `!=`로 비교합니다. `+`로 이어 붙이는 기능은 없고, `s.Append(t)`를 씁니다 ([8절](#8-배열과-문자열)).
 - 복합 대입(`+=`), 증감(`++`)은 없습니다. `a = a + 1`로 씁니다.
 
-### `Min`, `Max`, `Abs`
+### `Min`, `Max`, `Abs`, `Clamp`
 
 `use` 없이 쓰는 내장 함수입니다.
 
@@ -159,15 +159,18 @@ use std::io
 void Main() {
     i32 a = -5
     io::PrintLn(Min(a, 3), " ", Max(a, 3), " ", Abs(a), " ", Abs(-2.5))
+    io::PrintLn(Clamp(a, 0, 10), " ", Clamp(15, 0, 10), " ", Clamp(0.5, 0.0, 1.0))
 }
 ```
 
 ```output
 -5 3 5 2.5
+0 10 0.5
 ```
 
 - `Min(a, b)`, `Max(a, b)`는 같은 숫자 타입 둘을 받고 그 타입을 돌려줍니다. 정수 리터럴은 다른 쪽 타입을 따릅니다.
 - `Abs(x)`는 부호 있는 정수와 `float`만 받습니다. `Abs(-128)`을 `i8`에서 하는 것처럼 결과가 타입을 넘으면 실행 중 오류입니다.
+- `Clamp(x, lo, hi)`는 `x`를 `lo`와 `hi` 사이로 맞춥니다. 셋은 같은 숫자 타입이고, 정수 리터럴은 다른 인자의 타입을 따릅니다. `lo > hi`이면 실행 중 오류입니다.
 
 ### 비트 연산
 
@@ -230,34 +233,67 @@ report 50 25.0
 
 | 쓰는 법 | 받는 것 | 결과 |
 |---|---|---|
-| `ToType(x, int)` | 정수, 실수(소수점 아래 버림), `str`(앞뒤 공백 허용) | `int` |
-| `ToType(x, float)` | 정수, 실수, `str` | `float` |
-| `ToType(x, str)` | 정수, 실수, `bool` | `str` |
+| `ToType(x, int)` | 정수, 실수(소수점 아래 버림), enum(순서 번호) | `int` |
+| `ToType(x, float)` | 정수, 실수 | `float` |
 | `ToType(x, i8)` ~ `ToType(x, u64)` | 정수, 실수 | 그 타입 (범위를 넘으면 실행 중 오류) |
+| `ToType(x, str)` | 정수, 실수, `bool` | `str` |
+| `try ToType(s, 숫자 타입)` | `str` (숫자 해석) | 그 타입, 실패할 수 있음 (`\| Fail`) |
 
 ```bbn
 use std::io
 
 void Main() {
-    int a = ToType(" 42 ", int)
-    float b = ToType("2.5", float)
     int c = ToType(3.9, int)
     u8 d = ToType(200, u8)
-    str s <- ToType(a + 1, str)
-    io::PrintLn(a, " ", b, " ", c, " ", d, " ", s)
+    str s <- ToType(c + 1, str)
+    io::PrintLn(c, " ", d, " ", s)
 }
 ```
 
 ```output
-42 2.5 3 200 43
+3 200 4
 ```
 
-- `int`, `float`가 아닌 정수 타입으로 문자열을 바꾸려면 `ToType(ToType(s, int), u8)`처럼 두 번 바꿉니다.
 - enum은 `ToType(c, int)`로 순서 번호만 얻습니다. 정수를 enum으로 바꾸는 방법은 없습니다.
-- `bool`과 구조체로는 바꿀 수 없습니다.
+- `bool`과 구조체로는 바꿀 수 없습니다. `str`을 `str`로 바꾸는 것도 오류입니다 (복사는 `str y = x`).
 - `ToType(x, str)`의 결과는 새 메모리이므로 `<-`로 받습니다.
 
-숫자가 아닌 문자열을 바꾸면 실행 중 오류로 멈춥니다. `float`는 소수점 아래 6자리까지 출력하고 끝의 0은 지웁니다 (`2.5`, `5.0`, `0.333333`).
+`float`는 소수점 아래 6자리까지 출력하고 끝의 0은 지웁니다 (`2.5`, `5.0`, `0.333333`).
+
+### 문자열을 숫자로
+
+문자열은 입력이나 파일처럼 바깥에서 온 데이터라서 숫자가 아닐 수 있습니다. 그래서 `str`을 숫자 타입으로 바꾸는 `ToType`만 `| Fail`처럼 실패할 수 있고, 반드시 `try`와 함께 씁니다 ([13절](#13-실패-처리)). `try` 없이 쓰면 컴파일 오류(T0010)입니다. 그 밖의 변환은 실패하지 않으므로 `try`를 붙이면 오류(T0011)입니다.
+
+```bbn
+use std::io
+
+void Main() {
+    int a = try ToType(" 42 ", int) or 0
+    float b = try ToType("2.5", float) or 0.0
+    u8 c = try ToType("300", u8) or 255
+    io::PrintLn(a, " ", b, " ", c)
+
+    int n = 0
+    n = try ToType("12a", int) or (str why) {
+        io::PrintLn(why)
+    }
+}
+```
+
+```output
+42 2.5 255
+cannot convert "12a" to 'int': not a decimal integer
+```
+
+받는 형식:
+
+- 앞뒤의 스페이스와 탭은 무시합니다. 그 밖의 공백(줄바꿈 포함)이 있으면 실패합니다.
+- 정수 타입: `[+|-]` 다음에 10진 숫자 하나 이상. `0x`, `0b`, `_` 구분, 소수점, 지수는 받지 않습니다 (`"1.5"`는 `int`로 실패, `float`로 바꾼 뒤 `ToType(x, int)`).
+- `float`: `[+|-] 숫자 [. 숫자] [e|E [+|-] 숫자]` (`.5`, `5.`, `1e3` 가능). `inf`, `nan`은 받지 않습니다.
+- 대상 타입의 범위를 넘으면 실패합니다 (`"256"` → `u8`, `"-1"` → `u32`, `"1e999"` → `float`). `"-0"`은 0입니다.
+- 빈 문자열과 공백뿐인 문자열은 실패합니다.
+
+실패 이유(`why`)는 `cannot convert "<글자>" to '<타입>': <까닭>` 꼴입니다. 까닭은 `not a decimal integer`, `not a decimal number`, `out of range (<최소> to <최대>)`(float는 `out of range`)이고, 빈 문자열이면 `cannot convert an empty string to '<타입>'`입니다. 글자는 40바이트가 넘으면 `...`로 줄입니다.
 
 ## 6. 제어 흐름
 
@@ -351,11 +387,18 @@ void Main() {
     int last = xs.Pop()
     xs.RemoveAt(0)
     io::PrintLn(last, " ", xs.Len(), " ", xs[0])
+    xs.Insert(0, 7)
+    xs.Reverse()
+    io::PrintLn(xs[0], " ", xs.Contains(7), " ", xs.IndexOf(7))
+    xs.Resize(5, 0)
+    io::PrintLn(xs.Len(), " ", xs[4])
+    xs.Clear()
 
     str s = "hello"
     io::PrintLn(s.ByteLen(), " ", s.ByteAt(0))
     s.Append(", world ")
     s.Append(ToType(xs.Len(), str))
+    s.AppendByte('!')
     io::PrintLn(s)
 }
 ```
@@ -363,8 +406,10 @@ void Main() {
 ```output
 4 9 1
 1 2 1
+4 true 2
+5 0
 5 104
-hello, world 2
+hello, world 0!
 ```
 
 | 무엇 | 뜻 |
@@ -375,12 +420,19 @@ hello, world 2
 | `xs.Sort()` | 오름차순으로 정렬합니다. 숫자와 `str` 배열만 됩니다 (`str`은 바이트 순서) |
 | `xs.Pop()` | 끝 원소를 꺼내 돌려줍니다 (O(1)). 소유 값이면 `<-`로 받습니다. 빈 배열이면 실행 중 오류 |
 | `xs.RemoveAt(i)` | `i`번째 원소를 빼고 뒤 원소를 한 칸씩 당깁니다 (순서 유지, 뒤 원소 수만큼 비용). 빠진 원소는 그 자리에서 해제됩니다. 범위 밖이면 실행 중 오류 |
+| `xs.Insert(i, v)` | `i`번째 자리(0부터 `Len()`까지)에 넣고 뒤 원소를 한 칸씩 밉니다 (뒤 원소 수만큼 비용). 소유 값은 `Push`처럼 `<-`로 넘깁니다. 범위 밖이면 실행 중 오류 |
+| `xs.Clear()` | 원소를 모두 해제하고 길이를 0으로 만듭니다. 잡아 둔 메모리는 그대로 둡니다 |
+| `xs.Resize(n, v)` | 길이를 `n`으로 바꿉니다. 늘어난 칸은 `v`의 복사로 채우고, 줄어든 칸은 해제합니다. `v`는 빌리기만 합니다. `n`이 음수면 실행 중 오류 |
+| `xs.Reverse()` | 순서를 그 자리에서 뒤집습니다 |
+| `xs.Contains(v)` | `v`와 같은(`==`) 원소가 있으면 `true` (앞에서부터 찾음). 숫자, `bool`, `str`, enum 배열만 됩니다 |
+| `xs.IndexOf(v)` | `v`와 같은 첫 원소의 위치. 없으면 실행 중 오류이므로 `Contains`로 먼저 확인합니다 |
 | `s.ByteLen()` | 바이트 수 (한글 한 글자는 3바이트) |
 | `s.ByteAt(i)` | `i`번째 바이트 (`u8`) |
 | `s.Append(t)` | `s` 끝에 `t`를 붙입니다 (필요하면 메모리를 늘립니다). `t`는 빌리기만 합니다 |
+| `s.AppendByte(b)` | `s` 끝에 바이트 `b`(`u8`) 하나를 붙입니다. `'#'` 같은 문자 리터럴이 `u8`입니다 |
 
 - 문자열을 잇는 `+`는 없습니다. 식마다 새 메모리를 할당하는 비용이 숨기 때문입니다. `s.Append(t)`로 한 변수에 붙여 나갑니다. 숫자는 `ToType(n, str)`로 바꿔 붙입니다.
-- `Push`, `Sort`, `Pop`, `RemoveAt`, `Append`는 부르는 값을 바꾸므로 변수, 필드, 원소에만 씁니다. 빌린 매개변수에는 쓸 수 없습니다.
+- `Push`, `Sort`, `Pop`, `RemoveAt`, `Insert`, `Clear`, `Resize`, `Reverse`, `Append`, `AppendByte`는 부르는 값을 바꾸므로 변수, 필드, 원소에만 씁니다. 빌린 매개변수에는 쓸 수 없습니다.
 
 - 빈 배열 `[]`은 선언된 타입에서 원소 타입을 압니다 (`int[] e = []`).
 - 배열 안에 배열(`int[][]`), 구조체 배열(`Point[]`) 모두 쓸 수 있습니다.
@@ -631,6 +683,7 @@ void Main() {
 - 타입은 `str`만 씁니다. 이유를 읽는 형태는 블록에서만 쓰고, `or 값` 형태에는 없습니다.
 
 - `| Fail` 함수를 부를 때는 언제나 `try`를 씁니다. 식 하나에 `try`는 하나만 쓸 수 있습니다.
+- 문자열을 숫자로 바꾸는 `ToType(s, int)`도 실패할 수 있는 호출이라 같은 규칙을 따릅니다: `try ToType(s, int) or (str why) { }`.
 - `void | Fail Main()`이 실패하면 프로그램은 `error: <이유>`를 출력하고 종료 코드 1로 끝납니다.
 - 이동으로 받은 인자를 바꾼 뒤에는 `Fail`을 돌려줄 수 없습니다(O0020).
 
@@ -640,7 +693,7 @@ void Main() {
 |---|---|---|
 | 컴파일러가 미리 알 수 있는 잘못 | 컴파일 오류 | 타입이 다름, 상수 계산 넘침 |
 | 부르는 쪽이 미리 막을 수 있는 잘못 | 실행 중 오류로 멈춤 ([16절](#16-실행-중-오류)) | 범위 밖 위치, 정수 넘침, 0으로 나누기, 입력이 끝났는데 읽기 |
-| 프로그램이 막을 수 없는 운영체제 사정 | `\| Fail`로 돌려줌 | 파일 없음, 권한 없음 |
+| 프로그램이 막을 수 없는 바깥 사정 (운영체제, 바깥에서 온 데이터) | `\| Fail`로 돌려줌 | 파일 없음, 권한 없음, 숫자가 아닌 문자열의 `ToType` |
 
 - 실행 중 오류를 미리 피할 수 있도록 확인용 `bool` 함수를 함께 둡니다 (`io::AtEnd()`).
 - 찾지 못함을 `-1` 같은 특별한 값으로 알리지 않습니다.
@@ -669,8 +722,16 @@ void Main() {
 | `std::io` | `Print(...)`, `PrintLn(...)` | 값을 출력합니다 (인자 개수 자유, 사이에 아무것도 넣지 않음). `PrintLn`은 끝에 줄을 바꿉니다. |
 | `std::io` | `str Scan()` | 엔터까지 한 줄을 읽습니다 (줄바꿈 문자는 빠짐). 입력이 끝났으면 실행 중 오류. |
 | `std::io` | `bool AtEnd()` | 더 읽을 줄이 없으면 `true`. 다음 줄을 미리 읽어 두고 다음 `Scan`이 그 줄을 돌려줍니다 (입력을 기다릴 수 있음). |
+| `std::io` | `str ReadAll()` | 남은 입력 전부를 받은 그대로 돌려줍니다 (줄바꿈 포함). 끝이면 `""`. 그 뒤로는 입력이 끝난 상태입니다 (`AtEnd()`는 `true`). |
+| `std::io` | `EPrint(...)`, `EPrintLn(...)` | `Print`, `PrintLn`과 같지만 표준 오류로 씁니다. 순서가 섞이지 않게 표준 출력을 먼저 비웁니다. |
+| `std::io` | `void Flush()` | 표준 출력에 모아 둔 것을 바로 내보냅니다. `Scan`, `AtEnd`, `ReadAll`, `EPrint`과 프로그램 끝은 저절로 비우므로, 줄바꿈 없이 진행 상황을 보여 줄 때만 씁니다. |
 | `std::fs` | `str \| Fail ReadFile(str path)` | 파일 전체를 읽습니다. 없거나 읽을 수 없으면 실패. |
 | `std::fs` | `void \| Fail WriteFile(str path, str data)` | 파일을 만들거나 덮어씁니다. 폴더가 없거나 쓸 수 없으면 실패. |
+| `std::fs` | `void \| Fail AppendFile(str path, str data)` | 파일 끝에 붙입니다. 파일이 없으면 만듭니다. |
+| `std::fs` | `void \| Fail Remove(str path)` | 파일이나 **빈** 폴더를 지웁니다. 없거나 폴더가 비어 있지 않으면 실패. |
+| `std::fs` | `void \| Fail Rename(str from, str to)` | 이름을 바꾸거나 옮깁니다. `to`에 파일이 있으면 덮어씁니다. |
+| `std::fs` | `void \| Fail MakeDir(str path)` | 폴더 하나를 만듭니다. 부모 폴더가 없거나 이미 있으면 실패. |
+| `std::fs` | `str[] \| Fail ListDir(str path)` | 폴더 안의 이름들(`.`, `..` 빼고)을 바이트 순으로 돌려줍니다. 폴더가 아니거나 없으면 실패. |
 | `std::text` | `str[] Split(str s, str sep)` | `sep`으로 나눕니다. 빈 조각은 버립니다. `sep`이 비어 있으면 실행 중 오류. |
 | `std::text` | `str Join(str[] parts, str sep)` | 조각 사이에 `sep`을 넣어 잇습니다. |
 | `std::text` | `bool Contains(str s, str part)` | `part`가 들어 있으면 `true`. |
@@ -678,12 +739,28 @@ void Main() {
 | `std::text` | `str Trim(str s)` | 앞뒤의 공백, 탭, 줄바꿈을 뗍니다. |
 | `std::text` | `str Replace(str s, str old, str new)` | `old`를 모두 `new`로 바꿉니다. `old`가 비어 있으면 실행 중 오류. |
 | `std::text` | `str Slice(str s, int from, int to)` | 바이트 위치 `from`부터 `to` 앞까지. 범위 밖이거나 글자(UTF-8) 중간을 자르면 실행 중 오류. |
+| `std::text` | `bool ContainsFrom(str s, str part, int from)` | 바이트 위치 `from`부터 끝까지 `part`가 있으면 `true`. |
+| `std::text` | `int FindFrom(str s, str part, int from)` | 바이트 위치 `from`부터 찾습니다. 없으면 실행 중 오류이므로, 없을 수 있으면 같은 인자로 `ContainsFrom`을 먼저 확인합니다. |
+| `std::text` | `int FindLast(str s, str part)` | 마지막으로 나오는 바이트 위치. 없으면 실행 중 오류. |
+| `std::text` | `int Count(str s, str part)` | 겹치지 않게 셉니다 (`"aaa"`에서 `"aa"`는 1). `part`가 비어 있으면 실행 중 오류. |
+| `std::text` | `bool StartsWith(str s, str prefix)`, `bool EndsWith(str s, str suffix)` | 앞(뒤)이 같으면 `true`. |
+| `std::text` | `str[] Fields(str s)` | 공백(스페이스, 탭, 줄바꿈)이 이어진 곳마다 나눕니다. 빈 조각은 없습니다. 입력 한 줄의 숫자들을 나눌 때 씁니다. |
+| `std::text` | `str[] Lines(str s)` | `\n`마다 나누고 줄 끝 `\r`을 뗍니다. **빈 줄은 남깁니다** (`Split`과 다름). 마지막 `\n` 뒤에는 줄을 만들지 않습니다. |
+| `std::text` | `str Repeat(str s, int n)` | `s`를 `n`번 잇습니다. `n`이 음수면 실행 중 오류. |
+| `std::text` | `str ToUpper(str s)`, `str ToLower(str s)` | ASCII 글자만 바꿉니다 (한글 등은 그대로). |
+| `std::text` | `str PadLeft(str s, int width)`, `str PadRight(str s, int width)` | 스페이스를 앞(뒤)에 붙여 `width` **글자**로 맞춥니다 (UTF-8 글자 수, 터미널에서 한글이 두 칸인 것은 따지지 않음). 이미 길면 그대로. 음수면 실행 중 오류. |
+| `std::text` | `int CharLen(str s)` | UTF-8 글자 수 (`ByteLen`은 바이트 수). |
+| `std::text` | `str FormatFloat(float x, int digits)` | 소수점 아래 `digits`(0~17)자리로 씁니다. 반올림은 C의 `printf`와 같습니다 (정확히 반이면 짝수 쪽: `2.5` → `"2"`). |
 | `std::os` | `str[] Args()` | 명령줄 인자 (프로그램 이름은 빠짐). `bbnc run x.bbn a b`면 `["a", "b"]`. |
 | `std::os` | `void Exit(int code)` | 프로그램을 바로 끝냅니다 (종료 코드 0~255). 출력만 비우고, **열린 블록의 해제와 `Drop`은 실행하지 않습니다**. 정상 종료는 `int Main()`의 `return`을 씁니다. `Exit` 뒤의 코드에는 도달하지 않으므로 `return`이 없어도 됩니다. |
 | `std::math` | `float Sqrt(float x)` | 제곱근. 음수면 실행 중 오류. |
 | `std::math` | `float Pow(float x, float y)` | `x`의 `y` 제곱. 결과가 실수가 아니면(음수의 분수 제곱) 실행 중 오류. |
 
-- 새 문자열이나 배열을 돌려주는 함수(`Join`, `Trim`, `Replace`, `Slice`, `Split`, `Args`, `ReadFile`)의 결과는 `<-`로 받습니다.
+- 새 문자열이나 배열을 돌려주는 함수(`Join`, `Trim`, `Replace`, `Slice`, `Split`, `Fields`, `Lines`, `Repeat`, `ToUpper`, `ToLower`, `PadLeft`, `PadRight`, `FormatFloat`, `Args`, `ReadFile`, `ListDir`, `ReadAll`)의 결과는 `<-`로 받습니다.
+- `ContainsFrom`과 `FindFrom`의 시작 위치는 `0`부터 `s.ByteLen()`까지입니다. 범위를 벗어나면 실행 중 오류입니다. `part`가 빈 문자열이면 해당 위치에서 찾은 것으로 봅니다.
+- 찾을 때 "없음"을 `-1` 같은 값으로 알리지 않습니다. 비어 있지 않은 문자열의 겹치지 않는 위치를 모두 찾으려면 `ContainsFrom`을 확인하며 `FindFrom`을 부르고, 매번 찾은 위치에서 검색 문자열의 바이트 수만큼 전진합니다.
+- `std::fs` 함수는 모두 `| Fail`입니다. 새 함수의 실패 이유는 `cannot remove 'a.txt': no such file or folder`처럼 동작, 경로, 까닭 순서입니다. 까닭은 `no such file or folder`, `permission denied or in use`, `already exists`, `folder is not empty`, `not a folder`, `is a folder`, `disk is full`, `system error` 중 하나입니다. 경로는 UTF-8이며 Windows에서도 한글 경로를 그대로 씁니다.
+- 파일이 있는지 미리 묻는 함수(`Exists`)는 없습니다. 확인한 뒤 쓰기 전에 상태가 바뀔 수 있으므로, 바로 시도하고 `or (str why)`로 실패를 처리합니다.
 - 문자열 위치는 모두 바이트 단위입니다 (`s.ByteLen()`, `s.ByteAt(i)`와 같음). 한글 한 글자는 3바이트입니다.
 - `Min`, `Max`, `Abs`와 배열의 `Sort`는 `use` 없이 쓰는 내장입니다 ([4절](#4-변수와-연산자), [8절](#8-배열과-문자열)).
 
@@ -724,14 +801,18 @@ use std::text
 
 void Main() {
     io::Print("age: ")
-    int age = ToType(io::Scan(), int)
+    int age = 0
+    age = try ToType(io::Scan(), int) or (str why) {
+        io::PrintLn(why)
+        return
+    }
     io::PrintLn("next year ", age + 1)
 
     io::Print("numbers: ")
     str[] w <- text::Split(io::Scan(), " ")
     int sum = 0
     loop range(int i = 0 until w.Len()) {
-        sum = sum + ToType(w[i], int)
+        sum = sum + (try ToType(w[i], int) or 0)
     }
     io::PrintLn("sum ", sum)
 }
@@ -745,6 +826,35 @@ void Main() {
 ```output
 age: next year 21
 numbers: sum 6
+```
+
+표 모양 출력과 찾기:
+
+```bbn
+use std::io
+use std::text
+
+void Main() {
+    str[] cols <- text::Fields("  hp 7   max 20 ")
+    str hp <- text::PadLeft(cols[1], 3)
+    str bar <- text::Repeat("#", 7)
+    str avg <- text::FormatFloat(7.0 / 20.0, 2)
+    io::PrintLn("HP:", hp, "/", cols[3], " [", bar, "] ", avg)
+
+    str s = "a,b,c"
+    int at = 0
+    loop (text::ContainsFrom(s, ",", at)) {
+        at = text::FindFrom(s, ",", at)
+        io::Print(at, " ")
+        at = at + 1
+    }
+    io::PrintLn(text::StartsWith(s, "a,"))
+}
+```
+
+```output
+HP:  7/20 [#######] 0.35
+1 3 true
 ```
 
 입력 끝까지 읽기:
@@ -769,6 +879,28 @@ b
 
 ```output
 2 lines
+```
+
+입력 전부를 한 번에 받기 (`ReadAll`은 표준 입력이 파일이나 파이프일 때 특히 유용합니다):
+
+```bbn
+use std::io
+use std::text
+
+void Main() {
+    str all <- io::ReadAll()
+    str[] words <- text::Split(all, "\n")
+    io::PrintLn(words.Len(), " lines, last: ", words[words.Len() - 1])
+}
+```
+
+```input
+a
+bb
+```
+
+```output
+2 lines, last: bb
 ```
 
 - `{ A, B }` 목록을 쓰면 그 함수만 쓸 수 있다는 선언이 됩니다. 빈 `{}`는 오류입니다.
@@ -892,7 +1024,7 @@ void Main() {
 example.bbn:5:17: runtime error: index 3 out of range for length 3
 ```
 
-검사하는 것: 배열·문자열 범위, 정수 넘침, 0으로 나누기, 밀기 횟수 범위, 종료 코드 범위, 표준 라이브러리 함수의 잘못된 인자(글자 중간 자르기, 없는 텍스트 찾기, 음수의 `Sqrt` 등), 변환 범위, 숫자가 아닌 문자열 변환, 끝난 입력 읽기. 목록과 고치는 법은 [ERRORS.md](ERRORS.md)에 있습니다.
+검사하는 것: 배열·문자열 범위, 정수 넘침, 0으로 나누기, 밀기 횟수 범위, 종료 코드 범위, 표준 라이브러리 함수의 잘못된 인자(글자 중간 자르기, 없는 텍스트 찾기, 음수의 `Sqrt` 등), 숫자 변환 범위, 끝난 입력 읽기. 문자열을 숫자로 바꾸는 `ToType`의 실패는 실행 중 오류가 아니라 `| Fail`입니다 ([5절](#문자열을-숫자로)). 목록과 고치는 법은 [ERRORS.md](ERRORS.md)에 있습니다.
 
 ## 17. 없는 것
 
@@ -921,7 +1053,7 @@ example.bbn:5:17: runtime error: index 3 out of range for length 3
 
 그 자리에서만 낱말로 읽는 문맥 단어: `range`, `until`(반복), `pubSOF`, `pubEOF`(공개 구역). 다른 곳에서는 이름으로 쓸 수 있습니다.
 
-내장 이름(다시 정의할 수 없음): 타입 `int` `i8` `i16` `i32` `i64` `u8` `u16` `u32` `u64` `float` `bool` `str`, 함수 `ToType` `Min` `Max` `Abs`.
+내장 이름(다시 정의할 수 없음): 타입 `int` `i8` `i16` `i32` `i64` `u8` `u16` `u32` `u64` `float` `bool` `str`, 함수 `ToType` `Min` `Max` `Abs` `Clamp`.
 
 ### 파일
 
@@ -982,4 +1114,4 @@ try호출   = "try" ( 호출 | 메서드호출 )
 
 - 줄바꿈이 문장을 끝냅니다. 줄이 연산자, `(`, `[`, `,`, `<-`로 끝나면 이어집니다.
 - `else`는 `}`와 같은 줄에, `match` 갈래는 한 줄에 하나씩 씁니다.
-- 변환은 `ToType(값, 타입)`, 라이브러리는 `::`, 필드·메서드·enum 값은 `.`입니다.
+- 변환은 `ToType(값, 타입)`, 라이브러리는 `::`, 필드·메서드·enum 값은 `.`입니다. `str` → 숫자 변환만 실패할 수 있어 `try ToType(s, int)`로 씁니다.

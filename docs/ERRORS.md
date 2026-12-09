@@ -191,6 +191,22 @@ example.bbn:4:14: error[T0010]: 'fs::ReadFile' can fail; write 'try fs::ReadFile
 
 `try fs::ReadFile(...) or { ... }`로 실패를 처리하거나, `Main`을 `void | Fail Main()`으로 바꾸고 `try`로 위로 넘깁니다.
 
+문자열을 숫자로 바꾸는 `ToType`도 실패할 수 있는 호출입니다 (글자가 숫자가 아닐 수 있습니다).
+
+```bbn
+use std::io
+
+void Main() {
+    int n = ToType(io::Scan(), int)
+}
+```
+
+```text
+example.bbn:4:13: error[T0010]: 'ToType' from 'str' to 'int' can fail when the text is not a number; write 'try ToType(...) or <value>', or assign it with 'x = try ToType(...) or (str why) { }'
+```
+
+선언에서는 `int n = try ToType(s, int) or 0`처럼 기본값을 주거나, 선언한 뒤 `n = try ToType(s, int) or (str why) { ... }`로 대입합니다.
+
 ### 새 값을 받을 때 <- 빠짐 — T0023, T0029
 
 ```bbn
@@ -449,7 +465,7 @@ example.bbn:5:13: warning[W0001]: 'b' is a deep copy that is never modified; use
 | 코드 | 뜻 | 고치는 법 |
 |---|---|---|
 | R0001 | 이미 있는 이름 | 다른 이름을 씁니다. 안쪽 블록에서 바깥 이름을 가리는 것도 안 됩니다. 같은 `use`를 두 번 쓰지 않습니다. |
-| R0002 | 모르는 이름 | 오타를 고칩니다(비슷한 이름을 알려 줍니다). 라이브러리 함수면 `use`를 더합니다. 0.0.4 전의 `ToInt(x)`, `ToStr(x)`는 `ToType(x, int)`, `ToType(x, str)`로 씁니다. |
+| R0002 | 모르는 이름 | 오타를 고칩니다(비슷한 이름을 알려 줍니다). 라이브러리 함수면 `use`를 더하고 `io::PrintLn(...)`처럼 라이브러리 이름을 붙여 부릅니다. 0.0.4 전의 `ToInt(x)`, `ToStr(x)`는 `ToType(x, int)`, `ToType(x, str)`로 씁니다. |
 | R0003 | `Main`이 없음 | `void Main() { }`을 더합니다. |
 | R0004 | 모르는 타입 | 타입 이름을 고칩니다. `ToType`의 두 번째 인자에는 `int`처럼 타입 이름을 씁니다. |
 | R0005 | 함수가 아닌 것을 부름 | 구조체는 `S{...}`로 만듭니다. enum은 `Color.Red`처럼 값을 씁니다. 타입 변환은 `ToType(x, int)`처럼 함수로 합니다. |
@@ -479,13 +495,13 @@ example.bbn:5:13: warning[W0001]: 'b' is a deep copy that is never modified; use
 | T0002 | 정수 리터럴이 타입 범위를 넘음 | 메시지가 보여 주는 범위 안의 값을 쓰거나 더 큰 타입을 씁니다. |
 | T0003 | 그 타입에 쓸 수 없는 연산자 | 예: `str`에는 `+`가 없습니다. 비트 연산(`&` `\|` `^` `~` `<<` `>>`)은 정수에만 씁니다. |
 | T0004 | 인자 개수가 다름 | 선언을 보고 개수를 맞춥니다. |
-| T0005 | 변환·출력할 수 없는 타입 | `ToType(x, int)`·`ToType(x, float)`는 숫자와 `str`, `ToType(x, str)`은 숫자와 `bool`, enum은 `int`로만. 구조체는 필드를 따로 출력합니다. `Min`, `Max`는 숫자만, `Abs`는 부호 있는 정수와 `float`만 받습니다. |
-| T0006 | 그런 메서드가 없음 | 필드면 `()` 없이 씁니다. 배열에 더하기는 `Push`, 문자열에 붙이기는 `Append`입니다. `Sort`는 숫자와 `str` 배열에만 있습니다. 원소 빼기는 `RemoveAt(i)`, 끝 원소 꺼내기는 `Pop()`입니다. |
+| T0005 | 변환·출력할 수 없는 타입 | 숫자 타입으로는 숫자와 `str`(`try`와 함께), `ToType(x, str)`은 숫자와 `bool`(`str`에서 `str`은 안 됨), enum은 `int`로만. 구조체는 필드를 따로 출력합니다. `Min`, `Max`는 숫자만, `Abs`는 부호 있는 정수와 `float`만 받습니다. |
+| T0006 | 그런 메서드가 없음 | 필드면 `()` 없이 씁니다. 배열에 더하기는 `Push`, 문자열에 붙이기는 `Append`입니다. `Sort`는 숫자와 `str` 배열에만 있습니다. 원소 빼기는 `RemoveAt(i)`, 끝 원소 꺼내기는 `Pop()`입니다. `Contains`, `IndexOf`는 숫자, `bool`, `str`, enum 배열에만 있습니다. 문자열 길이는 `ByteLen()`입니다. |
 | T0007 | 그런 필드가 없음 | 메서드면 `()`를 붙여 부릅니다. |
 | T0008 | 인덱스로 쓸 수 없는 타입 | `str`은 `s.ByteAt(i)`를 씁니다. |
 | T0009 | `[]`의 원소 타입을 알 수 없음 | 타입이 적힌 변수에 담습니다: `int[] e = []`. |
-| T0010 | 실패할 수 있는 함수에 `try` 없음 | `try F(...)`, `try F(...) or 값`, `try F(...) or { }`. |
-| T0011 | 실패하지 않는 함수에 `try` | `try`를 지웁니다. |
+| T0010 | 실패할 수 있는 함수에 `try` 없음 (`str` → 숫자 `ToType` 포함) | `try F(...)`, `try F(...) or 값`, `try F(...) or { }`. |
+| T0011 | 실패하지 않는 함수에 `try` | `try`를 지웁니다. `ToType`은 `str` → 숫자만 실패할 수 있습니다. |
 | T0012 | 구조체 리터럴에 필드가 빠짐 | 모든 필드를 줍니다. |
 | T0013 | 같은 필드를 두 번 줌 | 하나를 지웁니다. |
 | T0014 | `or` 없는 `try`는 `\| Fail` 함수 안에서만 | 함수를 `T \| Fail`로 바꾸거나 `or`를 붙입니다. |
@@ -496,7 +512,7 @@ example.bbn:5:13: warning[W0001]: 'b' is a deep copy that is never modified; use
 | T0019 | 반환 값이 틀림 | 반환 타입에 맞는 값을 돌려주거나, `void` 함수에서는 값을 뺍니다. |
 | T0020 | `Drop`이 있는 값을 `=`로 복사 | `<-`로 옮깁니다. |
 | T0021 | `Main` 모양이 틀림 | `void Main()`, `int Main()`(종료 코드), 또는 `\| Fail`을 붙인 형태. 매개변수는 없습니다. |
-| T0022 | 대입할 수 없는 곳 (상수 포함) / `free`에 변수가 아님 / 상수나 호출 결과에 `Append`, `Push`, `Sort`, `Pop`, `RemoveAt` | 변수, 필드, 원소에만 대입합니다. 상수는 바꿀 수 없으니 변수에 담아 씁니다. |
+| T0022 | 대입할 수 없는 곳 (상수 포함) / `free`에 변수가 아님 / 상수나 호출 결과에 값을 바꾸는 내장 메서드(`Append`, `AppendByte`, `Push`, `Sort`, `Pop`, `RemoveAt`, `Insert`, `Clear`, `Resize`, `Reverse`) | 변수, 필드, 원소에만 대입합니다. 상수는 바꿀 수 없으니 변수에 담아 씁니다. |
 | T0023 | 새 소유 값을 `=`로 받음 | `<-`로 받습니다: `str s <- ToType(1, str)`. |
 | T0024 | 메모리를 소유하지 않는 값에 `<-` / `free` | `=`를 씁니다. `free`는 필요 없습니다. |
 | T0025 | 새 값에 `<-` | `<-`는 변수나 호출 결과에서 옮길 때만. 리터럴은 `=`. |
@@ -546,16 +562,26 @@ example.bbn:5:13: warning[W0001]: 'b' is a deep copy that is never modified; use
 |---|---|---|
 | `index N out of range for length L` | 배열·문자열 범위 밖 (`RemoveAt` 포함) | `i < xs.Len()`을 먼저 확인합니다. |
 | `'Pop' on an empty array` | 빈 배열에 `Pop` | `xs.Len() > 0`을 먼저 확인합니다. |
+| `index I out of range for 'Insert' into length N` | `Insert` 위치가 0..`Len()` 밖 | 끝에 넣을 때는 `xs.Len()`을 위치로 씁니다. |
+| `'Resize' to a negative length N` | 음수 길이로 `Resize` | 길이를 확인합니다. |
+| `'IndexOf' did not find the value; check with 'Contains' first` | 없는 값의 `IndexOf` | `xs.Contains(v)`로 먼저 확인합니다. |
+| `'Clamp' minimum is greater than its maximum` | `Clamp(x, lo, hi)`에서 `lo > hi` | 두 경계를 바꿔 씁니다. |
 | `integer overflow in '+'` | 정수 넘침 | 더 큰 타입(`i64`)을 쓰거나 값의 범위를 확인합니다. |
 | `integer overflow in 'Abs'` | 가장 작은 음수의 `Abs` (`i8`의 -128 등) | 더 큰 타입으로 바꾼 뒤 `Abs`를 씁니다. |
 | `exit code N out of range (0 to 255)` | `int Main()`이 0~255 밖의 값을 돌려주거나 `os::Exit`에 그런 값을 줌 | 종료 코드는 0~255로 정합니다. |
 | `division by zero` | 0으로 나누기, `%` | 나누기 전에 0인지 확인합니다. |
 | `shift count out of range for '<<' (must be 0 to N)` | 미는 횟수가 음수이거나 타입 비트 수 이상 | 횟수를 0~N 안으로 맞춥니다. |
 | `value N out of range for 'T'` | `ToType(300, u8)`처럼 변환 범위 밖 | 범위를 확인한 뒤 변환합니다. |
-| `cannot convert "..." to 'int'` | 숫자가 아닌 문자열 변환 | 입력을 확인합니다. 앞뒤 공백은 괜찮습니다. |
 | `no more input` | 입력이 끝났는데 `io::Scan()` | `loop (!io::AtEnd()) { ... }`처럼 먼저 확인합니다. |
 | `Split separator is empty` | `text::Split(s, "")` | 빈 구분자는 쓸 수 없습니다. |
 | `Find did not find the text; ...` | `text::Find`가 못 찾음 | 먼저 `text::Contains`로 확인합니다. |
+| `FindFrom did not find the text after N; ...` | `text::FindFrom`이 못 찾음 | 같은 인자로 `text::ContainsFrom`을 먼저 확인합니다. |
+| `FindFrom position N out of range for length L` / `ContainsFrom position N out of range for length L` | 시작 위치가 0..바이트 길이 밖 | 위치를 확인합니다. |
+| `FindLast did not find the text; ...` | `text::FindLast`가 못 찾음 | 먼저 `text::Contains`로 확인합니다. |
+| `Count text to find is empty` | `text::Count(s, "")` | 빈 텍스트는 셀 수 없습니다. |
+| `Repeat count N is negative` | 음수 횟수의 `text::Repeat` | 횟수를 확인합니다. |
+| `PadLeft width N is negative` (`PadRight`도) | 음수 폭 | 폭을 확인합니다. |
+| `FormatFloat digits N out of range (0 to 17)` | 자릿수가 0..17 밖 | `float`의 유효 자릿수는 17자리까지입니다. |
 | `Slice A to B out of range for length L` | 범위 밖 `text::Slice` | `0 <= from <= to <= s.ByteLen()`을 지킵니다. |
 | `Slice A to B cuts a character in the middle` | UTF-8 글자 중간을 자름 | 글자 경계(예: `Find`가 돌려준 위치)에서 자릅니다. |
 | `Replace text to find is empty` | `text::Replace(s, "", x)` | 바꿀 텍스트를 비워 둘 수 없습니다. |
@@ -572,16 +598,6 @@ void Main() {
 
 ```runtime
 example.bbn:3:13: runtime error: integer overflow in '+'
-```
-
-```bbn
-void Main() {
-    int a = ToType("12a", int)
-}
-```
-
-```runtime
-example.bbn:2:13: runtime error: cannot convert "12a" to 'int'
 ```
 
 ```bbn

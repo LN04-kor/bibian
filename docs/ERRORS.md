@@ -62,8 +62,8 @@
 | T0007 | 'T' has no field 'x' / 'm' is a method; call it with 'm()' | 6 |
 | T0008 | cannot index 'T' (str는 'ByteAt(i)' 안내) | 6 |
 | T0009 | cannot tell the element type of '[]' | 6 |
-| T0010 | 'F' can fail; write 'try F(...)' | 6 |
-| T0011 | 'F' cannot fail; remove 'try' | 6 |
+| T0010 | 'F' can fail; write 'try F(...)' / 'ToType' from 'str' to 'T' can fail when the text is not a number; write ... (or 블록을 쓸 수 있는 자리면 or (str why), 아니면 or <value>) | 6, totype-parse |
+| T0011 | 'F' cannot fail; remove 'try'[ (only 'ToType' from 'str' to a number can fail)] | 6, totype-parse |
 | T0012 | missing field 'x'; every field of 'S' must be given | 6 |
 | T0013 | field 'x' is given twice | 6 |
 | T0014 | 'try' without 'or' needs a function that returns '... \| Fail' | 6 |

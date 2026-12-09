@@ -2,6 +2,10 @@ use std::io
 use std::math
 
 void Main() {
-    float x = ToType(io::Scan(), float)
+    float x = 0.0
+    x = try ToType(io::Scan(), float) or (str why) {
+        io::PrintLn(why)
+        return
+    }
     io::PrintLn(math::Pow(x, 1.5), " ", math::Sqrt(x))
 }

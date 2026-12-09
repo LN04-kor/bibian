@@ -270,11 +270,21 @@ BBN_FN bbn_str bbn_to_str_b(bool v) {
     return bbn_to_str_cstr(v ? "true" : "false");
 }
 
-/* ToType(s, int), ToType(s, float): 앞뒤 공백(스페이스, 탭) 허용, 선택 부호, 10진 숫자. 틀리면 런타임 오류 */
-__attribute__((noreturn, unused)) static void bbn_str_conv_fail(bbn_str s, const char *ty, const char *where) {
-    int n = s.len > 40 ? 40 : (int)s.len;
-    while (n > 0 && n < s.len && ((unsigned char)s.ptr[n] & 0xC0) == 0x80) n--; /* UTF-8 글자 중간에서 자르지 않는다 */
-    bbn_panic(where, "cannot convert \"%.*s%s\" to '%s'", n, s.ptr ? s.ptr : "", s.len > 40 ? "..." : "", ty);
+/* ToType(s, 숫자 타입): 실패할 수 있다 (| Fail). 앞뒤 공백(스페이스, 탭) 허용, 선택 부호, 10진 숫자.
+ * 틀린 형식, 빈 문자열, 타입 범위 밖이면 false와 이유. */
+BBN_FN bool bbn_parse_fail(bbn_str *err, bbn_str s, const char *ty, const char *what) {
+    char buf[200];
+    int64_t lo = 0, hi = s.len;
+    while (lo < hi && (s.ptr[lo] == ' ' || s.ptr[lo] == '\t')) lo++;
+    if (lo == hi) {
+        snprintf(buf, sizeof buf, "cannot convert an empty string to '%s'", ty);
+    } else {
+        int n = s.len > 40 ? 40 : (int)s.len;
+        while (n > 0 && n < s.len && ((unsigned char)s.ptr[n] & 0xC0) == 0x80) n--; /* UTF-8 글자 중간에서 자르지 않는다 */
+        snprintf(buf, sizeof buf, "cannot convert \"%.*s%s\" to '%s': %s", n, s.ptr, s.len > 40 ? "..." : "", ty, what);
+    }
+    *err = bbn_str_from(buf, strlen(buf), "", 0, "", 0);
+    return false;
 }
 
 BBN_FN void bbn_str_trim(bbn_str s, int64_t *lo, int64_t *hi) {
@@ -285,27 +295,44 @@ BBN_FN void bbn_str_trim(bbn_str s, int64_t *lo, int64_t *hi) {
     *hi = b;
 }
 
-BBN_FN int64_t bbn_str_to_int(bbn_str s, const char *where) {
+/* 정수 타입 하나로: out은 size 바이트 정수. 부호 있으면 lo..hi, 없으면 0..uhi */
+BBN_FN bool bbn_str_parse_int(void *out, int size, bool sign, int64_t lo, uint64_t uhi, bbn_str *err, bbn_str s,
+                              const char *ty) {
     int64_t i, end;
     bbn_str_trim(s, &i, &end);
     bool neg = false;
     if (i < end && (s.ptr[i] == '+' || s.ptr[i] == '-')) neg = s.ptr[i++] == '-';
-    if (i >= end) bbn_str_conv_fail(s, "int", where);
-    uint64_t v = 0, limit = neg ? (uint64_t)INT64_MAX + 1 : (uint64_t)INT64_MAX;
+    if (i >= end) return bbn_parse_fail(err, s, ty, "not a decimal integer");
+    uint64_t v = 0;
+    bool over = false;
     for (; i < end; i++) {
         char c = s.ptr[i];
-        if (c < '0' || c > '9') bbn_str_conv_fail(s, "int", where);
+        if (c < '0' || c > '9') return bbn_parse_fail(err, s, ty, "not a decimal integer");
         uint64_t d = (uint64_t)(c - '0');
-        if (v > (limit - d) / 10) bbn_str_conv_fail(s, "int", where);
-        v = v * 10 + d;
+        if (v > (UINT64_MAX - d) / 10) over = true;
+        else v = v * 10 + d;
     }
-    return neg ? (int64_t)(0 - v) : (int64_t)v;
+    uint64_t limit = !sign ? (neg ? 0 : uhi) : neg ? (uint64_t)(-(lo + 1)) + 1 : uhi;
+    if (over || v > limit) {
+        char what[96];
+        if (sign) snprintf(what, sizeof what, "out of range (%lld to %llu)", (long long)lo, (unsigned long long)uhi);
+        else snprintf(what, sizeof what, "out of range (0 to %llu)", (unsigned long long)uhi);
+        return bbn_parse_fail(err, s, ty, what);
+    }
+    uint64_t bits = neg ? 0 - v : v;
+    switch (size) {
+    case 1: *(uint8_t *)out = (uint8_t)bits; break;
+    case 2: *(uint16_t *)out = (uint16_t)bits; break;
+    case 4: *(uint32_t *)out = (uint32_t)bits; break;
+    default: *(uint64_t *)out = bits; break;
+    }
+    return true;
 }
 
-BBN_FN double bbn_str_to_float(bbn_str s, const char *where) {
+BBN_FN bool bbn_str_parse_float(double *out, bbn_str *err, bbn_str s) {
     int64_t lo, end;
     bbn_str_trim(s, &lo, &end);
-    /* 형식: [+-] 숫자+ [. 숫자*] [(e|E) [+-] 숫자+]  또는 [+-] . 숫자+ ... */
+    /* 형식: [+-] 숫자+ [. 숫자*] [(e|E) [+-] 숫자+]  또는 [+-] . 숫자+ ... (inf, nan은 받지 않는다) */
     int64_t i = lo;
     if (i < end && (s.ptr[i] == '+' || s.ptr[i] == '-')) i++;
     int64_t digits = 0;
@@ -314,15 +341,15 @@ BBN_FN double bbn_str_to_float(bbn_str s, const char *where) {
         i++;
         while (i < end && s.ptr[i] >= '0' && s.ptr[i] <= '9') i++, digits++;
     }
-    if (digits == 0) bbn_str_conv_fail(s, "float", where);
+    if (digits == 0) return bbn_parse_fail(err, s, "float", "not a decimal number");
     if (i < end && (s.ptr[i] == 'e' || s.ptr[i] == 'E')) {
         i++;
         if (i < end && (s.ptr[i] == '+' || s.ptr[i] == '-')) i++;
         int64_t ed = 0;
         while (i < end && s.ptr[i] >= '0' && s.ptr[i] <= '9') i++, ed++;
-        if (ed == 0) bbn_str_conv_fail(s, "float", where);
+        if (ed == 0) return bbn_parse_fail(err, s, "float", "not a decimal number");
     }
-    if (i != end) bbn_str_conv_fail(s, "float", where);
+    if (i != end) return bbn_parse_fail(err, s, "float", "not a decimal number");
     char small[64];
     char *buf = end - lo < (int64_t)sizeof small ? small : bbn_alloc((size_t)(end - lo) + 1);
     /* memcpy 대신 반복: 상수 문자열에서 gcc -O2가 도달할 수 없는 큰 버퍼 경로로 stringop-overread를 경고한다 */
@@ -330,8 +357,10 @@ BBN_FN double bbn_str_to_float(bbn_str s, const char *where) {
     buf[end - lo] = '\0';
     double v = strtod(buf, NULL);
     if (buf != small) free(buf);
-    if (v > 1.7976931348623157e308 || v < -1.7976931348623157e308) bbn_str_conv_fail(s, "float", where);
-    return v;
+    if (v > 1.7976931348623157e308 || v < -1.7976931348623157e308)
+        return bbn_parse_fail(err, s, "float", "out of range");
+    *out = v;
+    return true;
 }
 
 BBN_FN int64_t bbn_conv_s(int64_t v, int64_t lo, int64_t hi, const char *ty, const char *where) {

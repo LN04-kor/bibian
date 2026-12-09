@@ -1,13 +1,37 @@
 42
 -7
 5
+7
+0
 -9223372036854775808
 9223372036854775807
-13
-3.5
-1000.0
--0.25
-7.0
+fail: cannot convert "9223372036854775808" to 'int': out of range (-9223372036854775808 to 9223372036854775807)
+fail: cannot convert "-9223372036854775809" to 'int': out of range (-9223372036854775808 to 9223372036854775807)
+fail: cannot convert "99999999999999999999999" to 'int': out of range (-9223372036854775808 to 9223372036854775807)
+fail: cannot convert an empty string to 'int'
+fail: cannot convert an empty string to 'int'
+fail: cannot convert "-" to 'int': not a decimal integer
+fail: cannot convert "1.5" to 'int': not a decimal integer
+fail: cannot convert "1e3" to 'int': not a decimal integer
+fail: cannot convert "12abc" to 'int': not a decimal integer
+fail: cannot convert "1 2" to 'int': not a decimal integer
+fail: cannot convert "0x10" to 'int': not a decimal integer
+fail: cannot convert "1_000" to 'int': not a decimal integer
+fail: cannot convert "가나다라마바사아자차카타파..." to 'int': not a decimal integer
+255 1 2 0 -128 4 -32768 65535 -2147483648 5 18446744073709551615 6 12
+3.5 -0.25 1000.0 0.5 7.0
+fail: cannot convert an empty string to 'float'
+fail: cannot convert "abc" to 'float': not a decimal number
+fail: cannot convert "1e" to 'float': not a decimal number
+fail: cannot convert "1.2.3" to 'float': not a decimal number
+fail: cannot convert "inf" to 'float': not a decimal number
+fail: cannot convert "nan" to 'float': not a decimal number
+fail: cannot convert "1e999" to 'float': out of range
+fail: cannot convert "-1e999" to 'float': out of range
+fail: cannot convert "e5" to 'float': not a decimal number
+fail: cannot convert "." to 'float': not a decimal number
+42 -1
+fail: cannot convert "3000000000" to 'i32': out of range (-2147483648 to 2147483647)
 12 200 2.5 true -0.0 -9223372036854775808
 542
 exit: 0

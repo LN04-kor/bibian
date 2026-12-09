@@ -1,5 +1,0 @@
-use std::io
-
-void Main() {
-    io::PrintLn(ToType("1.5", int))
-}

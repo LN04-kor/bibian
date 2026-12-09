@@ -191,6 +191,22 @@ example.bbn:4:14: error[T0010]: 'fs::ReadFile' can fail; write 'try fs::ReadFile
 
 `try fs::ReadFile(...) or { ... }`로 실패를 처리하거나, `Main`을 `void | Fail Main()`으로 바꾸고 `try`로 위로 넘깁니다.
 
+문자열을 숫자로 바꾸는 `ToType`도 실패할 수 있는 호출입니다 (글자가 숫자가 아닐 수 있습니다).
+
+```bbn
+use std::io
+
+void Main() {
+    int n = ToType(io::Scan(), int)
+}
+```
+
+```text
+example.bbn:4:13: error[T0010]: 'ToType' from 'str' to 'int' can fail when the text is not a number; write 'try ToType(...) or <value>', or assign it with 'x = try ToType(...) or (str why) { }'
+```
+
+선언에서는 `int n = try ToType(s, int) or 0`처럼 기본값을 주거나, 선언한 뒤 `n = try ToType(s, int) or (str why) { ... }`로 대입합니다.
+
 ### 새 값을 받을 때 <- 빠짐 — T0023, T0029
 
 ```bbn
@@ -479,13 +495,13 @@ example.bbn:5:13: warning[W0001]: 'b' is a deep copy that is never modified; use
 | T0002 | 정수 리터럴이 타입 범위를 넘음 | 메시지가 보여 주는 범위 안의 값을 쓰거나 더 큰 타입을 씁니다. |
 | T0003 | 그 타입에 쓸 수 없는 연산자 | 예: `str`에는 `+`가 없습니다. 비트 연산(`&` `\|` `^` `~` `<<` `>>`)은 정수에만 씁니다. |
 | T0004 | 인자 개수가 다름 | 선언을 보고 개수를 맞춥니다. |
-| T0005 | 변환·출력할 수 없는 타입 | `ToType(x, int)`·`ToType(x, float)`는 숫자와 `str`, `ToType(x, str)`은 숫자와 `bool`, enum은 `int`로만. 구조체는 필드를 따로 출력합니다. `Min`, `Max`는 숫자만, `Abs`는 부호 있는 정수와 `float`만 받습니다. |
+| T0005 | 변환·출력할 수 없는 타입 | 숫자 타입으로는 숫자와 `str`(`try`와 함께), `ToType(x, str)`은 숫자와 `bool`(`str`에서 `str`은 안 됨), enum은 `int`로만. 구조체는 필드를 따로 출력합니다. `Min`, `Max`는 숫자만, `Abs`는 부호 있는 정수와 `float`만 받습니다. |
 | T0006 | 그런 메서드가 없음 | 필드면 `()` 없이 씁니다. 배열에 더하기는 `Push`, 문자열에 붙이기는 `Append`입니다. `Sort`는 숫자와 `str` 배열에만 있습니다. 원소 빼기는 `RemoveAt(i)`, 끝 원소 꺼내기는 `Pop()`입니다. |
 | T0007 | 그런 필드가 없음 | 메서드면 `()`를 붙여 부릅니다. |
 | T0008 | 인덱스로 쓸 수 없는 타입 | `str`은 `s.ByteAt(i)`를 씁니다. |
 | T0009 | `[]`의 원소 타입을 알 수 없음 | 타입이 적힌 변수에 담습니다: `int[] e = []`. |
-| T0010 | 실패할 수 있는 함수에 `try` 없음 | `try F(...)`, `try F(...) or 값`, `try F(...) or { }`. |
-| T0011 | 실패하지 않는 함수에 `try` | `try`를 지웁니다. |
+| T0010 | 실패할 수 있는 함수에 `try` 없음 (`str` → 숫자 `ToType` 포함) | `try F(...)`, `try F(...) or 값`, `try F(...) or { }`. |
+| T0011 | 실패하지 않는 함수에 `try` | `try`를 지웁니다. `ToType`은 `str` → 숫자만 실패할 수 있습니다. |
 | T0012 | 구조체 리터럴에 필드가 빠짐 | 모든 필드를 줍니다. |
 | T0013 | 같은 필드를 두 번 줌 | 하나를 지웁니다. |
 | T0014 | `or` 없는 `try`는 `\| Fail` 함수 안에서만 | 함수를 `T \| Fail`로 바꾸거나 `or`를 붙입니다. |
@@ -552,7 +568,6 @@ example.bbn:5:13: warning[W0001]: 'b' is a deep copy that is never modified; use
 | `division by zero` | 0으로 나누기, `%` | 나누기 전에 0인지 확인합니다. |
 | `shift count out of range for '<<' (must be 0 to N)` | 미는 횟수가 음수이거나 타입 비트 수 이상 | 횟수를 0~N 안으로 맞춥니다. |
 | `value N out of range for 'T'` | `ToType(300, u8)`처럼 변환 범위 밖 | 범위를 확인한 뒤 변환합니다. |
-| `cannot convert "..." to 'int'` | 숫자가 아닌 문자열 변환 | 입력을 확인합니다. 앞뒤 공백은 괜찮습니다. |
 | `no more input` | 입력이 끝났는데 `io::Scan()` | `loop (!io::AtEnd()) { ... }`처럼 먼저 확인합니다. |
 | `Split separator is empty` | `text::Split(s, "")` | 빈 구분자는 쓸 수 없습니다. |
 | `Find did not find the text; ...` | `text::Find`가 못 찾음 | 먼저 `text::Contains`로 확인합니다. |
@@ -572,16 +587,6 @@ void Main() {
 
 ```runtime
 example.bbn:3:13: runtime error: integer overflow in '+'
-```
-
-```bbn
-void Main() {
-    int a = ToType("12a", int)
-}
-```
-
-```runtime
-example.bbn:2:13: runtime error: cannot convert "12a" to 'int'
 ```
 
 ```bbn

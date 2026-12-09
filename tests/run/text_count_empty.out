@@ -1,0 +1,3 @@
+before
+text_count_empty.bbn:6:17: runtime error: Count text to find is empty
+exit: 101

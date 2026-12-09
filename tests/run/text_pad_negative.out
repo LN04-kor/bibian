@@ -1,0 +1,3 @@
+before
+text_pad_negative.bbn:6:14: runtime error: PadLeft width -2 is negative
+exit: 101

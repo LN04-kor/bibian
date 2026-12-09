@@ -1,0 +1,3 @@
+before
+text_findlast_missing.bbn:6:17: runtime error: FindLast did not find the text; check 'text::Contains' first
+exit: 101

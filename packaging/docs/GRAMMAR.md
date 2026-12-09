@@ -739,12 +739,24 @@ void Main() {
 | `std::text` | `str Trim(str s)` | 앞뒤의 공백, 탭, 줄바꿈을 뗍니다. |
 | `std::text` | `str Replace(str s, str old, str new)` | `old`를 모두 `new`로 바꿉니다. `old`가 비어 있으면 실행 중 오류. |
 | `std::text` | `str Slice(str s, int from, int to)` | 바이트 위치 `from`부터 `to` 앞까지. 범위 밖이거나 글자(UTF-8) 중간을 자르면 실행 중 오류. |
+| `std::text` | `int FindFrom(str s, str part, int from)` | 바이트 위치 `from`부터 찾습니다. 없으면 실행 중 오류 (`Count`로 먼저 셉니다). |
+| `std::text` | `int FindLast(str s, str part)` | 마지막으로 나오는 바이트 위치. 없으면 실행 중 오류. |
+| `std::text` | `int Count(str s, str part)` | 겹치지 않게 셉니다 (`"aaa"`에서 `"aa"`는 1). `part`가 비어 있으면 실행 중 오류. |
+| `std::text` | `bool StartsWith(str s, str prefix)`, `bool EndsWith(str s, str suffix)` | 앞(뒤)이 같으면 `true`. |
+| `std::text` | `str[] Fields(str s)` | 공백(스페이스, 탭, 줄바꿈)이 이어진 곳마다 나눕니다. 빈 조각은 없습니다. 입력 한 줄의 숫자들을 나눌 때 씁니다. |
+| `std::text` | `str[] Lines(str s)` | `\n`마다 나누고 줄 끝 `\r`을 뗍니다. **빈 줄은 남깁니다** (`Split`과 다름). 마지막 `\n` 뒤에는 줄을 만들지 않습니다. |
+| `std::text` | `str Repeat(str s, int n)` | `s`를 `n`번 잇습니다. `n`이 음수면 실행 중 오류. |
+| `std::text` | `str ToUpper(str s)`, `str ToLower(str s)` | ASCII 글자만 바꿉니다 (한글 등은 그대로). |
+| `std::text` | `str PadLeft(str s, int width)`, `str PadRight(str s, int width)` | 스페이스를 앞(뒤)에 붙여 `width` **글자**로 맞춥니다 (UTF-8 글자 수, 터미널에서 한글이 두 칸인 것은 따지지 않음). 이미 길면 그대로. 음수면 실행 중 오류. |
+| `std::text` | `int CharLen(str s)` | UTF-8 글자 수 (`ByteLen`은 바이트 수). |
+| `std::text` | `str FormatFloat(float x, int digits)` | 소수점 아래 `digits`(0~17)자리로 씁니다. 반올림은 C의 `printf`와 같습니다 (정확히 반이면 짝수 쪽: `2.5` → `"2"`). |
 | `std::os` | `str[] Args()` | 명령줄 인자 (프로그램 이름은 빠짐). `bbnc run x.bbn a b`면 `["a", "b"]`. |
 | `std::os` | `void Exit(int code)` | 프로그램을 바로 끝냅니다 (종료 코드 0~255). 출력만 비우고, **열린 블록의 해제와 `Drop`은 실행하지 않습니다**. 정상 종료는 `int Main()`의 `return`을 씁니다. `Exit` 뒤의 코드에는 도달하지 않으므로 `return`이 없어도 됩니다. |
 | `std::math` | `float Sqrt(float x)` | 제곱근. 음수면 실행 중 오류. |
 | `std::math` | `float Pow(float x, float y)` | `x`의 `y` 제곱. 결과가 실수가 아니면(음수의 분수 제곱) 실행 중 오류. |
 
-- 새 문자열이나 배열을 돌려주는 함수(`Join`, `Trim`, `Replace`, `Slice`, `Split`, `Args`, `ReadFile`, `ListDir`, `ReadAll`)의 결과는 `<-`로 받습니다.
+- 새 문자열이나 배열을 돌려주는 함수(`Join`, `Trim`, `Replace`, `Slice`, `Split`, `Fields`, `Lines`, `Repeat`, `ToUpper`, `ToLower`, `PadLeft`, `PadRight`, `FormatFloat`, `Args`, `ReadFile`, `ListDir`, `ReadAll`)의 결과는 `<-`로 받습니다.
+- 찾을 때 "없음"을 `-1` 같은 값으로 알리지 않습니다. 여러 번 나오는 것을 모두 찾으려면 `int n = text::Count(s, x)`로 센 뒤 `n`번 `FindFrom`을 부릅니다.
 - `std::fs` 함수는 모두 `| Fail`입니다. 새 함수의 실패 이유는 `cannot remove 'a.txt': no such file or folder`처럼 동작, 경로, 까닭 순서입니다. 까닭은 `no such file or folder`, `permission denied or in use`, `already exists`, `folder is not empty`, `not a folder`, `is a folder`, `disk is full`, `system error` 중 하나입니다. 경로는 UTF-8이며 Windows에서도 한글 경로를 그대로 씁니다.
 - 파일이 있는지 미리 묻는 함수(`Exists`)는 없습니다. 확인한 뒤 쓰기 전에 상태가 바뀔 수 있으므로, 바로 시도하고 `or (str why)`로 실패를 처리합니다.
 - 문자열 위치는 모두 바이트 단위입니다 (`s.ByteLen()`, `s.ByteAt(i)`와 같음). 한글 한 글자는 3바이트입니다.
@@ -812,6 +824,36 @@ void Main() {
 ```output
 age: next year 21
 numbers: sum 6
+```
+
+표 모양 출력과 찾기:
+
+```bbn
+use std::io
+use std::text
+
+void Main() {
+    str[] cols <- text::Fields("  hp 7   max 20 ")
+    str hp <- text::PadLeft(cols[1], 3)
+    str bar <- text::Repeat("#", 7)
+    str avg <- text::FormatFloat(7.0 / 20.0, 2)
+    io::PrintLn("HP:", hp, "/", cols[3], " [", bar, "] ", avg)
+
+    str s = "a,b,c"
+    int n = text::Count(s, ",")
+    int at = 0
+    loop range(int i = 0 until n) {
+        at = text::FindFrom(s, ",", at)
+        io::Print(at, " ")
+        at = at + 1
+    }
+    io::PrintLn(text::StartsWith(s, "a,"))
+}
+```
+
+```output
+HP:  7/20 [#######] 0.35
+1 3 true
 ```
 
 입력 끝까지 읽기:

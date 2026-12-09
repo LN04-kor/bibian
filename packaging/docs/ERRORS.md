@@ -575,6 +575,13 @@ example.bbn:5:13: warning[W0001]: 'b' is a deep copy that is never modified; use
 | `no more input` | 입력이 끝났는데 `io::Scan()` | `loop (!io::AtEnd()) { ... }`처럼 먼저 확인합니다. |
 | `Split separator is empty` | `text::Split(s, "")` | 빈 구분자는 쓸 수 없습니다. |
 | `Find did not find the text; ...` | `text::Find`가 못 찾음 | 먼저 `text::Contains`로 확인합니다. |
+| `FindFrom did not find the text after N; ...` | `text::FindFrom`이 못 찾음 | 몇 번 나오는지 `text::Count`로 먼저 셉니다. |
+| `FindFrom position N out of range for length L` | 시작 위치가 0..길이 밖 | 위치를 확인합니다. |
+| `FindLast did not find the text; ...` | `text::FindLast`가 못 찾음 | 먼저 `text::Contains`로 확인합니다. |
+| `Count text to find is empty` | `text::Count(s, "")` | 빈 텍스트는 셀 수 없습니다. |
+| `Repeat count N is negative` | 음수 횟수의 `text::Repeat` | 횟수를 확인합니다. |
+| `PadLeft width N is negative` (`PadRight`도) | 음수 폭 | 폭을 확인합니다. |
+| `FormatFloat digits N out of range (0 to 17)` | 자릿수가 0..17 밖 | `float`의 유효 자릿수는 17자리까지입니다. |
 | `Slice A to B out of range for length L` | 범위 밖 `text::Slice` | `0 <= from <= to <= s.ByteLen()`을 지킵니다. |
 | `Slice A to B cuts a character in the middle` | UTF-8 글자 중간을 자름 | 글자 경계(예: `Find`가 돌려준 위치)에서 자릅니다. |
 | `Replace text to find is empty` | `text::Replace(s, "", x)` | 바꿀 텍스트를 비워 둘 수 없습니다. |

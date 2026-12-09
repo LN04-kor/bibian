@@ -727,6 +727,11 @@ void Main() {
 | `std::io` | `void Flush()` | 표준 출력에 모아 둔 것을 바로 내보냅니다. `Scan`, `AtEnd`, `ReadAll`, `EPrint`과 프로그램 끝은 저절로 비우므로, 줄바꿈 없이 진행 상황을 보여 줄 때만 씁니다. |
 | `std::fs` | `str \| Fail ReadFile(str path)` | 파일 전체를 읽습니다. 없거나 읽을 수 없으면 실패. |
 | `std::fs` | `void \| Fail WriteFile(str path, str data)` | 파일을 만들거나 덮어씁니다. 폴더가 없거나 쓸 수 없으면 실패. |
+| `std::fs` | `void \| Fail AppendFile(str path, str data)` | 파일 끝에 붙입니다. 파일이 없으면 만듭니다. |
+| `std::fs` | `void \| Fail Remove(str path)` | 파일이나 **빈** 폴더를 지웁니다. 없거나 폴더가 비어 있지 않으면 실패. |
+| `std::fs` | `void \| Fail Rename(str from, str to)` | 이름을 바꾸거나 옮깁니다. `to`에 파일이 있으면 덮어씁니다. |
+| `std::fs` | `void \| Fail MakeDir(str path)` | 폴더 하나를 만듭니다. 부모 폴더가 없거나 이미 있으면 실패. |
+| `std::fs` | `str[] \| Fail ListDir(str path)` | 폴더 안의 이름들(`.`, `..` 빼고)을 바이트 순으로 돌려줍니다. 폴더가 아니거나 없으면 실패. |
 | `std::text` | `str[] Split(str s, str sep)` | `sep`으로 나눕니다. 빈 조각은 버립니다. `sep`이 비어 있으면 실행 중 오류. |
 | `std::text` | `str Join(str[] parts, str sep)` | 조각 사이에 `sep`을 넣어 잇습니다. |
 | `std::text` | `bool Contains(str s, str part)` | `part`가 들어 있으면 `true`. |
@@ -739,7 +744,9 @@ void Main() {
 | `std::math` | `float Sqrt(float x)` | 제곱근. 음수면 실행 중 오류. |
 | `std::math` | `float Pow(float x, float y)` | `x`의 `y` 제곱. 결과가 실수가 아니면(음수의 분수 제곱) 실행 중 오류. |
 
-- 새 문자열이나 배열을 돌려주는 함수(`Join`, `Trim`, `Replace`, `Slice`, `Split`, `Args`, `ReadFile`)의 결과는 `<-`로 받습니다.
+- 새 문자열이나 배열을 돌려주는 함수(`Join`, `Trim`, `Replace`, `Slice`, `Split`, `Args`, `ReadFile`, `ListDir`, `ReadAll`)의 결과는 `<-`로 받습니다.
+- `std::fs` 함수는 모두 `| Fail`입니다. 새 함수의 실패 이유는 `cannot remove 'a.txt': no such file or folder`처럼 동작, 경로, 까닭 순서입니다. 까닭은 `no such file or folder`, `permission denied or in use`, `already exists`, `folder is not empty`, `not a folder`, `is a folder`, `disk is full`, `system error` 중 하나입니다. 경로는 UTF-8이며 Windows에서도 한글 경로를 그대로 씁니다.
+- 파일이 있는지 미리 묻는 함수(`Exists`)는 없습니다. 확인한 뒤 쓰기 전에 상태가 바뀔 수 있으므로, 바로 시도하고 `or (str why)`로 실패를 처리합니다.
 - 문자열 위치는 모두 바이트 단위입니다 (`s.ByteLen()`, `s.ByteAt(i)`와 같음). 한글 한 글자는 3바이트입니다.
 - `Min`, `Max`, `Abs`와 배열의 `Sort`는 `use` 없이 쓰는 내장입니다 ([4절](#4-변수와-연산자), [8절](#8-배열과-문자열)).
 

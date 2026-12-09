@@ -739,7 +739,8 @@ void Main() {
 | `std::text` | `str Trim(str s)` | 앞뒤의 공백, 탭, 줄바꿈을 뗍니다. |
 | `std::text` | `str Replace(str s, str old, str new)` | `old`를 모두 `new`로 바꿉니다. `old`가 비어 있으면 실행 중 오류. |
 | `std::text` | `str Slice(str s, int from, int to)` | 바이트 위치 `from`부터 `to` 앞까지. 범위 밖이거나 글자(UTF-8) 중간을 자르면 실행 중 오류. |
-| `std::text` | `int FindFrom(str s, str part, int from)` | 바이트 위치 `from`부터 찾습니다. 없으면 실행 중 오류 (`Count`로 먼저 셉니다). |
+| `std::text` | `bool ContainsFrom(str s, str part, int from)` | 바이트 위치 `from`부터 끝까지 `part`가 있으면 `true`. |
+| `std::text` | `int FindFrom(str s, str part, int from)` | 바이트 위치 `from`부터 찾습니다. 없으면 실행 중 오류이므로, 없을 수 있으면 같은 인자로 `ContainsFrom`을 먼저 확인합니다. |
 | `std::text` | `int FindLast(str s, str part)` | 마지막으로 나오는 바이트 위치. 없으면 실행 중 오류. |
 | `std::text` | `int Count(str s, str part)` | 겹치지 않게 셉니다 (`"aaa"`에서 `"aa"`는 1). `part`가 비어 있으면 실행 중 오류. |
 | `std::text` | `bool StartsWith(str s, str prefix)`, `bool EndsWith(str s, str suffix)` | 앞(뒤)이 같으면 `true`. |
@@ -756,7 +757,8 @@ void Main() {
 | `std::math` | `float Pow(float x, float y)` | `x`의 `y` 제곱. 결과가 실수가 아니면(음수의 분수 제곱) 실행 중 오류. |
 
 - 새 문자열이나 배열을 돌려주는 함수(`Join`, `Trim`, `Replace`, `Slice`, `Split`, `Fields`, `Lines`, `Repeat`, `ToUpper`, `ToLower`, `PadLeft`, `PadRight`, `FormatFloat`, `Args`, `ReadFile`, `ListDir`, `ReadAll`)의 결과는 `<-`로 받습니다.
-- 찾을 때 "없음"을 `-1` 같은 값으로 알리지 않습니다. 여러 번 나오는 것을 모두 찾으려면 `int n = text::Count(s, x)`로 센 뒤 `n`번 `FindFrom`을 부릅니다.
+- `ContainsFrom`과 `FindFrom`의 시작 위치는 `0`부터 `s.ByteLen()`까지입니다. 범위를 벗어나면 실행 중 오류입니다. `part`가 빈 문자열이면 해당 위치에서 찾은 것으로 봅니다.
+- 찾을 때 "없음"을 `-1` 같은 값으로 알리지 않습니다. 비어 있지 않은 문자열의 겹치지 않는 위치를 모두 찾으려면 `ContainsFrom`을 확인하며 `FindFrom`을 부르고, 매번 찾은 위치에서 검색 문자열의 바이트 수만큼 전진합니다.
 - `std::fs` 함수는 모두 `| Fail`입니다. 새 함수의 실패 이유는 `cannot remove 'a.txt': no such file or folder`처럼 동작, 경로, 까닭 순서입니다. 까닭은 `no such file or folder`, `permission denied or in use`, `already exists`, `folder is not empty`, `not a folder`, `is a folder`, `disk is full`, `system error` 중 하나입니다. 경로는 UTF-8이며 Windows에서도 한글 경로를 그대로 씁니다.
 - 파일이 있는지 미리 묻는 함수(`Exists`)는 없습니다. 확인한 뒤 쓰기 전에 상태가 바뀔 수 있으므로, 바로 시도하고 `or (str why)`로 실패를 처리합니다.
 - 문자열 위치는 모두 바이트 단위입니다 (`s.ByteLen()`, `s.ByteAt(i)`와 같음). 한글 한 글자는 3바이트입니다.
@@ -840,9 +842,8 @@ void Main() {
     io::PrintLn("HP:", hp, "/", cols[3], " [", bar, "] ", avg)
 
     str s = "a,b,c"
-    int n = text::Count(s, ",")
     int at = 0
-    loop range(int i = 0 until n) {
+    loop (text::ContainsFrom(s, ",", at)) {
         at = text::FindFrom(s, ",", at)
         io::Print(at, " ")
         at = at + 1

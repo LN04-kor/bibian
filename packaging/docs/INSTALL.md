@@ -77,6 +77,7 @@ bbnc toolchain update
 - `available`은 공개 GitHub 릴리스 목록에서 현재 플랫폼의 바이너리와 체크섬이 모두 있는 버전을 최신순으로 표시합니다. 사전 출시도 포함합니다. `install`에 버전을 생략하면 이 목록의 최신 버전을 설치합니다.
 - `list`는 로컬 설치 목록입니다. `default`는 기준 버전을 보여 주고, 버전을 지정하면 이미 설치된 버전을 기준으로 저장합니다. 설정 전에는 현재 실행한 `bbnc`가 기준입니다.
 - 기본 설치 경로의 `bbnc`는 런처 역할도 합니다. `toolchain default <버전>` 또는 성공한 `toolchain update` 이후에는 같은 PATH의 `bbnc version`, `bbnc run`, `bbnc build`가 선택한 버전을 실행합니다. `bbnc toolchain`은 계속 설치된 런처에서 처리합니다.
+- 0.0.9-alpha.2부터는 선택 파일을 읽을 수 없거나 선택된 실행 파일이 사라졌을 때 `bbnc toolchain default --reset`으로 복구할 수 있습니다. 선택만 지우고 설치된 버전들은 그대로 둡니다. 이후 PATH의 `bbnc`는 런처에 포함된 컴파일러를 실행합니다.
 - `check`와 `update`는 기준 버전과 같은 채널에서 새 버전을 찾습니다. 정식 버전은 정식 릴리스만 보고, 프리릴리스 버전은 정식과 프리릴리스를 모두 봅니다. `install`의 버전을 생략해도 이 정책을 따릅니다. `available`과 태그를 직접 지정하는 설치는 두 채널을 모두 지원합니다.
 - `update`는 PATH가 이 설치의 런처를 가리킬 때 실행합니다. 새 릴리스의 체크섬 검증과 설치가 끝나면 선택을 바꿉니다. 설치가 실패하면 기존 선택을 계속 사용합니다.
 - 설치된 바이너리는 `versions/<버전>/bin`에 둡니다. 설치 위치를 변경했다면 설치와 `bbnc` 실행에 같은 `BIBIAN_PREFIX`를 지정합니다. 직접 버전을 지정하려면 `bbnc toolchain run 0.0.8-alpha.2 version`처럼 실행합니다.

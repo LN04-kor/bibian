@@ -113,9 +113,10 @@ add_test(NAME install/setup
   COMMAND ${CMAKE_COMMAND} -DBBNC=$<TARGET_FILE:bbnc> -DWORK=${CMAKE_BINARY_DIR}/install-test
           -P ${CMAKE_SOURCE_DIR}/tests/install.cmake)
 set_tests_properties(install/setup PROPERTIES LABELS install)
+add_executable(toolchain_fixture ${CMAKE_SOURCE_DIR}/tests/toolchain_fixture.c)
 add_test(NAME install/toolchain
   COMMAND ${CMAKE_COMMAND} -DBBNC=$<TARGET_FILE:bbnc> -DEXE_SUFFIX=${CMAKE_EXECUTABLE_SUFFIX} -DARCH=${CMAKE_SYSTEM_PROCESSOR}
-          -DWORK=${CMAKE_BINARY_DIR}/toolchain-test -P ${CMAKE_SOURCE_DIR}/tests/toolchain.cmake)
+          -DFIXTURE=$<TARGET_FILE:toolchain_fixture> -DWORK=${CMAKE_BINARY_DIR}/toolchain-test -P ${CMAKE_SOURCE_DIR}/tests/toolchain.cmake)
 set_tests_properties(install/toolchain PROPERTIES LABELS install)
 
 if(WIN32)

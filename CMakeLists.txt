@@ -46,7 +46,21 @@ add_custom_command(
           -P ${CMAKE_SOURCE_DIR}/cmake/embed_std.cmake
   DEPENDS ${BBN_STD_FILES} ${CMAKE_SOURCE_DIR}/cmake/embed_std.cmake
   VERBATIM)
-add_library(bbn STATIC ${BBN_LIB_SOURCES} ${BBN_RT_EMBED} ${BBN_STD_EMBED})
+# Reuse the platform release installer for 'bbnc toolchain install'.
+if(WIN32)
+  set(BBN_INSTALLER ${CMAKE_SOURCE_DIR}/packaging/install.ps1)
+else()
+  set(BBN_INSTALLER ${CMAKE_SOURCE_DIR}/packaging/install.sh)
+endif()
+set(BBN_INSTALLER_EMBED ${CMAKE_BINARY_DIR}/generated/bbn_installer_embed.h)
+add_custom_command(
+  OUTPUT ${BBN_INSTALLER_EMBED}
+  COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_BINARY_DIR}/generated
+  COMMAND ${CMAKE_COMMAND} -DIN=${BBN_INSTALLER} -DOUT=${BBN_INSTALLER_EMBED} -DSYMBOL=BBN_INSTALLER
+          -P ${CMAKE_SOURCE_DIR}/cmake/embed.cmake
+  DEPENDS ${BBN_INSTALLER} ${CMAKE_SOURCE_DIR}/cmake/embed.cmake
+  VERBATIM)
+add_library(bbn STATIC ${BBN_LIB_SOURCES} ${BBN_RT_EMBED} ${BBN_STD_EMBED} ${BBN_INSTALLER_EMBED})
 target_include_directories(bbn PUBLIC ${CMAKE_SOURCE_DIR}/src PRIVATE ${CMAKE_BINARY_DIR}/generated)
 target_compile_definitions(bbn PUBLIC BBN_VERSION="${BIBIAN_VERSION}")
 if(BBN_FAULT_INJECTION)

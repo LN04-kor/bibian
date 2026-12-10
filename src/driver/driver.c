@@ -70,7 +70,7 @@ static const char HELP_MAIN[] =
     "  doctor [--fix]               check that bbnc and the C compiler work (--fix: install what is missing)\n"
     "  setup                        install this bbnc for this user (PATH, C compiler check)\n"
     "  uninstall                    remove bbnc and undo what setup changed\n"
-    "  toolchain list | run         list or run installed Bibian versions\n"
+    "  toolchain                      install, list and run Bibian versions\n"
     "  help [command]               show help for a command ('help dev' for compiler developers)\n"
     "  version                      print the version\n"
     "\n"

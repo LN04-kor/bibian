@@ -114,7 +114,7 @@ add_test(NAME install/setup
           -P ${CMAKE_SOURCE_DIR}/tests/install.cmake)
 set_tests_properties(install/setup PROPERTIES LABELS install)
 add_test(NAME install/toolchain
-  COMMAND ${CMAKE_COMMAND} -DBBNC=$<TARGET_FILE:bbnc> -DEXE_SUFFIX=${CMAKE_EXECUTABLE_SUFFIX}
+  COMMAND ${CMAKE_COMMAND} -DBBNC=$<TARGET_FILE:bbnc> -DEXE_SUFFIX=${CMAKE_EXECUTABLE_SUFFIX} -DARCH=${CMAKE_SYSTEM_PROCESSOR}
           -DWORK=${CMAKE_BINARY_DIR}/toolchain-test -P ${CMAKE_SOURCE_DIR}/tests/toolchain.cmake)
 set_tests_properties(install/toolchain PROPERTIES LABELS install)
 

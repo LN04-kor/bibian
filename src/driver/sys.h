@@ -40,6 +40,8 @@ int sys_remove_exe(const char *path, const char *const *dirs, bool *deferred);
 
 /* PATH에서 실행 파일 찾기 (Windows는 .exe를 붙여 본다). 없으면 NULL */
 char *sys_which(const char *name);
+/* Search only PATH, including on Windows. */
+char *sys_which_on_path(const char *name);
 
 bool sys_stdin_is_tty(void);
 /* POSIX: 유효 사용자가 root인가. Windows false */

@@ -16,10 +16,24 @@ const char TOOLCHAIN_HELP[] =
     "  available                       list downloadable versions for this platform\n"
     "  check                           compare the default with the newest release\n"
     "  install [version]               install a release; defaults to the newest\n"
-    "  update                          install and select a newer release\n"
+    "  update                          install and activate a newer release on PATH\n"
     "  default [version]               show or set the default installed version\n"
     "  run <version|default> <command> [args...]\n"
     "Use BIBIAN_PREFIX to choose the installation prefix.\n";
+
+static char *absolute_prefix(void) {
+    const char *prefix = getenv("BIBIAN_PREFIX");
+    char *fallback = NULL;
+    if (!prefix || !*prefix) prefix = fallback = sys_default_prefix();
+    char *absolute = prefix ? sys_absolute(prefix) : NULL;
+    free(fallback);
+    return absolute;
+}
+
+static void path_executable(Buf *path, const char *prefix) {
+    char sep = sys_sep();
+    buf_printf(path, "%s%cbin%cbbnc%s", prefix, sep, sep, proc_exe_suffix());
+}
 
 static void executable(Buf *path, const char *root, const char *version) {
     char sep = sys_sep();
@@ -77,10 +91,6 @@ static int set_default(const char *root, const char *version) {
     buf_printf(&path, "%s%cdefault", root, sys_sep());
     int rc = sys_write_file(path.data, version, strlen(version));
     if (rc != 0) fprintf(stderr, "error: cannot save '%s'\n", path.data);
-    else if (strcmp(version, BBN_VERSION) != 0)
-        fprintf(stderr,
-                "note: 'bbnc' on PATH is still %s; use 'bbnc toolchain run default <command>' to run %s\n",
-                BBN_VERSION, version);
     buf_free(&path);
     return rc != 0;
 }
@@ -126,38 +136,115 @@ static int run_version(const char *root, const char *version, char **child) {
             return 1;
         }
     }
+    char *original = child[0];
     child[0] = current ? current : path.data;
     int rc = proc_run(child);
     if (rc < 0) {
         fprintf(stderr, "error: cannot run '%s'\n", child[0]);
         rc = 1;
     }
+    child[0] = original;
     free(current);
     buf_free(&path);
     return rc;
 }
 
+/* The installed entry point stays available for management even after activating an older compiler. */
+int toolchain_dispatch(int argc, char **argv) {
+    if (argc >= 2) {
+        const char *command = argv[1];
+        if (strcmp(command, "toolchain") == 0 || strcmp(command, "setup") == 0 ||
+            strcmp(command, "uninstall") == 0 ||
+            (argc >= 3 && (strcmp(command, "help") == 0 || strcmp(command, "--help") == 0 ||
+                           strcmp(command, "-h") == 0) && strcmp(argv[2], "toolchain") == 0))
+            return -1;
+    }
+
+    int rc = -1;
+    char *prefix = absolute_prefix();
+    Buf root = {0}, entry = {0}, state = {0};
+    char *selected = NULL, *self = NULL;
+    if (prefix) {
+        char sep = sys_sep();
+        buf_printf(&root, "%s%cversions", prefix, sep);
+        buf_printf(&state, "%s%cdefault", root.data, sep);
+        if (sys_exists(state.data)) {
+            self = sys_self_path();
+            path_executable(&entry, prefix);
+            if (self && sys_same_file(self, entry.data)) {
+                rc = read_default(root.data, &selected);
+                if (rc == 0 && selected) {
+                    Buf target = {0};
+                    executable(&target, root.data, selected);
+                    if (sys_same_file(self, target.data)) {
+                        fputs("error: the selected toolchain points to the PATH launcher\n", stderr);
+                        rc = 1;
+                    } else {
+                        rc = run_version(root.data, selected, argv);
+                    }
+                    buf_free(&target);
+                } else if (rc == 0) {
+                    rc = -1;
+                }
+            }
+        }
+    }
+    free(self);
+    free(selected);
+    free(prefix);
+    buf_free(&state);
+    buf_free(&entry);
+    buf_free(&root);
+    return rc;
+}
+
+static bool launcher_on_path(const char *prefix) {
+    Buf path = {0};
+    path_executable(&path, prefix);
+    char *entry = sys_which("bbnc");
+    char *self = sys_self_path();
+    bool matches = entry && self && sys_same_file(path.data, entry) && sys_same_file(path.data, self);
+    free(self);
+    free(entry);
+    buf_free(&path);
+    return matches;
+}
+
 static int remote_command(const char *command, const char *root, const char *prefix, const char *baseline) {
     Buf versions = {0};
-    int rc = toolchain_available(&versions);
-    if (rc == 0 && strcmp(command, "available") == 0) {
+    bool available = strcmp(command, "available") == 0;
+    bool install = strcmp(command, "install") == 0;
+    bool update = strcmp(command, "update") == 0;
+    bool include_prereleases = available || strchr(baseline, '-') != NULL;
+    int rc = toolchain_available(&versions, include_prereleases);
+    if (rc == 0 && available) {
         if (versions.len) fputs(versions.data, stdout);
     } else if (rc == 0 && !versions.len) {
-        fputs("error: no downloadable Bibian releases for this platform\n", stderr);
-        rc = 1;
+        if (install) {
+            fputs("error: no downloadable Bibian releases on this channel\n", stderr);
+            rc = 1;
+        } else {
+            printf("current: %s\nlatest: (none)\nno newer release\n", baseline);
+        }
     } else if (rc == 0) {
         versions.data[strcspn(versions.data, "\n")] = 0;
         const char *latest = versions.data;
         bool newer = toolchain_version_compare(latest, baseline) > 0;
-        if (strcmp(command, "install") == 0) {
+        if (install) {
             rc = toolchain_install(prefix, latest);
         } else {
             printf("current: %s\nlatest: %s\n%s\n", baseline, latest,
                    newer ? "update available" : "no newer release");
             fflush(stdout);
-            if (newer && strcmp(command, "update") == 0) {
-                rc = toolchain_install(prefix, latest);
-                if (rc == 0) rc = set_default(root, latest);
+            if (newer && update) {
+                if (!launcher_on_path(prefix)) {
+                    fputs("error: update requires this prefix's installed bbnc launcher on PATH; run bbnc setup first\n",
+                          stderr);
+                    rc = 1;
+                } else {
+                    rc = toolchain_install(prefix, latest);
+                    if (rc == 0) rc = set_default(root, latest);
+                }
             }
         }
     }
@@ -180,11 +267,7 @@ int toolchain_run(int argc, char **argv) {
         return 2;
     }
 
-    const char *prefix = getenv("BIBIAN_PREFIX");
-    char *default_prefix = NULL;
-    if (!prefix || !*prefix) prefix = default_prefix = sys_default_prefix();
-    char *absolute = prefix ? sys_absolute(prefix) : NULL;
-    free(default_prefix);
+    char *absolute = absolute_prefix();
     if (!absolute) {
         fputs("error: cannot resolve installation prefix; set BIBIAN_PREFIX\n", stderr);
         return 1;
@@ -194,13 +277,17 @@ int toolchain_run(int argc, char **argv) {
 
     int rc = 0;
     char *selected = NULL;
-    bool needs_default = check || (select && !version) || (run && !tagged);
+    bool needs_default = check || ((select || install) && !version) || (run && !tagged);
     if (needs_default) rc = read_default(root.data, &selected);
     if (rc == 0) {
         if (list) rc = list_versions(root.data);
         else if (run) rc = run_version(root.data, tagged ? version : selected, argv + 1);
-        else if (select && version) rc = set_default(root.data, version);
-        else if (select) printf("%s\n", selected ? selected : BBN_VERSION);
+        else if (select && version) {
+            rc = set_default(root.data, version);
+            if (rc == 0 && !launcher_on_path(absolute))
+                fputs("note: bbnc on PATH is unchanged; use this prefix's launcher or 'bbnc toolchain run default'\n",
+                      stderr);
+        } else if (select) printf("%s\n", selected ? selected : BBN_VERSION);
         else if (install && version) rc = toolchain_install(absolute, version);
         else rc = remote_command(command, root.data, absolute, selected ? selected : BBN_VERSION);
     }

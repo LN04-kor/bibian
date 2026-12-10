@@ -156,7 +156,7 @@ static int newest_first(const void *a, const void *b) {
     return order ? order : strcmp(left, right);
 }
 
-static bool parse_releases(const char *text, Buf *out) {
+static bool parse_releases(const char *text, Buf *out, bool include_prereleases) {
     const char *p = space(text);
     const char *end = json_end(p, 0);
     if (*p != '[' || !end || *space(end)) return false;
@@ -172,8 +172,14 @@ static bool parse_releases(const char *text, Buf *out) {
             char *version = bbn_malloc(n + 1);
             memcpy(version, tag.start + 1, n);
             version[n] = 0;
-            if (toolchain_version_valid(version)) vec_push(&versions, version);
-            else free(version);
+            JsonValue prerelease = json_field(release, "prerelease");
+            bool stable = !strchr(version, '-') && prerelease.start &&
+                          prerelease.end - prerelease.start == 5 &&
+                          memcmp(prerelease.start, "false", 5) == 0;
+            if (toolchain_version_valid(version) && (include_prereleases || stable))
+                vec_push(&versions, version);
+            else
+                free(version);
         }
         p = space(release.end);
         if (*p == ',') p = space(p + 1);
@@ -212,7 +218,7 @@ static int fetch(const char *url, const char *path) {
 #endif
 }
 
-int toolchain_available(Buf *out) {
+int toolchain_available(Buf *out, bool include_prereleases) {
     const char *url = getenv("BIBIAN_RELEASES_URL");
     if (!url || !*url) url = "https://api.github.com/repos/LN04-kor/bibian/releases?per_page=100";
     char dir[1024];
@@ -227,7 +233,7 @@ int toolchain_available(Buf *out) {
     int rc = 1;
     if (fetch(url, path) != 0 || os_read_file(path, &text, &len) != 0)
         fputs("error: cannot fetch the Bibian release list\n", stderr);
-    else if (strlen(text) != len || !parse_releases(text, out))
+    else if (strlen(text) != len || !parse_releases(text, out, include_prereleases))
         fputs("error: invalid Bibian release list\n", stderr);
     else
         rc = 0;

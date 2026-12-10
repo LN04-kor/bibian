@@ -526,6 +526,8 @@ static void pause_for_enter(void) {
 
 int driver_run(int argc, char **argv) {
     sys_console_init();
+    int delegated = toolchain_dispatch(argc, argv);
+    if (delegated >= 0) return delegated;
     Options o;
     int rc = parse_options(argc, argv, &o);
     if (rc != 0) return rc < 0 ? 0 : rc;

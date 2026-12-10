@@ -55,9 +55,9 @@ check(0 "0.0.8-alpha.2" default)
 file(WRITE "${prefix}/versions/default" "0.0.8-alpha.2\n")
 check(0 "0.0.8-alpha.2" default)
 check(0 "${version}" run default version)
-# selecting another version says that bbnc on PATH did not change
+# A standalone executable can select a default but cannot claim to control PATH.
 execute_process(COMMAND ${cmd} default 0.0.8-alpha.2 RESULT_VARIABLE rc ERROR_VARIABLE err)
-if(NOT rc STREQUAL "0" OR NOT err MATCHES "on PATH is still")
+if(NOT rc STREQUAL "0" OR NOT err MATCHES "on PATH is unchanged")
   message(FATAL_ERROR "default note: exit=${rc}; stderr='${err}'")
 endif()
 
@@ -78,10 +78,18 @@ endif()
 find_program(curl curl)
 if(curl OR WIN32)
   set(fixture "${WORK}/releases.json")
+  file(MAKE_DIRECTORY "${prefix}/bin")
+  file(COPY "${BBNC}" DESTINATION "${prefix}/bin")
+  if(WIN32)
+    set(ENV{PATH} "${prefix}/bin;$ENV{PATH}")
+  else()
+    set(ENV{PATH} "${prefix}/bin:$ENV{PATH}")
+  endif()
+  set(cmd "${CMAKE_COMMAND}" -E env "BIBIAN_PREFIX=${prefix}" "${prefix}/bin/bbnc${EXE_SUFFIX}" toolchain)
   set(assets "[{\"name\":\"${asset}\"},{\"name\":\"SHA256SUMS\"}]")
   file(WRITE "${fixture}"
     "[{\"tag_name\":\"0.0.10-alpha.2\",\"draft\":false,\"assets\":${assets}},"
-    "{\"tag_name\":\"0.0.10\",\"draft\":false,\"assets\":${assets}},"
+    "{\"tag_name\":\"0.0.10\",\"draft\":false,\"prerelease\":false,\"assets\":${assets}},"
     "{\"tag_name\":\"0.0.10-alpha.11\",\"draft\":false,\"assets\":${assets}},"
     "{\"tag_name\":\"0.0.8-alpha.2\",\"draft\":false,\"assets\":${assets}},"
     "{\"tag_name\":\"2.0.0\",\"draft\":true,\"assets\":${assets}},"
@@ -91,10 +99,15 @@ if(curl OR WIN32)
   check(0 "current: 0.0.8-alpha.2\nlatest: 0.0.10\nupdate available" check)
   set(artifact "${WORK}/dist/0.0.10")
   file(MAKE_DIRECTORY "${artifact}")
-  file(COPY_FILE "${BBNC}" "${artifact}/${asset}")
-  file(SHA256 "${BBNC}" digest)
+  file(COPY_FILE "${FIXTURE}" "${artifact}/${asset}")
+  file(SHA256 "${FIXTURE}" digest)
   file(WRITE "${artifact}/SHA256SUMS" "bad  ${asset}\n")
   set(ENV{BIBIAN_BASE_URL} "${file_url}${WORK}/dist")
+  execute_process(COMMAND "${CMAKE_COMMAND}" -E env "BIBIAN_PREFIX=${prefix}" "${BBNC}" toolchain update
+    RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE err)
+  if(NOT rc STREQUAL "1" OR NOT err MATCHES "launcher on PATH" OR out MATCHES "downloading")
+    message(FATAL_ERROR "standalone update: exit=${rc}; stdout='${out}'; stderr='${err}'")
+  endif()
   execute_process(COMMAND ${cmd} update RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE err)
   if(NOT rc STREQUAL "1" OR NOT "${out}${err}" MATCHES "checksum")
     message(FATAL_ERROR "bad checksum: exit=${rc}; stdout='${out}'; stderr='${err}'")
@@ -111,7 +124,28 @@ if(curl OR WIN32)
     message(FATAL_ERROR "update: exit=${rc}; stdout='${out}'; stderr='${err}'")
   endif()
   check(0 "0.0.10" default)
+  execute_process(COMMAND "${CMAKE_COMMAND}" -E env "BIBIAN_PREFIX=${prefix}" bbnc version
+    RESULT_VARIABLE rc OUTPUT_VARIABLE out OUTPUT_STRIP_TRAILING_WHITESPACE)
+  if(NOT rc STREQUAL "0" OR NOT out STREQUAL "bbnc 0.0.10")
+    message(FATAL_ERROR "PATH activation: exit=${rc}; stdout='${out}'")
+  endif()
+  execute_process(COMMAND "${CMAKE_COMMAND}" -E env "BIBIAN_PREFIX=${prefix}" bbnc probe "two words"
+    RESULT_VARIABLE rc OUTPUT_VARIABLE out OUTPUT_STRIP_TRAILING_WHITESPACE)
+  if(NOT rc STREQUAL "42" OR NOT out STREQUAL "two words")
+    message(FATAL_ERROR "PATH argument forwarding: exit=${rc}; stdout='${out}'")
+  endif()
+  file(WRITE "${fixture}"
+    "[{\"tag_name\":\"0.0.10\",\"draft\":false,\"prerelease\":false,\"assets\":${assets}},"
+    "{\"tag_name\":\"0.0.11-alpha.1\",\"draft\":false,\"prerelease\":false,\"assets\":${assets}},"
+    "{\"tag_name\":\"0.0.12\",\"draft\":false,\"prerelease\":true,\"assets\":${assets}}]")
+  check(0 "0.0.12\n0.0.11-alpha.1\n0.0.10" available)
   check(0 "current: 0.0.10\nlatest: 0.0.10\nno newer release" check)
+  check(0 "current: 0.0.10\nlatest: 0.0.10\nno newer release" update)
+  check(0 "0.0.10" default)
+  file(WRITE "${fixture}"
+    "[{\"tag_name\":\"0.0.11-alpha.1\",\"draft\":false,\"prerelease\":true,\"assets\":${assets}}]")
+  check(0 "current: 0.0.10\nlatest: (none)\nno newer release" update)
+  check(0 "0.0.10" default)
   file(WRITE "${fixture}" "[{")
   check(1 "" available)
 endif()

@@ -14,6 +14,7 @@
 #   BIBIAN_LATEST_URL  최신 버전 번호 파일 주소
 # 인자
 #   -y                 묻지 않고 진행 (C 컴파일러 설치 포함)
+#   --managed          버전별 저장소에 설치 (PATH와 C 컴파일러 설정 생략)
 set -eu
 
 repo_raw="https://raw.githubusercontent.com/LN04-kor/bibian/release"
@@ -22,10 +23,12 @@ latest_url=${BIBIAN_LATEST_URL:-$repo_raw/LATEST}
 prefix=${BIBIAN_PREFIX:-$HOME/.local}
 
 yes=0
+managed=0
 for a in "$@"; do
   case "$a" in
     -y|--yes) yes=1 ;;
-    *) echo "error: unknown option '$a' (only -y is accepted)" >&2; exit 2 ;;
+    --managed) managed=1 ;;
+    *) echo "error: unknown option '$a' (use -y or --managed)" >&2; exit 2 ;;
   esac
 done
 
@@ -65,13 +68,26 @@ else
 fi
 
 tmp=$(mktemp -d 2>/dev/null || mktemp -d -t bibian)
-trap 'rm -rf "$tmp"' EXIT INT TERM
+staged=
+cleanup() {
+  rm -rf "$tmp"
+  if [ -n "$staged" ]; then rm -f "$staged"; fi
+}
+trap cleanup EXIT
+trap 'exit 1' INT TERM
 
 version=${BIBIAN_VERSION:-}
 if [ -z "$version" ]; then
   fetch "$latest_url" "$tmp/LATEST" || die "cannot read the latest version from $latest_url"
   version=$(tr -d ' \r\n' <"$tmp/LATEST")
   [ -n "$version" ] || die "the latest version file is empty ($latest_url)"
+fi
+
+if [ "$managed" -eq 1 ]; then
+  case "$version" in
+    ''|[!0-9]*|*[!0-9A-Za-z.-]*|*.) die "invalid managed version '$version'" ;;
+  esac
+  prefix="$prefix/versions/$version"
 fi
 
 say "downloading bibian $version ($asset)"
@@ -84,6 +100,14 @@ got=$(sha256 "$tmp/bbnc")
 [ "$want" = "$got" ] || die "checksum mismatch for $asset (download damaged or tampered); nothing was installed"
 
 mkdir -p "$prefix/bin" || die "cannot create $prefix/bin"
+if [ "$managed" -eq 1 ]; then
+  [ ! -d "$prefix/bin/bbnc" ] || die "cannot write $prefix/bin/bbnc"
+  staged=$(mktemp "$prefix/bin/.bbnc.XXXXXX") || die "cannot stage the managed executable"
+  cp "$tmp/bbnc" "$staged" && chmod +x "$staged" &&
+    mv -f "$staged" "$prefix/bin/bbnc" || die "cannot write $prefix/bin/bbnc"
+  say "installed $prefix/bin/bbnc"
+  exit 0
+fi
 chmod +x "$tmp/bbnc"
 mv -f "$tmp/bbnc" "$prefix/bin/bbnc" || die "cannot write $prefix/bin/bbnc"
 say "installed $prefix/bin/bbnc"

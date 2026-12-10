@@ -1,8 +1,8 @@
 cmake_minimum_required(VERSION 3.21)
-project(bibian VERSION 0.0.8 LANGUAGES C)
+project(bibian VERSION 0.0.9 LANGUAGES C)
 # 사전 출시 표기 (SemVer). 비우면 정식 출시: "" → 0.0.1, "alpha.1" → 0.0.1-alpha.1
 # CMake의 project(VERSION)은 숫자만 받으므로 따로 둔다. 출시 워크플로도 이 줄을 읽는다.
-set(BIBIAN_PRERELEASE "alpha.2")
+set(BIBIAN_PRERELEASE "")
 if(BIBIAN_PRERELEASE)
   set(BIBIAN_VERSION "${PROJECT_VERSION}-${BIBIAN_PRERELEASE}")
 else()

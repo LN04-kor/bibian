@@ -18,6 +18,7 @@
 #include "driver/install.h"
 #include "driver/proc.h"
 #include "driver/sys.h"
+#include "driver/toolchain.h"
 #include "std/std.h"
 
 typedef enum {
@@ -34,6 +35,7 @@ typedef enum {
     ACT_DOCTOR,
     ACT_SETUP,
     ACT_UNINSTALL,
+    ACT_TOOLCHAIN,
 } Action;
 
 typedef struct {
@@ -68,6 +70,7 @@ static const char HELP_MAIN[] =
     "  doctor [--fix]               check that bbnc and the C compiler work (--fix: install what is missing)\n"
     "  setup                        install this bbnc for this user (PATH, C compiler check)\n"
     "  uninstall                    remove bbnc and undo what setup changed\n"
+    "  toolchain list | run         list or run installed Bibian versions\n"
     "  help [command]               show help for a command ('help dev' for compiler developers)\n"
     "  version                      print the version\n"
     "\n"
@@ -131,6 +134,7 @@ static const Command COMMANDS[] = {
      "Removes bbnc and undoes exactly the PATH changes that setup made. A C compiler is left in place.\n"
      "  -y                 do not ask\n"
      "  --prefix <dir>     the folder given to setup\n"},
+    {"toolchain", ACT_TOOLCHAIN, TOOLCHAIN_USAGE, TOOLCHAIN_HELP},
     {"emit-c", ACT_EMIT_C, "bbnc emit-c <file.bbn>", "Prints the generated C to standard output.\n"},
 };
 
@@ -241,6 +245,7 @@ static int parse_options(int argc, char **argv, Options *o) {
             i = 3;
         }
     }
+    if (o->action == ACT_TOOLCHAIN) return 0;
     if (o->action == ACT_SETUP || o->action == ACT_UNINSTALL) {
         for (; i < argc; i++) {
             const char *a = argv[i];
@@ -490,6 +495,7 @@ static int compile(const Options *op, SourceMap *sm, uint32_t file) {
     case ACT_DOCTOR:
     case ACT_SETUP:
     case ACT_UNINSTALL:
+    case ACT_TOOLCHAIN:
         break;
     }
 
@@ -523,6 +529,7 @@ int driver_run(int argc, char **argv) {
     Options o;
     int rc = parse_options(argc, argv, &o);
     if (rc != 0) return rc < 0 ? 0 : rc;
+    if (o.action == ACT_TOOLCHAIN) return toolchain_run(argc - 2, argv + 2);
     if (o.action == ACT_DOCTOR) return doctor_run(o.fix, o.yes);
     if (o.action == ACT_SETUP || o.action == ACT_UNINSTALL) {
         InstallOptions io = {o.prefix, o.yes, !o.no_modify_path, o.installer, !o.no_install_cc};

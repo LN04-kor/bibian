@@ -210,6 +210,14 @@ char *sys_which(const char *name) {
     return NULL;
 }
 
+char *sys_which_on_path(const char *name) {
+    const char *path = getenv("PATH");
+    if (!path || !*path) return NULL;
+    char buf[32768];
+    DWORD n = SearchPathA(path, name, ".exe", sizeof buf, buf, NULL);
+    return n && n < sizeof buf ? sdup(buf) : NULL;
+}
+
 bool sys_stdin_is_tty(void) { return _isatty(_fileno(stdin)) != 0; }
 
 bool sys_is_root(void) { return false; }

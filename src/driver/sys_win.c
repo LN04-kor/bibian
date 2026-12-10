@@ -34,6 +34,26 @@ static char *env_dup(const char *name) {
     return v && *v ? sdup(v) : NULL;
 }
 
+bool sys_is_file(const char *path) {
+    DWORD attrs = GetFileAttributesA(path);
+    return attrs != INVALID_FILE_ATTRIBUTES && !(attrs & FILE_ATTRIBUTE_DIRECTORY);
+}
+
+int sys_each_entry(const char *path, void (*visit)(const char *, void *), void *context) {
+    char *pattern = join(path, "*");
+    WIN32_FIND_DATAA entry;
+    HANDLE dir = FindFirstFileA(pattern, &entry);
+    DWORD error = dir == INVALID_HANDLE_VALUE ? GetLastError() : ERROR_SUCCESS;
+    free(pattern);
+    if (dir == INVALID_HANDLE_VALUE)
+        return error == ERROR_FILE_NOT_FOUND || error == ERROR_PATH_NOT_FOUND ? 0 : -1;
+    do {
+        visit(entry.cFileName, context);
+    } while (FindNextFileA(dir, &entry));
+    error = GetLastError();
+    return FindClose(dir) && error == ERROR_NO_MORE_FILES ? 0 : -1;
+}
+
 char sys_sep(void) { return '\\'; }
 
 char *sys_self_path(void) {

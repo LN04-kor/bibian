@@ -113,6 +113,20 @@ add_test(NAME install/setup
   COMMAND ${CMAKE_COMMAND} -DBBNC=$<TARGET_FILE:bbnc> -DWORK=${CMAKE_BINARY_DIR}/install-test
           -P ${CMAKE_SOURCE_DIR}/tests/install.cmake)
 set_tests_properties(install/setup PROPERTIES LABELS install)
+add_test(NAME install/toolchain
+  COMMAND ${CMAKE_COMMAND} -DBBNC=$<TARGET_FILE:bbnc> -DEXE_SUFFIX=${CMAKE_EXECUTABLE_SUFFIX}
+          -DWORK=${CMAKE_BINARY_DIR}/toolchain-test -P ${CMAKE_SOURCE_DIR}/tests/toolchain.cmake)
+set_tests_properties(install/toolchain PROPERTIES LABELS install)
+
+if(WIN32)
+  add_test(NAME packaging/install_ps1_managed
+    COMMAND powershell -NoProfile -ExecutionPolicy Bypass -File
+            ${CMAKE_SOURCE_DIR}/tests/packaging/install_ps1_managed_test.ps1
+            ${CMAKE_SOURCE_DIR}/packaging/install.ps1 $<TARGET_FILE:bbnc>
+            ${CMAKE_BINARY_DIR}/install-ps1-managed-test)
+  set_tests_properties(packaging/install_ps1_managed PROPERTIES LABELS install)
+endif()
+
 
 # doctor --fix: 컴파일러 없음 + 터미널 없음 (POSIX)
 if(NOT WIN32)

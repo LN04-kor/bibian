@@ -3,6 +3,7 @@
 4 1 0
 true false true
 true false true
+false true false true true
 2 7 
 fields 4 [1][2][3][4]
 fields empty 0 

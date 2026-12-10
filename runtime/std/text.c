@@ -26,9 +26,9 @@ BBN_FN bbn_arr bbn_std_text_Split(const char *bbn_where, bbn_str s, bbn_str sep)
 }
 
 /* s 안에서 part가 처음 나오는 바이트 위치, 없으면 -1 (내부용) */
-__attribute__((unused)) static int64_t bbn_text_find(bbn_str s, bbn_str part) {
-    if (part.len == 0) return 0;
-    for (int64_t i = 0; i + part.len <= s.len; i++)
+__attribute__((unused)) static int64_t bbn_text_find(bbn_str s, bbn_str part, int64_t from) {
+    if (part.len == 0) return from;
+    for (int64_t i = from; i <= s.len - part.len; i++)
         if (s.ptr[i] == part.ptr[0] && memcmp(s.ptr + i, part.ptr, (size_t)part.len) == 0) return i;
     return -1;
 }
@@ -36,13 +36,13 @@ __attribute__((unused)) static int64_t bbn_text_find(bbn_str s, bbn_str part) {
 //bbn bool Contains(str s, str part)
 BBN_FN bool bbn_std_text_Contains(const char *bbn_where, bbn_str s, bbn_str part) {
     (void)bbn_where;
-    return bbn_text_find(s, part) >= 0;
+    return bbn_text_find(s, part, 0) >= 0;
 }
 
 //bbn int Find(str s, str part)
 /* 처음 나오는 바이트 위치. 없으면 실행 중 오류 (먼저 Contains로 확인한다) */
 BBN_FN int64_t bbn_std_text_Find(const char *bbn_where, bbn_str s, bbn_str part) {
-    int64_t i = bbn_text_find(s, part);
+    int64_t i = bbn_text_find(s, part, 0);
     if (i < 0) bbn_panic(bbn_where, "Find did not find the text; check 'text::Contains' first");
     return i;
 }
@@ -109,14 +109,26 @@ BBN_FN bbn_str bbn_std_text_Slice(const char *bbn_where, bbn_str s, int64_t from
 
 /* ---------- 0.0.8 ---------- */
 
+static int64_t bbn_text_find_from(const char *where, const char *name, bbn_str s, bbn_str part, int64_t from) {
+    if (from < 0 || from > s.len)
+        bbn_panic(where, "%s position %lld out of range for length %lld",
+                  name, (long long)from, (long long)s.len);
+    return bbn_text_find(s, part, from);
+}
+
+//bbn bool ContainsFrom(str s, str part, int from)
+BBN_FN bool bbn_std_text_ContainsFrom(const char *bbn_where, bbn_str s, bbn_str part, int64_t from) {
+    return bbn_text_find_from(bbn_where, "ContainsFrom", s, part, from) >= 0;
+}
+
 //bbn int FindFrom(str s, str part, int from)
 /* 바이트 위치 from부터 찾는다. from이 0..길이 밖이거나 없으면 실행 중 오류 */
 BBN_FN int64_t bbn_std_text_FindFrom(const char *bbn_where, bbn_str s, bbn_str part, int64_t from) {
-    if (from < 0 || from > s.len)
-        bbn_panic(bbn_where, "FindFrom position %lld out of range for length %lld", (long long)from, (long long)s.len);
-    int64_t i = bbn_text_find((bbn_str){s.ptr + from, s.len - from, -1}, part);
-    if (i < 0) bbn_panic(bbn_where, "FindFrom did not find the text after %lld; check 'text::Count' first", (long long)from);
-    return from + i;
+    int64_t i = bbn_text_find_from(bbn_where, "FindFrom", s, part, from);
+    if (i < 0)
+        bbn_panic(bbn_where, "FindFrom did not find the text after %lld; check 'text::ContainsFrom' first",
+                  (long long)from);
+    return i;
 }
 
 //bbn int FindLast(str s, str part)

@@ -59,5 +59,29 @@ export BIBIAN_VERSION=9.9.9
 out=$(sh "$INSTALL_SH" -y </dev/null 2>&1); rc=$?
 [ $rc -eq 1 ] || bad "missing version rc=$rc (want 1): $out"
 
+# Managed installation: two version directories, no setup, bad update preserves the old copy.
+export BIBIAN_PREFIX="$WORK/managed prefix"
+for BIBIAN_VERSION in 0.0.0-test 0.0.1-test; do
+  dir="$WORK/rel/$BIBIAN_VERSION"
+  mkdir -p "$dir"
+  cp "$BBNC" "$dir/$asset"
+  printf '%s  %s\n' "$sum" "$asset" >"$dir/SHA256SUMS"
+  out=$(sh "$INSTALL_SH" --managed </dev/null 2>&1); rc=$?
+  [ "$rc" -eq 0 ] || bad "managed install rc=$rc: $out"
+  cmp "$BBNC" "$BIBIAN_PREFIX/versions/$BIBIAN_VERSION/bin/bbnc" || bad "managed binary mismatch"
+done
+[ ! -e "$BIBIAN_PREFIX/bin/bbnc" ] || bad "managed install overwrote the default bbnc"
+listed=$("$BBNC" toolchain list)
+expected=$(printf '0.0.0-test\n0.0.1-test')
+[ "$listed" = "$expected" ] || bad "managed list: $listed"
+BIBIAN_VERSION=0.0.1-test
+printf '%064d  %s\n' 0 "$asset" >"$WORK/rel/$BIBIAN_VERSION/SHA256SUMS"
+out=$(sh "$INSTALL_SH" --managed </dev/null 2>&1); rc=$?
+[ "$rc" -eq 1 ] || bad "managed bad hash rc=$rc: $out"
+cmp "$BBNC" "$BIBIAN_PREFIX/versions/$BIBIAN_VERSION/bin/bbnc" || bad "bad checksum replaced managed binary"
+BIBIAN_VERSION=../escape
+out=$(sh "$INSTALL_SH" --managed </dev/null 2>&1); rc=$?
+[ "$rc" -eq 1 ] && echo "$out" | grep -q 'invalid managed version' || bad "accepted invalid version: $out"
+
 [ $fail -eq 0 ] && echo "install.sh: all checks passed"
 exit $fail

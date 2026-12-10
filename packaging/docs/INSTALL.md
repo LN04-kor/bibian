@@ -62,7 +62,7 @@ irm https://raw.githubusercontent.com/LN04-kor/bibian/release/install.ps1 | iex
 
 ### 여러 버전 설치와 업데이트
 
-0.0.9 이상의 `bbnc`를 일반 설치하면 버전별로 컴파일러를 내려받아 선택할 수 있습니다.
+0.0.9-alpha.1부터 제공되는 `bbnc`를 일반 설치하면 버전별로 컴파일러를 내려받아 선택할 수 있습니다.
 
 ```sh
 bbnc toolchain available

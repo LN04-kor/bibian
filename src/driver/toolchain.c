@@ -48,7 +48,7 @@ static void add_version(const char *name, void *context) {
 }
 
 static int compare_versions(const void *a, const void *b) {
-    return strcmp(*(char *const *)a, *(char *const *)b);
+    return toolchain_version_compare(*(char *const *)a, *(char *const *)b);
 }
 
 static int list_versions(const char *root) {
@@ -77,8 +77,18 @@ static int set_default(const char *root, const char *version) {
     buf_printf(&path, "%s%cdefault", root, sys_sep());
     int rc = sys_write_file(path.data, version, strlen(version));
     if (rc != 0) fprintf(stderr, "error: cannot save '%s'\n", path.data);
+    else if (strcmp(version, BBN_VERSION) != 0)
+        fprintf(stderr,
+                "note: 'bbnc' on PATH is still %s; use 'bbnc toolchain run default <command>' to run %s\n",
+                BBN_VERSION, version);
     buf_free(&path);
     return rc != 0;
+}
+
+/* A hand-edited file usually ends with a newline. */
+static void trim_end(char *s) {
+    size_t n = strlen(s);
+    while (n && strchr(" \t\r\n", s[n - 1])) s[--n] = 0;
 }
 
 static int read_default(const char *root, char **version) {
@@ -88,8 +98,8 @@ static int read_default(const char *root, char **version) {
     int rc = 0;
     *version = NULL;
     if (sys_exists(path.data) &&
-        (os_read_file(path.data, version, &len) != 0 ||
-         strlen(*version) != len || !toolchain_version_valid(*version))) {
+        (os_read_file(path.data, version, &len) != 0 || strlen(*version) != len ||
+         (trim_end(*version), !toolchain_version_valid(*version)))) {
         fprintf(stderr, "error: cannot read a valid version from '%s'\n", path.data);
         free(*version);
         *version = NULL;

@@ -7,6 +7,7 @@
 
 #include "driver/sys.h"
 
+#include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <limits.h>
@@ -38,6 +39,24 @@ static char *join(const char *a, const char *b) {
     if (k == 0 || r[k - 1] != '/') r[k++] = '/';
     memcpy(r + k, b, bn + 1);
     return r;
+}
+
+bool sys_is_file(const char *path) {
+    struct stat st;
+    return stat(path, &st) == 0 && S_ISREG(st.st_mode);
+}
+
+int sys_each_entry(const char *path, void (*visit)(const char *, void *), void *context) {
+    DIR *dir = opendir(path);
+    if (!dir) return errno == ENOENT ? 0 : -1;
+    struct dirent *entry;
+    do {
+        errno = 0;
+        entry = readdir(dir);
+        if (entry) visit(entry->d_name, context);
+    } while (entry);
+    int rc = errno ? -1 : 0;
+    return closedir(dir) == 0 ? rc : -1;
 }
 
 char sys_sep(void) { return '/'; }

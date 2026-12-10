@@ -60,6 +60,34 @@ irm https://raw.githubusercontent.com/LN04-kor/bibian/release/install.ps1 | iex
 
 이미 받은 `bbnc` 파일이 있다면 `bbnc setup`으로 같은 설치를 할 수 있습니다 (`bbnc help setup`).
 
+### 여러 버전 설치
+
+버전별 설치는 지정한 GitHub 릴리스와 `SHA256SUMS`를 받아 검증하고, 설치 위치의 `versions/<버전>/bin`에 컴파일러를 둡니다. PATH와 C 컴파일러 설정은 일반 설치에서 한 번 하면 됩니다. 다음 예제는 이미 일반 설치한 0.0.9 이상의 `bbnc`를 사용합니다.
+
+Linux/macOS:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/LN04-kor/bibian/release/install.sh |
+  BIBIAN_VERSION=0.0.8-alpha.2 sh -s -- --managed
+```
+
+Windows PowerShell:
+
+```powershell
+$env:BIBIAN_VERSION = '0.0.8-alpha.2'
+$env:BIBIAN_MANAGED = '1'
+try { irm https://raw.githubusercontent.com/LN04-kor/bibian/release/install.ps1 | iex }
+finally { Remove-Item Env:BIBIAN_MANAGED, Env:BIBIAN_VERSION }
+```
+
+```sh
+bbnc toolchain list
+bbnc toolchain run 0.0.8-alpha.2 version
+bbnc toolchain run 0.0.8-alpha.2 run hello.bbn
+```
+
+`BIBIAN_VERSION`을 생략하면 설치 스크립트가 `LATEST`를 사용합니다. 설치 위치를 변경했다면 설치와 `bbnc toolchain`에 같은 `BIBIAN_PREFIX`를 지정합니다. `toolchain run`은 현재 작업 폴더와 인자를 전달하고 선택한 컴파일러의 종료 코드를 반환합니다.
+
 ## 2. 설치 확인
 
 새 터미널을 열고:

@@ -19,6 +19,9 @@ char *sys_absolute(const char *path);
 char sys_sep(void);
 
 bool sys_exists(const char *path);
+bool sys_is_file(const char *path);
+/* Visit directory entries. A missing directory is empty. Returns -1 on other failures. */
+int sys_each_entry(const char *path, void (*visit)(const char *, void *), void *context);
 /* 같은 파일인가 (둘 다 있어야 true) */
 bool sys_same_file(const char *a, const char *b);
 /* 폴더를 상위까지 만든다. 성공 0 */

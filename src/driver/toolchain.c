@@ -17,7 +17,7 @@ const char TOOLCHAIN_HELP[] =
     "  check                           compare the default with the newest release\n"
     "  install [version]               install a release; defaults to the newest\n"
     "  update                          install and activate a newer release on PATH\n"
-    "  default [version]               show or set the default installed version\n"
+    "  default [version|--reset]       show, set or clear the default version\n"
     "  run <version|default> <command> [args...]\n"
     "Use BIBIAN_PREFIX to choose the installation prefix.\n";
 
@@ -95,6 +95,15 @@ static int set_default(const char *root, const char *version) {
     return rc != 0;
 }
 
+static int reset_default(const char *root) {
+    Buf path = {0};
+    buf_printf(&path, "%s%cdefault", root, sys_sep());
+    int rc = sys_remove(path.data);
+    if (rc != 0) fprintf(stderr, "error: cannot reset '%s'\n", path.data);
+    buf_free(&path);
+    return rc != 0;
+}
+
 /* A hand-edited file usually ends with a newline. */
 static void trim_end(char *s) {
     size_t n = strlen(s);
@@ -119,13 +128,15 @@ static int read_default(const char *root, char **version) {
     return rc;
 }
 
-static int run_version(const char *root, const char *version, char **child) {
+static int run_version(const char *root, const char *version, char **child, bool recover_default) {
     Buf path = {0};
     char *current = NULL;
     if (version) {
         executable(&path, root, version);
         if (!sys_is_file(path.data)) {
             fprintf(stderr, "error: Bibian version '%s' is not installed\n", version);
+            if (recover_default)
+                fputs("  clear the selection with 'bbnc toolchain default --reset'\n", stderr);
             buf_free(&path);
             return 1;
         }
@@ -180,12 +191,14 @@ int toolchain_dispatch(int argc, char **argv) {
                         fputs("error: the selected toolchain points to the PATH launcher\n", stderr);
                         rc = 1;
                     } else {
-                        rc = run_version(root.data, selected, argv);
+                        rc = run_version(root.data, selected, argv, true);
                     }
                     buf_free(&target);
                 } else if (rc == 0) {
                     rc = -1;
                 }
+                if (rc == 1 && !selected)
+                    fputs("  clear the selection with 'bbnc toolchain default --reset'\n", stderr);
             }
         }
     }
@@ -258,11 +271,12 @@ int toolchain_run(int argc, char **argv) {
     bool tagged = version && toolchain_version_valid(version);
     bool list = argc == 1 && strcmp(command, "list") == 0;
     bool run = argc >= 3 && strcmp(command, "run") == 0 && (tagged || strcmp(version, "default") == 0);
+    bool reset = argc == 2 && strcmp(command, "default") == 0 && strcmp(version, "--reset") == 0;
     bool select = strcmp(command, "default") == 0 && (argc == 1 || (argc == 2 && tagged));
     bool install = strcmp(command, "install") == 0 && (argc == 1 || (argc == 2 && tagged));
     bool check = argc == 1 && (strcmp(command, "check") == 0 || strcmp(command, "update") == 0);
     bool available = argc == 1 && strcmp(command, "available") == 0;
-    if (!list && !run && !select && !install && !check && !available) {
+    if (!list && !run && !select && !reset && !install && !check && !available) {
         fprintf(stderr, "usage: %s\n", TOOLCHAIN_USAGE);
         return 2;
     }
@@ -280,8 +294,9 @@ int toolchain_run(int argc, char **argv) {
     bool needs_default = check || ((select || install) && !version) || (run && !tagged);
     if (needs_default) rc = read_default(root.data, &selected);
     if (rc == 0) {
-        if (list) rc = list_versions(root.data);
-        else if (run) rc = run_version(root.data, tagged ? version : selected, argv + 1);
+        if (reset) rc = reset_default(root.data);
+        else if (list) rc = list_versions(root.data);
+        else if (run) rc = run_version(root.data, tagged ? version : selected, argv + 1, !tagged);
         else if (select && version) {
             rc = set_default(root.data, version);
             if (rc == 0 && !launcher_on_path(absolute))

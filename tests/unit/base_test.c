@@ -132,6 +132,16 @@ static void test_arena_and_buf(void) {
     buf_putc(&b, '!');
     CHECK(strcmp(b.data, "a42-x!") == 0);
     CHECK(b.len == 6);
+    char tail[129];
+    memset(tail, 'z', sizeof tail - 1);
+    tail[sizeof tail - 1] = '\0';
+    buf_printf(&b, "%s", tail);
+    CHECK(b.len == 6 + strlen(tail));
+    CHECK(memcmp(b.data, "a42-x!", 6) == 0);
+    CHECK(strcmp(b.data + 6, tail) == 0);
+    buf_free(&b);
+    buf_printf(&b, "%s", "first");
+    CHECK(strcmp(b.data, "first") == 0);
     buf_free(&b);
 
     Vec(int) v = {0};

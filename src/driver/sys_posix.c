@@ -221,6 +221,8 @@ char *sys_which(const char *name) {
     return NULL;
 }
 
+char *sys_which_on_path(const char *name) { return sys_which(name); }
+
 bool sys_stdin_is_tty(void) { return isatty(0) == 1; }
 
 bool sys_is_root(void) { return geteuid() == 0; }

@@ -201,7 +201,7 @@ int toolchain_dispatch(int argc, char **argv) {
 static bool launcher_on_path(const char *prefix) {
     Buf path = {0};
     path_executable(&path, prefix);
-    char *entry = sys_which("bbnc");
+    char *entry = sys_which_on_path("bbnc");
     char *self = sys_self_path();
     bool matches = entry && self && sys_same_file(path.data, entry) && sys_same_file(path.data, self);
     free(self);

@@ -28,14 +28,21 @@ void buf_putc(Buf *b, char c) {
 }
 
 void buf_vprintf(Buf *b, const char *fmt, va_list ap) {
-    va_list ap2;
-    va_copy(ap2, ap);
-    int n = vsnprintf(NULL, 0, fmt, ap2);
-    va_end(ap2);
-    if (n < 0) return;
-    buf_reserve(b, (size_t)n);
-    vsnprintf(b->data + b->len, (size_t)n + 1, fmt, ap);
-    b->len += (size_t)n;
+    buf_reserve(b, 0);
+    size_t available = b->cap - b->len;
+    va_list copy;
+    va_copy(copy, ap);
+    int n = vsnprintf(b->data + b->len, available, fmt, copy);
+    va_end(copy);
+    if (n >= 0 && (size_t)n >= available) {
+        buf_reserve(b, (size_t)n);
+        available = b->cap - b->len;
+        n = vsnprintf(b->data + b->len, available, fmt, ap);
+    }
+    if (n >= 0 && (size_t)n < available)
+        b->len += (size_t)n;
+    else
+        b->data[b->len] = '\0';
 }
 
 void buf_printf(Buf *b, const char *fmt, ...) {

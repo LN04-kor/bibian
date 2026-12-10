@@ -69,11 +69,7 @@ fi
 
 tmp=$(mktemp -d 2>/dev/null || mktemp -d -t bibian)
 staged=
-cleanup() {
-  rm -rf "$tmp"
-  if [ -n "$staged" ]; then rm -f "$staged"; fi
-}
-trap cleanup EXIT
+trap 'rm -rf "$tmp"; if [ -n "$staged" ]; then rm -f "$staged"; fi' EXIT
 trap 'exit 1' INT TERM
 
 version=${BIBIAN_VERSION:-}
@@ -103,8 +99,10 @@ mkdir -p "$prefix/bin" || die "cannot create $prefix/bin"
 if [ "$managed" -eq 1 ]; then
   [ ! -d "$prefix/bin/bbnc" ] || die "cannot write $prefix/bin/bbnc"
   staged=$(mktemp "$prefix/bin/.bbnc.XXXXXX") || die "cannot stage the managed executable"
-  cp "$tmp/bbnc" "$staged" && chmod +x "$staged" &&
-    mv -f "$staged" "$prefix/bin/bbnc" || die "cannot write $prefix/bin/bbnc"
+  if ! cp "$tmp/bbnc" "$staged" || ! chmod +x "$staged" ||
+     ! mv -f "$staged" "$prefix/bin/bbnc"; then
+    die "cannot write $prefix/bin/bbnc"
+  fi
   say "installed $prefix/bin/bbnc"
   exit 0
 fi

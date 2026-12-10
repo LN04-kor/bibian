@@ -81,7 +81,9 @@ out=$(sh "$INSTALL_SH" --managed </dev/null 2>&1); rc=$?
 cmp "$BBNC" "$BIBIAN_PREFIX/versions/$BIBIAN_VERSION/bin/bbnc" || bad "bad checksum replaced managed binary"
 BIBIAN_VERSION=../escape
 out=$(sh "$INSTALL_SH" --managed </dev/null 2>&1); rc=$?
-[ "$rc" -eq 1 ] && echo "$out" | grep -q 'invalid managed version' || bad "accepted invalid version: $out"
+if [ "$rc" -ne 1 ] || ! echo "$out" | grep -q 'invalid managed version'; then
+  bad "accepted invalid version: $out"
+fi
 
 [ $fail -eq 0 ] && echo "install.sh: all checks passed"
 exit $fail

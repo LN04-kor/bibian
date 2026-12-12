@@ -829,10 +829,10 @@ void Main() {
 | `std::text` | `str FormatFloat(float x, int digits)` | 소수점 아래 `digits`(0~17)자리로 씁니다. 반올림은 C의 `printf`와 같습니다 (정확히 반이면 짝수 쪽: `2.5` → `"2"`). |
 | `std::os` | `str[] Args()` | 명령줄 인자 (프로그램 이름은 빠짐). `bbnc run x.bbn a b`면 `["a", "b"]`. |
 | `std::os` | `void Exit(int code)` | 프로그램을 바로 끝냅니다 (종료 코드 0~255). 출력만 비우고, **열린 블록의 해제와 `Drop`은 실행하지 않습니다**. 정상 종료는 `int Main()`의 `return`을 씁니다. `Exit` 뒤의 코드에는 도달하지 않으므로 `return`이 없어도 됩니다. |
-| `std::rand` | `void Seed(int seed)` | 난수 생성기를 다시 시작합니다. 같은 시드는 OS와 상관없이 언제나 같은 수열을 만듭니다. 부르지 않으면 `Seed(0)` 상태로 시작합니다. |
-| `std::rand` | `int Int(int lo, int hi)` | `lo` 이상 `hi` **미만**의 정수 (`until`과 같은 반열림, 치우침 없음). `hi <= lo`면 실행 중 오류. |
-| `std::rand` | `float Float()` | `0.0` 이상 `1.0` 미만. |
-| `std::time` | `int NowMs()` | 어떤 시점부터 흐른 밀리초 (시계를 바꿔도 뒤로 가지 않음). 두 값의 차이로 걸린 시간을 잽니다. 날짜가 아닙니다. 실행마다 다르게 하려면 `rand::Seed(time::NowMs())`. |
+| `std::rand` | `u64 Seed(int seed)` | 시드로 생성기 상태를 만듭니다. 같은 시드는 OS와 상관없이 언제나 같은 수열을 만듭니다. 상태는 내 변수이므로 수열을 여러 개 따로 둘 수 있습니다. |
+| `std::rand` | `int Int(mut u64 state, int lo, int hi)` | `lo` 이상 `hi` **미만**의 정수 (`until`과 같은 반열림, 치우침 없음). 상태를 바꾸므로 `rand::Int(mut rng, 0, 6)`처럼 부릅니다. `hi <= lo`면 실행 중 오류. |
+| `std::rand` | `float Float(mut u64 state)` | `0.0` 이상 `1.0` 미만. |
+| `std::time` | `int NowMs()` | 어떤 시점부터 흐른 밀리초 (시계를 바꿔도 뒤로 가지 않음). 두 값의 차이로 걸린 시간을 잽니다. 날짜가 아닙니다. 실행마다 다르게 하려면 `u64 rng = rand::Seed(time::NowMs())`. |
 | `std::time` | `void Sleep(int ms)` | `ms` 밀리초 이상 멈춥니다 (먼저 출력을 비움). 음수면 실행 중 오류. |
 | `std::math` | `float Sqrt(float x)` | 제곱근. 음수면 실행 중 오류. |
 | `std::math` | `float Pow(float x, float y)` | `x`의 `y` 제곱. 결과가 실수가 아니면(음수의 분수 제곱) 실행 중 오류. |
@@ -1121,7 +1121,7 @@ example.bbn:5:17: runtime error: index 3 out of range for length 3
 | 호출 쪽 표시 없는 이동 | `F(<-a)`처럼 상태 변화를 보이게 |
 | 참조를 돌려주기, 참조를 담는 변수 | 빌림은 매개변수에서만 (`mut T x` 포함). 결과는 값으로 돌려줍니다 |
 | 세미콜론 | 줄바꿈이 문장 끝 |
-| 바꿀 수 있는 전역 변수 | 숨은 공유 상태. 고정 값은 `const`. (예외: `std::rand`의 생성기 하나. 시드로 재현할 수 있습니다) |
+| 바꿀 수 있는 전역 변수 | 숨은 공유 상태. 고정 값은 `const`. |
 
 아직 없는 것(0.2에서 검토): 제네릭(정해진 제약 몇 개와 함께), 맵(사전), `Optional<T>`(제네릭과 함께), 값을 품는 enum, 배열을 도는 for-each(지금은 `loop range(int i = 0 until xs.Len())`), 구조체로의 `ToType` 변환, 경로 다루기(`std::path`), 1비트씩 담는 bool 배열.
 

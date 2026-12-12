@@ -74,6 +74,6 @@
 | 6 | S1 모듈별 경계 | std-api-scope 초안 그대로 |
 | 7 | S4 경로 | 0.2에서 `std::path` |
 | 8 | S5 바이너리 파일 | 0.1.0에 `fs::ReadBytes`, `fs::WriteBytes` |
-| 9 | S6 난수·시간 | 0.1.0에 `std::rand`(Seed, Int(lo, hi) 반열림, Float), `std::time`(NowMs 단조 시계, Sleep) |
+| 9 | S6 난수·시간 | 0.1.0에 `std::rand`, `std::time`(NowMs 단조 시계, Sleep). rand는 숨은 전역 상태 없이 `u64 rng = rand::Seed(n)`, `rand::Int(mut rng, lo, hi)`(반열림), `rand::Float(mut rng)` (2026-12-12 18:23, 소유자 "낫네"). std 함수도 `mut` 매개변수를 가질 수 있다 |
 | 10 | 1비트 bool 배열 | 0.2에서 검토 |
 | 11 | 낡은 문서 | B1, C절 비목표·변경 정책 갱신 |

@@ -1,8 +1,9 @@
-seed 0 repeats: true
 same seed: true
+other seed differs: true
+seed 42: 13679457532755275413
 in range: true even: true
 float: true
 9223372036854775806
 slept: true
-std_rand_time.bbn:31:5: runtime error: 'Int' needs lo < hi, got 3 and 3
+std_rand_time.bbn:32:5: runtime error: 'Int' needs lo < hi, got 3 and 3
 exit: 101

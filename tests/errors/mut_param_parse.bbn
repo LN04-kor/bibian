@@ -1,0 +1,5 @@
+void F(mut int a <-) {
+}
+
+void Main() {
+}

@@ -1,0 +1,18 @@
+mut_param.bbn:15:14: error[O0025]: field 'hp' cannot be passed as 'mut' to a method of the same value; that method already reaches 'hp' through the value
+mut_param.bbn:30:14: error[O0021]: 'f' is a 'mut' parameter and cannot be moved; the caller still owns it. Copy it, e.g. 'Foe c = f'
+mut_param.bbn:35:12: error[O0011]: 'f' is a 'mut' parameter and cannot be returned (the caller owns it); copy it first, e.g. 'Foe c = f', and return 'c'
+mut_param.bbn:39:13: error[O0010]: 'f' is borrowed and cannot be modified; declare it 'mut Foe f' to change the caller's value, or take ownership with 'Foe f <-'
+mut_param.bbn:47:10: error[O0012]: a 'mut' parameter cannot be freed; the caller owns it
+mut_param.bbn:53:9: error[O0022]: parameter 'f' is 'mut' and changes the argument; write 'mut x'
+mut_param.bbn:54:10: error[O0023]: parameter 'f' does not change its argument; remove 'mut'
+mut_param.bbn:55:13: error[O0024]: 'mut' needs a variable, field or element that can be changed
+mut_param.bbn:56:14: error[O0024]: 'mut' needs a variable, field or element that can be changed
+mut_param.bbn:57:10: error[O0025]: 'x' is passed as 'mut' and is also reached by another argument of this call; pass it only once (or copy the other one first)
+mut_param.bbn:58:10: error[O0025]: 'xs' is passed as 'mut' and is also reached by another argument of this call; pass it only once (or copy the other one first)
+mut_param.bbn:60:9: error[O0025]: 'n' is passed as 'mut' and is also reached by another argument of this call; pass it only once (or copy the other one first)
+mut_param.bbn:60:16: error[O0025]: 'n' is passed as 'mut' and is also reached by another argument of this call; pass it only once (or copy the other one first)
+mut_param.bbn:62:13: error[O0001]: 'x' was moved at 61:14 and cannot be used; assign a new value first
+mut_param.bbn:63:5: error[O0001]: 'x' was moved at 61:14 and cannot be used; assign a new value first
+mut_param.bbn:63:12: error[O0025]: 'x' is passed as 'mut' and is also reached by another argument of this call; pass it only once (or copy the other one first)
+mut_param.bbn:63:16: error[O0001]: 'x' was moved at 61:14 and cannot be used; assign a new value first
+exit: 1

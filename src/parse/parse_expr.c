@@ -65,6 +65,7 @@ void p_args(Parser *p, NodeId call) {
         const Token *start = p_peek(p, 0);
         uint32_t flags = 0;
         if (p_eat(p, TK_ARROW)) flags |= AF_MOVE;
+        else if (p_eat(p, TK_MUT)) flags |= AF_MUT;
         NodeId v = p_expr(p);
         if (!v) break;
         NodeId arg = p_node(p, N_ARG, p_join(start->span, p_get(p, v)->span));

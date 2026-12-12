@@ -1,0 +1,60 @@
+// mut 매개변수: 구조체·배열 원소·배열·정수·str을 그 자리에서 바꾼다. mut 메서드에서 필드를 넘기기
+use std::io
+
+struct Foe {
+    int cell
+    int hp
+    str name
+}
+
+void Hit(mut Foe f, int dmg) {
+    f.hp = f.hp - dmg
+    f.name.Append("!")
+}
+
+void Spawn(mut Foe[] foes, int n) {
+    loop range(int i = 0 until n) {
+        foes.Push(Foe{cell: i, hp: 3, name: "m"})
+    }
+}
+
+void Bump(mut int count) {
+    count = count + 1
+}
+
+void Rename(mut str s) {
+    s <- ToType(42, str)
+}
+
+void HitAll(mut Foe[] foes) {
+    loop range(int i = 0 until foes.Len()) {
+        Hit(mut foes[i], 1)
+    }
+}
+
+struct World {
+    Foe[] foes
+    int ticks
+
+    mut void Tick() {
+        HitAll(mut foes)
+        Bump(mut ticks)
+    }
+}
+
+void Main() {
+    Foe[] foes = []
+    Spawn(mut foes, 3)
+    Hit(mut foes[1], 2)
+    HitAll(mut foes)
+    io::PrintLn(foes.Len(), " ", foes[0].hp, " ", foes[1].hp, " ", foes[1].name)
+    int c = 0
+    Bump(mut c)
+    Bump(mut c)
+    str s = "x"
+    Rename(mut s)
+    World w = World{foes: [], ticks: 0}
+    Spawn(mut w.foes, 2)
+    w.Tick()
+    io::PrintLn(c, " ", s, " ", w.ticks, " ", w.foes[0].hp)
+}

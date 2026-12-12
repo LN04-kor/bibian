@@ -8,6 +8,7 @@ static void params(Parser *p, NodeId fn) {
     NodeVec v = {0};
     if (!p_at(p, TK_RPAREN)) {
         for (;;) {
+            const Token *mut = p_at(p, TK_MUT) ? p_advance(p) : NULL;
             NodeId ty = p_type(p, false, false);
             if (!ty) break;
             const Token *name = p_peek(p, 0);
@@ -15,9 +16,11 @@ static void params(Parser *p, NodeId fn) {
             NodeId prm = p_node(p, N_PARAM, name->span);
             p_get(p, prm)->name = name->sym;
             p_get(p, prm)->a = ty;
+            if (mut) p_get(p, prm)->flags |= PF_MUT;
             if (p_at(p, TK_ARROW)) {
                 p_get(p, prm)->span = p_join(p_get(p, prm)->span, p_advance(p)->span);
                 p_get(p, prm)->flags |= PF_MOVE;
+                if (mut) p_error(p, mut->span, "P0013", "a parameter is either 'mut' or '<-', not both");
             }
             vec_push(&v, prm);
             if (!p_eat(p, TK_COMMA)) break;
@@ -237,6 +240,7 @@ NodeId p_extern_item(Parser *p, NodeId use) {
     for (uint32_t i = 0; i < f->count; i++) {
         const Node *prm = p_get(p, p->lists.items[f->list + i]);
         if (prm->flags & PF_MOVE) p_error(p, prm->span, "P0013", "a std function cannot take a moved parameter");
+        if (prm->flags & PF_MUT) p_error(p, prm->span, "P0013", "a std function cannot take a 'mut' parameter");
     }
     return fn;
 }

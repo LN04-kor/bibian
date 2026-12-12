@@ -1,4 +1,4 @@
-builtins_005_own.bbn:6:5: error[O0010]: 'ws' is borrowed and cannot be modified; take ownership with 'str[] ws <-'
+builtins_005_own.bbn:6:5: error[O0010]: 'ws' is borrowed and cannot be modified; declare it 'mut str[] ws' to change the caller's value, or take ownership with 'str[] ws <-'
 builtins_005_own.bbn:12:18: error[O0007]: 'w' would be copied without '='; write '<-w' to move it, or copy it into a variable first
 builtins_005_own.bbn:16:12: error[O0001]: 'v' was moved at 15:20 and cannot be used; assign a new value first
 exit: 1

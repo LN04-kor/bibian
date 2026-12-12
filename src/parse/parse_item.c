@@ -240,7 +240,6 @@ NodeId p_extern_item(Parser *p, NodeId use) {
     for (uint32_t i = 0; i < f->count; i++) {
         const Node *prm = p_get(p, p->lists.items[f->list + i]);
         if (prm->flags & PF_MOVE) p_error(p, prm->span, "P0013", "a std function cannot take a moved parameter");
-        if (prm->flags & PF_MUT) p_error(p, prm->span, "P0013", "a std function cannot take a 'mut' parameter");
     }
     return fn;
 }

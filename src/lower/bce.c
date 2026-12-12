@@ -53,7 +53,8 @@ typedef struct {
     Path ya;
 } Atom;
 
-#define MAXA 4
+#define MAXA 6
+#define OP_FACT (-1) /* 비교가 아니라 길이 사실: ya.Len() > x + y.c (갈래 하나에서만 성립한 사실을 bool 칸에 묶어 둔다) */
 /* bool 칸이 참이면 t가, 거짓이면 f가 성립한다. tvac: 이 칸은 참일 수 없다 (거짓도 같다).
  * a || b, a && b는 bool 임시 칸과 if로 펴지므로 이 꼴로 가드를 따라간다. */
 typedef struct {
@@ -106,6 +107,7 @@ typedef struct {
     uint32_t ndecls;
     DeclSet *sum;  /* 함수마다: 길이를 바꿀 수 있는 필드 */
     bool *sum_all; /* 모르는 호출이 있다: 모든 사실을 버린다 */
+    uint64_t *psum; /* 함수마다: 값이나 길이를 바꿀 수 있는 mut 매개변수 (비트 i-1 = 칸 i, 비트 63 = 64번째 이후 전부) */
     bool changed;
     uint32_t tick;
 } Bce;
@@ -314,6 +316,32 @@ static void atoms_add(Atom *dst, uint8_t *n, const Atom *src, uint8_t ns) {
 }
 
 /* 한쪽 갈래: 그 갈래에서 칸이 vac(그 값일 수 없음)이면 다른 갈래의 함의 + 그 갈래 진입 비교 */
+/* from에만 있는 길이 사실을 atom으로 (합치면 사라지므로 칸의 값에 묶어 둔다) */
+static void facts_as_atoms(Atom *at, uint8_t *an, const State *from, const State *other) {
+    for (size_t i = from->facts.len; i-- > 0 && *an < MAXA;) {
+        const Fact *f = &from->facts.items[i];
+        bool shared = false;
+        for (size_t j = 0; j < other->facts.len && !shared; j++) {
+            const Fact *g = &other->facts.items[j];
+            shared = g->anchor == f->anchor && g->k <= f->k && path_eq(&g->a, &f->a);
+        }
+        if (shared) continue;
+        Atom x = {0};
+        x.op = OP_FACT;
+        x.ylen = true;
+        x.ya = f->a;
+        if (f->anchor) {
+            x.x.kind = OPD_SLOT;
+            x.x.s = f->anchor;
+        } else {
+            x.x.kind = OPD_CONST;
+        }
+        x.y.kind = OPD_CONST;
+        x.y.c = f->k;
+        atoms_add(at, an, &x, 1);
+    }
+}
+
 static void side_merge(Atom *at, uint8_t *an, bool *avac, const Atom *bt, uint8_t bn, bool bvac, const State *a,
                        const State *o) {
     if (*avac && bvac) return;
@@ -321,11 +349,13 @@ static void side_merge(Atom *at, uint8_t *an, bool *avac, const Atom *bt, uint8_
         *an = 0;
         atoms_add(at, an, bt, bn);
         atoms_add(at, an, o->entry, o->nentry);
+        facts_as_atoms(at, an, o, a);
         *avac = false;
         return;
     }
     if (bvac) {
         atoms_add(at, an, a->entry, a->nentry);
+        facts_as_atoms(at, an, a, o);
         return;
     }
     uint8_t w = 0;
@@ -573,15 +603,48 @@ static bool method_keeps_len(const char *m) {
 
 static void summarize_block(Bce *b, uint32_t fi, const IrBlock *blk);
 
+static uint64_t pbit(uint32_t i) { /* 매개변수 i번째(0부터) */
+    return i < 63 ? (uint64_t)1 << i : (uint64_t)1 << 63;
+}
+
+/* 자리 p가 mut 매개변수에서 시작하고 인덱스를 거치지 않으면: 그 매개변수가 바뀔 수 있다 */
+static void mark_param(Bce *b, uint32_t fi, const IrPlace *p) {
+    if (!p->slot || p->slot > b->f->nparams || b->f->slots.items[p->slot].kind != SK_MUT_PARAM) return;
+    for (uint32_t i = 0; i < p->nproj; i++)
+        if (p->proj[i].kind == PJ_INDEX) return; /* 원소 쓰기: 부른 쪽이 적어 둔 길이 사실과 무관하다 */
+    uint64_t bit = pbit(p->slot - 1);
+    if (!(b->psum[fi] & bit)) {
+        b->psum[fi] |= bit;
+        b->changed = true;
+    }
+}
+
+/* 사용자 함수 호출의 i번째 mut 인자가 바뀔 수 있는가 */
+static bool arg_may_change(Bce *b, const IrInst *in, uint32_t i) {
+    if (in->method || in->builtin != BI_NONE || !in->callee) return true;
+    uint32_t ci;
+    if (!find_func(b, in->callee, &ci) || b->sum_all[ci]) return true;
+    return (b->psum[ci] & pbit(i)) != 0;
+}
+
 static void summarize_inst(Bce *b, uint32_t fi, const IrInst *in) {
     DeclSet *s = &b->sum[fi];
     bool *ch = &b->changed;
-    if (in->has_dst && in->op != IR_FREE && type_has_arrays(b, in->dst.type)) mark_place(b, &in->dst, s, ch);
-    if (in->op == IR_MOVE && in->a.kind == V_PLACE) mark_place(b, &in->a.place, s, ch);
+    if (in->has_dst && in->op != IR_FREE) {
+        mark_param(b, fi, &in->dst);
+        if (type_has_arrays(b, in->dst.type)) mark_place(b, &in->dst, s, ch);
+    }
+    if (in->op == IR_MOVE && in->a.kind == V_PLACE) {
+        mark_param(b, fi, &in->a.place);
+        mark_place(b, &in->a.place, s, ch);
+    }
     if (in->op == IR_CALL) {
         for (uint32_t i = 0; i < in->nargs; i++)
-            if ((in->args[i].ref || in->args[i].move) && in->args[i].val.kind == V_PLACE)
+            if ((in->args[i].move || (in->args[i].ref && arg_may_change(b, in, i))) && in->args[i].val.kind == V_PLACE) {
+                mark_param(b, fi, &in->args[i].val.place);
                 mark_place(b, &in->args[i].val.place, s, ch);
+            }
+        if (in->has_recv) mark_param(b, fi, &in->recv); /* 받는 쪽의 필드는 필드 요약이 다룬다. 내장 메서드는 아래에서 */
         if (in->method) {
             if (!method_keeps_len(sym_str(b->ir->in, in->method)) && in->has_recv) mark_place(b, &in->recv, s, ch);
         } else if (in->builtin == BI_NONE && in->callee) { /* 사용자 함수·메서드 */
@@ -690,6 +753,10 @@ static Info bin_info(Bce *b, State *st, const IrInst *in) {
         } else if (x.lo == x.hi && x.lo != NINF && x.lo >= 0) {
             r.lo = mul_b(y.lo, x.lo, true);
             r.hi = mul_b(y.hi, x.lo, false);
+        } else if (x.lo >= 0 && y.lo >= 0) { /* 둘 다 0 이상: 아래 경계끼리 곱이 아래 경계 */
+            r.lo = mul_b(x.lo, y.lo, true);
+            if (r.lo == NINF) r.lo = 0;
+            r.hi = x.hi == INF || y.hi == INF ? INF : mul_b(x.hi, y.hi, false);
         }
         break;
     default: break;
@@ -771,6 +838,10 @@ static void learn_len(State *st, const Path *a, const Opd *x, int64_t d) {
 }
 
 static void apply_atom(Bce *b, State *st, const Atom *at) {
+    if (at->op == OP_FACT) {
+        add_fact(st, &at->ya, at->x.kind == OPD_SLOT ? at->x.s : 0, at->y.c);
+        return;
+    }
     refine(b, st, at->op, &at->x, &at->y);
     if (!at->ylen) return;
     if (at->op == TK_LT) learn_len(st, &at->ya, &at->x, 0);
@@ -879,6 +950,7 @@ static void run_block(Bce *b, State *st, IrBlock *blk);
 typedef struct {
     uint8_t *slot; /* 0 없음, 1 늘어나기만, 2 아무 값 */
     Vec(SlotId) list; /* slot이 0이 아닌 칸 */
+    Vec(SlotId) steps; /* 늘어나기만 하는 칸 s와 더하는 칸 t의 쌍 (s, t, s, t, ...): t가 반복 안에서 바뀌지 않고 0 이상이어야 한다 */
     Vec(Path) paths;
     DeclSet fields;
     bool all;
@@ -916,7 +988,7 @@ static void kills_inst(Bce *b, Kills *k, const IrInst *in) {
     if (in->op == IR_MOVE && in->a.kind == V_PLACE) kills_place(b, k, &in->a.place);
     if (in->op == IR_CALL) {
         for (uint32_t i = 0; i < in->nargs; i++)
-            if ((in->args[i].ref || in->args[i].move) && in->args[i].val.kind == V_PLACE)
+            if ((in->args[i].move || (in->args[i].ref && arg_may_change(b, in, i))) && in->args[i].val.kind == V_PLACE)
                 kills_place(b, k, &in->args[i].val.place);
         if (in->method) {
             if (!method_keeps_len(sym_str(b->ir->in, in->method)) && in->has_recv) kills_place(b, k, &in->recv);
@@ -937,13 +1009,51 @@ static void kills_inst(Bce *b, Kills *k, const IrInst *in) {
     for (uint32_t i = 0; i < in->ncases; i++) kills_block(b, k, in->cases[i].body);
 }
 
+/* s = s + c 가 넘침 검사 때문에 t = s + c; s = t 두 명령으로 펴진 꼴. 더하는 값이 칸이면 *step에 */
+static bool inc_pair(Bce *b, const IrInst *def, const IrInst *set, SlotId *step) {
+    if (set->op != IR_SET || !set->has_dst || !set->dst.slot || set->dst.nproj || set->dst.type != T_INT) return false;
+    if (set->a.kind != V_PLACE || !set->a.place.slot || set->a.place.nproj) return false;
+    if (def->op != IR_BIN || def->binop != TK_PLUS || !def->has_dst || def->dst.slot != set->a.place.slot ||
+        def->dst.nproj)
+        return false;
+    SlotId s = set->dst.slot;
+    const IrVal *x = &def->a, *y = &def->b;
+    if (!(x->kind == V_PLACE && x->place.slot == s && x->place.nproj == 0)) {
+        const IrVal *t = x;
+        x = y;
+        y = t;
+    }
+    if (!(x->kind == V_PLACE && x->place.slot == s && x->place.nproj == 0)) return false;
+    if (y->kind == V_INT && y->type == T_INT && (int64_t)y->bits > 0) {
+        *step = 0;
+        return true;
+    }
+    if (int_slot(b, y) && y->place.slot != s) {
+        *step = y->place.slot;
+        return true;
+    }
+    return false;
+}
+
 static void kills_block(Bce *b, Kills *k, const IrBlock *blk) {
-    for (size_t i = 0; i < blk->len; i++) kills_inst(b, k, &blk->items[i]);
+    for (size_t i = 0; i < blk->len; i++) {
+        SlotId step;
+        if (i > 0 && inc_pair(b, &blk->items[i - 1], &blk->items[i], &step)) {
+            SlotId s = blk->items[i].dst.slot;
+            kills_slot(k, s, true);
+            if (step) {
+                vec_push(&k->steps, s);
+                vec_push(&k->steps, step);
+            }
+            continue;
+        }
+        kills_inst(b, k, &blk->items[i]);
+    }
 }
 
 static void call_effects(Bce *b, State *st, const IrInst *in) {
     for (uint32_t i = 0; i < in->nargs; i++)
-        if ((in->args[i].ref || in->args[i].move) && in->args[i].val.kind == V_PLACE)
+        if ((in->args[i].move || (in->args[i].ref && arg_may_change(b, in, i))) && in->args[i].val.kind == V_PLACE)
             kill_place(b, st, &in->args[i].val.place);
     if (in->method) {
         if (!method_keeps_len(sym_str(b->ir->in, in->method)) && in->has_recv) kill_place(b, st, &in->recv);
@@ -1100,8 +1210,9 @@ static void run_inst(Bce *b, State *st, IrInst *in) {
         uint8_t nentry = st->nentry;
         memcpy(entry, st->entry, sizeof entry);
         CEnt *ce = a_slot ? ce_find(st, a_slot) : NULL;
-        if (ce) {
-            Cond c = ce->c;
+        if (a_slot && tinfo(b, in->a.type)->kind == TY_BOOL) { /* 함의를 모르는 bool 칸도 갈래 안에서는 참·거짓이 정해진다 */
+            Cond c = {0};
+            if (ce) c = ce->c;
             if (c.tvac) t.dead = true;
             if (c.fvac) f.dead = true;
             for (uint8_t i = 0; i < c.nt; i++) apply_atom(b, &t, &c.t[i]);
@@ -1146,6 +1257,10 @@ static void run_inst(Bce *b, State *st, IrInst *in) {
         Kills k = {0};
         k.slot = bbn_calloc(b->nslots, 1);
         kills_inst(b, &k, in);
+        for (size_t i = 0; i + 1 < k.steps.len; i += 2) { /* 더하는 칸이 반복 안에서 바뀌거나 음수일 수 있으면 증가로 보지 않는다 */
+            SlotId s = k.steps.items[i], t = k.steps.items[i + 1];
+            if (k.slot[t] || in_get(st, t).lo < 0) k.slot[s] = 2;
+        }
         for (size_t i = 0; i < k.list.len; i++) {
             SlotId s = k.list.items[i];
             kill_slot(b, st, s, k.slot[s] == 1);
@@ -1155,6 +1270,7 @@ static void run_inst(Bce *b, State *st, IrInst *in) {
         if (k.all) kill_all(st);
         free(k.slot);
         vec_free(&k.list);
+        vec_free(&k.steps);
         vec_free(&k.paths);
         vec_free(&k.fields);
         /* 남은 것은 반복 어디서나 참이다 */
@@ -1189,6 +1305,7 @@ void ir_elide_bounds(Arena *arena, Ir *ir) {
         if (ir->funcs.items[i].decl < b.ndecls) b.func_of[ir->funcs.items[i].decl] = (uint32_t)i + 1;
     b.sum = bbn_calloc(nf ? nf : 1, sizeof *b.sum);
     b.sum_all = bbn_calloc(nf ? nf : 1, sizeof *b.sum_all);
+    b.psum = bbn_calloc(nf ? nf : 1, sizeof *b.psum);
     do {
         b.changed = false;
         for (size_t i = 0; i < nf; i++) {
@@ -1206,5 +1323,6 @@ void ir_elide_bounds(Arena *arena, Ir *ir) {
     for (size_t i = 0; i < nf; i++) vec_free(&b.sum[i]);
     free(b.sum);
     free(b.sum_all);
+    free(b.psum);
     free(b.func_of);
 }

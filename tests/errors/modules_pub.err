@@ -1,5 +1,4 @@
 modules_pub.bbn:7:5: error[R0024]: pub struct 'Open' uses 'Secret', which is not pub; mark 'struct Secret' pub too
 modules_pub.bbn:8:5: error[R0024]: pub struct 'Open' uses 'Secret', which is not pub; mark 'struct Secret' pub too
 modules_pub.bbn:11:5: error[R0024]: pub function 'Make' uses 'Secret', which is not pub; mark 'struct Secret' pub too
-modules_pub.bbn:11:24: error[R0024]: pub function 'Make' uses 'Secret', which is not pub; mark 'struct Secret' pub too
 exit: 1

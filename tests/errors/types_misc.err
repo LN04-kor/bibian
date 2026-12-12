@@ -11,10 +11,10 @@ types_misc.bbn:35:9: error[T0027]: loop variable 'i' is read-only
 types_misc.bbn:37:9: error[T0024]: 'int' does not own memory; use '=' instead of '<-'
 types_misc.bbn:38:14: error[T0025]: '<-' moves from a variable or a call result; use '=' for a new value
 types_misc.bbn:39:10: error[T0024]: 'int' does not own memory; 'free' is not needed
-types_misc.bbn:40:11: error[T0012]: missing field 'y'; every field of 'P' must be given
 types_misc.bbn:40:19: error[T0013]: field 'x' is given twice
 types_misc.bbn:41:5: error[T0029]: the result of 'Name' owns memory and would be thrown away; receive it with 'str x <- ...'
 types_misc.bbn:42:13: error[T0023]: 'Name' returns an owned 'str'; receive it with '<-'
 types_misc.bbn:45:17: error[T0005]: 'PrintLn' cannot print 'P'; print its parts instead
-types_misc.bbn:46:12: error[T0019]: 'Main' returns nothing; remove the value
+types_misc.bbn:46:12: error[T0012]: missing field 'y'; every field of 'P' must be given
+types_misc.bbn:47:12: error[T0019]: 'Main' returns nothing; remove the value
 exit: 1

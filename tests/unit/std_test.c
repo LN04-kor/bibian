@@ -51,6 +51,7 @@ static void test_table(void) {
         std_signatures(fs, &b);
         buf_putc(&b, '\0');
         CHECK(strcmp(b.data, "str | Fail ReadFile(str path)\nvoid | Fail WriteFile(str path, str data)\n"
+                  "u8[] | Fail ReadBytes(str path)\nvoid | Fail WriteBytes(str path, u8[] data)\n"
                          "void | Fail AppendFile(str path, str data)\nvoid | Fail Remove(str path)\n"
                          "void | Fail Rename(str from, str to)\nvoid | Fail MakeDir(str path)\n"
                          "str[] | Fail ListDir(str path)\n") == 0);
@@ -119,7 +120,7 @@ static void test_attach(void) {
     NodeId last;
     const Ast *ast;
     int errors;
-    CHECK(attach_count("use std::fs\nvoid Main() {\n}\n", &last, &ast, &errors) == 7); /* ReadFile ... ListDir */
+    CHECK(attach_count("use std::fs\nvoid Main() {\n}\n", &last, &ast, &errors) == 9); /* ReadFile ... ListDir */
     CHECK(errors == 0);
     if (last) {
         const Node *fn = ast_node(ast, last);
@@ -137,7 +138,7 @@ static void test_attach(void) {
     buf_free(&b);
     CHECK(attach_count("use std::io\nvoid Main() {\n}\n", &last, &ast, &errors) == io_funcs);
     /* 같은 모듈 두 번, 없는 모듈: 한 번만 붙고 오류는 resolve가 낸다 */
-    CHECK(attach_count("use std::fs\nuse std::fs\nuse std::nope\nvoid Main() {\n}\n", &last, &ast, &errors) == 7);
+    CHECK(attach_count("use std::fs\nuse std::fs\nuse std::nope\nvoid Main() {\n}\n", &last, &ast, &errors) == 9);
     CHECK(errors == 0);
 }
 

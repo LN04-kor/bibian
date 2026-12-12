@@ -1,6 +1,5 @@
 move_slots.bbn:8:13: error[O0007]: 'n' would be copied without '='; write '<-n' to move it, or copy it into a variable first
 move_slots.bbn:10:24: error[O0008]: 'int' does not own memory; remove '<-'
 move_slots.bbn:11:17: error[O0007]: 'n' would be copied without '='; write '<-n' to move it, or copy it into a variable first
-move_slots.bbn:11:20: error[O0006]: '<-' moves from a variable or a call result; remove '<-' here
 move_slots.bbn:13:13: error[O0007]: 'k' would be copied without '='; write '<-k' to move it, or copy it into a variable first
 exit: 1

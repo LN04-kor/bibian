@@ -144,7 +144,7 @@ void Main() {
 | 단항 | `-` `!` `~` |
 
 - 정수 `/`와 `%`는 C처럼 0 쪽으로 버립니다.
-- **모든 정수 연산은 넘침을 검사합니다.** 넘치거나 0으로 나누면 프로그램이 위치를 알려 주고 멈춥니다 ([16절](#16-실행-중-오류)).
+- **모든 정수 연산은 넘침을 검사합니다.** 넘치거나 0으로 나누면 프로그램이 위치를 알려 주고 멈춥니다 ([16절](#16-실행-중-오류)). `run`과 `build`, 최적화 수준과 상관없이 언제나 검사하며 끌 수 없습니다.
 - 크기가 다른 정수끼리, 정수와 실수끼리는 섞어 쓸 수 없습니다. 변환 함수로 맞춥니다.
 - `str`은 `==`, `!=`로 비교합니다. `+`로 이어 붙이는 기능은 없고, `s.Append(t)`를 씁니다 ([8절](#8-배열과-문자열)).
 - 복합 대입(`+=`), 증감(`++`)은 없습니다. `a = a + 1`로 씁니다.
@@ -417,7 +417,7 @@ hello, world 0!
 | `xs.Len()` | 원소 개수 |
 | `xs.Push(v)` | 끝에 추가 (필요하면 메모리를 늘립니다) |
 | `xs[i]` | `i`번째 원소. 범위를 벗어나면 실행 중 오류 |
-| `xs.Sort()` | 오름차순으로 정렬합니다. 숫자와 `str` 배열만 됩니다 (`str`은 바이트 순서) |
+| `xs.Sort()` | 오름차순으로 정렬합니다. 숫자와 `str` 배열만 됩니다 (`str`은 바이트 순서, `float`의 NaN은 맨 뒤). 그 자리에서 정렬하며 **메모리를 더 할당하지 않고**, 최악에도 O(n log n)입니다. **안정 정렬이 아닙니다**: 같은 값끼리의 원래 순서는 지켜지지 않습니다 |
 | `xs.Pop()` | 끝 원소를 꺼내 돌려줍니다 (O(1)). 소유 값이면 `<-`로 받습니다. 빈 배열이면 실행 중 오류 |
 | `xs.RemoveAt(i)` | `i`번째 원소를 빼고 뒤 원소를 한 칸씩 당깁니다 (순서 유지, 뒤 원소 수만큼 비용). 빠진 원소는 그 자리에서 해제됩니다. 범위 밖이면 실행 중 오류 |
 | `xs.Insert(i, v)` | `i`번째 자리(0부터 `Len()`까지)에 넣고 뒤 원소를 한 칸씩 밉니다 (뒤 원소 수만큼 비용). 소유 값은 `Push`처럼 `<-`로 넘깁니다. 범위 밖이면 실행 중 오류 |
@@ -801,6 +801,8 @@ void Main() {
 | `std::io` | `void Flush()` | 표준 출력에 모아 둔 것을 바로 내보냅니다. `Scan`, `AtEnd`, `ReadAll`, `EPrint`과 프로그램 끝은 저절로 비우므로, 줄바꿈 없이 진행 상황을 보여 줄 때만 씁니다. |
 | `std::fs` | `str \| Fail ReadFile(str path)` | 파일 전체를 읽습니다. 없거나 읽을 수 없으면 실패. |
 | `std::fs` | `void \| Fail WriteFile(str path, str data)` | 파일을 만들거나 덮어씁니다. 폴더가 없거나 쓸 수 없으면 실패. |
+| `std::fs` | `u8[] \| Fail ReadBytes(str path)` | 파일 전체를 바이트 배열로 읽습니다 (텍스트로 보지 않음). 없거나 읽을 수 없으면 실패. |
+| `std::fs` | `void \| Fail WriteBytes(str path, u8[] data)` | 바이트 배열로 파일을 만들거나 덮어씁니다. |
 | `std::fs` | `void \| Fail AppendFile(str path, str data)` | 파일 끝에 붙입니다. 파일이 없으면 만듭니다. |
 | `std::fs` | `void \| Fail Remove(str path)` | 파일이나 **빈** 폴더를 지웁니다. 없거나 폴더가 비어 있지 않으면 실패. |
 | `std::fs` | `void \| Fail Rename(str from, str to)` | 이름을 바꾸거나 옮깁니다. `to`에 파일이 있으면 덮어씁니다. |
@@ -827,6 +829,11 @@ void Main() {
 | `std::text` | `str FormatFloat(float x, int digits)` | 소수점 아래 `digits`(0~17)자리로 씁니다. 반올림은 C의 `printf`와 같습니다 (정확히 반이면 짝수 쪽: `2.5` → `"2"`). |
 | `std::os` | `str[] Args()` | 명령줄 인자 (프로그램 이름은 빠짐). `bbnc run x.bbn a b`면 `["a", "b"]`. |
 | `std::os` | `void Exit(int code)` | 프로그램을 바로 끝냅니다 (종료 코드 0~255). 출력만 비우고, **열린 블록의 해제와 `Drop`은 실행하지 않습니다**. 정상 종료는 `int Main()`의 `return`을 씁니다. `Exit` 뒤의 코드에는 도달하지 않으므로 `return`이 없어도 됩니다. |
+| `std::rand` | `void Seed(int seed)` | 난수 생성기를 다시 시작합니다. 같은 시드는 OS와 상관없이 언제나 같은 수열을 만듭니다. 부르지 않으면 `Seed(0)` 상태로 시작합니다. |
+| `std::rand` | `int Int(int lo, int hi)` | `lo` 이상 `hi` **미만**의 정수 (`until`과 같은 반열림, 치우침 없음). `hi <= lo`면 실행 중 오류. |
+| `std::rand` | `float Float()` | `0.0` 이상 `1.0` 미만. |
+| `std::time` | `int NowMs()` | 어떤 시점부터 흐른 밀리초 (시계를 바꿔도 뒤로 가지 않음). 두 값의 차이로 걸린 시간을 잽니다. 날짜가 아닙니다. 실행마다 다르게 하려면 `rand::Seed(time::NowMs())`. |
+| `std::time` | `void Sleep(int ms)` | `ms` 밀리초 이상 멈춥니다 (먼저 출력을 비움). 음수면 실행 중 오류. |
 | `std::math` | `float Sqrt(float x)` | 제곱근. 음수면 실행 중 오류. |
 | `std::math` | `float Pow(float x, float y)` | `x`의 `y` 제곱. 결과가 실수가 아니면(음수의 분수 제곱) 실행 중 오류. |
 
@@ -1112,11 +1119,11 @@ example.bbn:5:17: runtime error: index 3 out of range for length 3
 | 타입 추론 (`auto`, `var`) | 타입이 코드에 보이게 |
 | 예외 (`throw`/`catch`) | 실패가 반환 타입에 보이게 (`\| Fail`) |
 | 호출 쪽 표시 없는 이동 | `F(<-a)`처럼 상태 변화를 보이게 |
-| `mut` 매개변수, 참조 반환 | 이동으로 넘기고 돌려받기 |
+| 참조를 돌려주기, 참조를 담는 변수 | 빌림은 매개변수에서만 (`mut T x` 포함). 결과는 값으로 돌려줍니다 |
 | 세미콜론 | 줄바꿈이 문장 끝 |
-| 바꿀 수 있는 전역 변수 | 숨은 공유 상태. 고정 값은 `const` |
+| 바꿀 수 있는 전역 변수 | 숨은 공유 상태. 고정 값은 `const`. (예외: `std::rand`의 생성기 하나. 시드로 재현할 수 있습니다) |
 
-아직 없는 것(0.2에서 검토): 제네릭(정해진 제약 몇 개와 함께), 맵(사전), 값을 품는 enum, 배열을 도는 for-each(지금은 `loop range(int i = 0 until xs.Len())`), 구조체로의 `ToType` 변환.
+아직 없는 것(0.2에서 검토): 제네릭(정해진 제약 몇 개와 함께), 맵(사전), `Optional<T>`(제네릭과 함께), 값을 품는 enum, 배열을 도는 for-each(지금은 `loop range(int i = 0 until xs.Len())`), 구조체로의 `ToType` 변환, 경로 다루기(`std::path`), 1비트씩 담는 bool 배열.
 
 ## 18. 문법 요약
 
@@ -1126,7 +1133,7 @@ example.bbn:5:17: runtime error: index 3 out of range for length 3
 
 `struct` `enum` `const` `pub` `use` `mut` `void` `return` `if` `else` `loop` `break` `continue` `match` `try` `or` `Fail` `free` `true` `false`
 
-그 자리에서만 낱말로 읽는 문맥 단어: `range`, `until`(반복), `pubSOF`, `pubEOF`(공개 구역). 다른 곳에서는 이름으로 쓸 수 있습니다.
+그 자리에서만 낱말로 읽는 문맥 단어: `range`, `until`(반복), `pubSOF`, `pubEOF`(공개 구역), `as`(`use`의 별명). 다른 곳에서는 이름으로 쓸 수 있습니다.
 
 내장 이름(다시 정의할 수 없음): 타입 `int` `i8` `i16` `i32` `i64` `u8` `u16` `u32` `u64` `float` `bool` `str`, 함수 `ToType` `Min` `Max` `Abs` `Clamp`.
 

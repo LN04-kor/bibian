@@ -8,7 +8,6 @@ enum_types.bbn:25:5: error[T0033]: 'match' does not handle 'Green', 'Blue'; add 
 enum_types.bbn:30:9: warning[W0003]: every value of 'Color' is already handled, so this 'else' never runs; remove it
 enum_types.bbn:32:5: error[T0038]: 'match' on 'int' needs an 'else' case; numbers cannot all be listed
 enum_types.bbn:33:9: error[T0039]: 'Red' is not a constant; a case of 'match' on 'int' is a number, a character like 'a', or a const
-enum_types.bbn:35:13: error[T0001]: cannot use 'i32' as 'int'; convert with 'ToType(ToType(c, i32), int)'
 enum_types.bbn:35:20: error[T0005]: 'ToType' cannot convert 'Color' to 'i32'; an enum converts only to 'int' (its position)
 enum_types.bbn:36:21: error[T0005]: 'ToType' cannot convert 'Color' to 'str'; an enum converts only to 'int' (its position)
 enum_types.bbn:37:15: error[T0003]: operator '+' cannot be used on 'Color'

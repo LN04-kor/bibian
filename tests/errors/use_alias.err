@@ -1,0 +1,5 @@
+use_alias.bbn:3:1: error[R0023]: library name 't' is already used at 2:1; two libraries in one file need different names (rename one with 'as', like 'use "lib/alias-target.bbn" as other')
+use_alias.bbn:5:14: error[R0013]: 'Repeat' is not in the list of 'use std::text { ... }'; add it to the list
+use_alias.bbn:6:5: error[R0012]: 'std::text' has no function 'Nope'
+use_alias.bbn:7:5: error[R0016]: 'std::text' is used as 't' in this file; write 't::...'
+exit: 1

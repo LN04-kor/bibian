@@ -1,0 +1,8 @@
+// as 이름이 겹침(R0023), 목록 밖(R0013), 없는 함수는 진짜 모듈 이름으로 알림(R0012)
+use std::text as t { Trim }
+use "lib/alias-target.bbn" as t
+void Main() {
+    str s <- t::Repeat("a", 2)
+    t::Nope()
+    text::Trim(" ")
+}

@@ -467,7 +467,10 @@ static void fn_name(Emit *e, DeclId d, Buf *out) {
     const Decl *dl = decl(e, d);
     if (is_extern(e, d)) {
         NodeId use = ast_node(e->ir->ast, dl->node)->c;
-        buf_printf(out, "bbn_std_%s_%s", sym(e, ast_node(e->ir->ast, use)->name), sym(e, dl->name));
+        const Node *un = ast_node(e->ir->ast, use);
+        /* 모듈 이름은 마지막 경로 낱말 (name은 'as'로 바꾼 이름일 수 있다) */
+        Sym mod = un->count ? ast_node(e->ir->ast, ast_child(e->ir->ast, un, un->count - 1))->name : un->name;
+        buf_printf(out, "bbn_std_%s_%s", sym(e, mod), sym(e, dl->name));
     } else if (dl->kind == D_METHOD) {
         buf_puts(out, "bbn_m_");
         file_tag(e, dl->owner, out);

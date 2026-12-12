@@ -149,8 +149,15 @@ static bool is_move_param(Own *o, DeclId d) {
     return dl->kind == D_PARAM && (nd(o, dl->node)->flags & PF_MOVE);
 }
 
+/* 빌린 매개변수: 표시 없음(읽기 전용)과 'mut' 모두. 옮기거나 해제하거나 그대로 돌려줄 수 없다 */
 static bool is_borrowed(Own *o, DeclId d) {
     return decl(o, d)->kind == D_PARAM && !is_move_param(o, d);
+}
+
+/* 'mut T x' 매개변수: 부른 쪽의 값을 그 자리에서 바꾼다 (바꿀 수는 있지만 옮길 수는 없다) */
+static bool is_mut_param(Own *o, DeclId d) {
+    const Decl *dl = decl(o, d);
+    return dl->kind == D_PARAM && (nd(o, dl->node)->flags & PF_MUT);
 }
 
 static bool owned(Own *o, TypeId t) {
@@ -202,17 +209,18 @@ static void modify(Own *o, NodeId target) {
     if (!r) return;
     DeclId d = decl_of(o, r);
     const Decl *dl = decl(o, d);
-    if (is_borrowed(o, d)) {
+    if (is_borrowed(o, d) && !is_mut_param(o, d)) {
         Buf b = {0};
         TypeId t = typed_decl(o->typed, d);
         Buf ty = {0};
         tstr(o, &ty, t);
         if (owned(o, t))
-            buf_printf(&b, "'%s' is borrowed and cannot be modified; take ownership with '%s %s <-'",
-                       sym_str(o->in, dl->name), ty.data, sym_str(o->in, dl->name));
+            buf_printf(&b, "'%s' is borrowed and cannot be modified; declare it 'mut %s %s' to change the caller's value, "
+                       "or take ownership with '%s %s <-'",
+                       sym_str(o->in, dl->name), ty.data, sym_str(o->in, dl->name), ty.data, sym_str(o->in, dl->name));
         else
-            buf_printf(&b, "parameter '%s' cannot be modified; copy it into a local first, e.g. '%s m = %s'",
-                       sym_str(o->in, dl->name), ty.data, sym_str(o->in, dl->name));
+            buf_printf(&b, "parameter '%s' cannot be modified; declare it 'mut %s %s', or copy it into a local first, e.g. '%s m = %s'",
+                       sym_str(o->in, dl->name), ty.data, sym_str(o->in, dl->name), ty.data, sym_str(o->in, dl->name));
         buf_putc(&b, '\0');
         error_once(o, r, "O0010", b.data);
         buf_free(&b);
@@ -274,6 +282,17 @@ static void move_operand(Own *o, NodeId v) {
     }
     if (n->kind == N_NAME) {
         DeclId d = decl_of(o, v);
+        if (is_mut_param(o, d)) {
+            Buf b = {0}, ty = {0};
+            const char *s = sym_str(o->in, decl(o, d)->name);
+            buf_printf(&b, "'%s' is a 'mut' parameter and cannot be moved; the caller still owns it. Copy it, e.g. '%s c = %s'",
+                       s, tstr(o, &ty, typed_decl(o->typed, d))->data, s);
+            buf_putc(&b, '\0');
+            error_once(o, v, "O0021", b.data);
+            buf_free(&b);
+            buf_free(&ty);
+            return;
+        }
         if (is_borrowed(o, d)) {
             Buf b = {0}, ty = {0};
             const char *s = sym_str(o->in, decl(o, d)->name);
@@ -298,25 +317,109 @@ static void move_operand(Own *o, NodeId v) {
     ex(o, v);
 }
 
+/* 'mut' 인자는 그 호출에서 그 값에 닿는 유일한 길이어야 한다: 같은 바탕 변수(a.b[i] → a)를 다른 인자나
+ * 받는 값으로 함께 넘기면 O0025. 전역 변수가 없으므로 바탕 변수만 비교하면 된다.
+ * 형제 메서드를 이름만으로 부르면(self를 넘김) 필드를 'mut'으로 함께 넘길 수 없다. */
+static void check_mut_alias(Own *o, NodeId call, const Node *fn) {
+    const Node *c = nd(o, call);
+    bool any = false;
+    for (uint32_t i = 0; i < c->count; i++)
+        if (nd(o, ast_child(o->ast, c, i))->flags & AF_MUT) any = true;
+    if (!any || !fn) return;
+    DeclId recv = 0;
+    bool self_recv = false;
+    if (c->kind == N_METHOD_CALL) {
+        NodeId r = root_of(o, c->a);
+        recv = r ? decl_of(o, r) : 0;
+    } else if (fn->kind == N_METHOD) {
+        self_recv = true;
+    }
+    for (uint32_t i = 0; i < c->count; i++) {
+        const Node *a = nd(o, ast_child(o->ast, c, i));
+        if (!(a->flags & AF_MUT)) continue;
+        NodeId r = root_of(o, a->a);
+        if (!r) continue;
+        DeclId d = decl_of(o, r);
+        bool clash = (recv && recv == d) || (self_recv && decl(o, d)->kind == D_FIELD);
+        for (uint32_t j = 0; !clash && j < c->count; j++) {
+            if (j == i) continue;
+            NodeId r2 = root_of(o, nd(o, ast_child(o->ast, c, j))->a);
+            if (r2 && decl_of(o, r2) == d) clash = true;
+        }
+        if (clash) {
+            Buf b = {0};
+            const char *s = sym_str(o->in, decl(o, d)->name);
+            if (self_recv && decl(o, d)->kind == D_FIELD)
+                buf_printf(&b, "field '%s' cannot be passed as 'mut' to a method of the same value; that method "
+                               "already reaches '%s' through the value", s, s);
+            else
+                buf_printf(&b, "'%s' is passed as 'mut' and is also reached by another argument of this call; "
+                               "pass it only once (or copy the other one first)", s);
+            buf_putc(&b, '\0');
+            error_once(o, ast_child(o->ast, c, i), "O0025", b.data);
+            buf_free(&b);
+        }
+    }
+}
+
+/* F(mut x): 자리여야 하고, 바꿀 수 있어야 한다 (읽기 전용 매개변수, const, mut 아닌 메서드의 필드는 안 된다) */
+static void mut_arg(Own *o, NodeId v) {
+    NodeKind k = nd(o, v)->kind;
+    if ((k != N_NAME && k != N_FIELD_ACCESS && k != N_INDEX) || is_const(o, v) || !root_of(o, v) ||
+        is_const(o, root_of(o, v))) {
+        error_once(o, v, "O0024", "'mut' needs a variable, field or element that can be changed");
+        ex(o, v);
+        return;
+    }
+    ex(o, v); /* 옮겨진 값이면 여기서 알린다 */
+    modify(o, v);
+}
+
 static void args(Own *o, NodeId call) {
     const Node *c = nd(o, call);
     DeclId callee = typed_callee(o->typed, call);
     const Decl *cd = decl(o, callee);
     const Node *fn = (cd->kind == D_FUNC || cd->kind == D_METHOD) ? nd(o, cd->node) : NULL;
+    check_mut_alias(o, call, fn);
     for (uint32_t i = 0; i < c->count; i++) {
         NodeId arg = ast_child(o->ast, c, i);
         const Node *a = nd(o, arg);
         bool marked = (a->flags & AF_MOVE) != 0;
-        bool takes = false;
+        bool mut_marked = (a->flags & AF_MUT) != 0;
+        bool takes = false, mut = false;
         const char *pname = "";
         if (fn && i < fn->count) {
             const Node *prm = nd(o, ast_child(o->ast, fn, i));
             takes = (prm->flags & PF_MOVE) != 0;
+            mut = (prm->flags & PF_MUT) != 0;
             pname = sym_str(o->in, prm->name);
         } else if (!fn && cd->kind == D_BUILTIN) {
             pname = sym_str(o->in, cd->name);
         } else {
             ex(o, a->a); /* 개수가 틀린 호출: types가 알렸다 */
+            continue;
+        }
+        if (mut || mut_marked) {
+            if (mut && !mut_marked) {
+                Buf b = {0};
+                int len;
+                const char *txt = text_of(o, a->a, &len);
+                buf_printf(&b, "parameter '%s' is 'mut' and changes the argument; write 'mut %.*s'", pname, len, txt);
+                buf_putc(&b, '\0');
+                error_once(o, arg, "O0022", b.data);
+                buf_free(&b);
+                ex(o, a->a);
+            } else if (!mut) {
+                Buf b = {0};
+                if (fn) buf_printf(&b, "parameter '%s' does not change its argument; remove 'mut'", pname);
+                else buf_printf(&b, "'%s' does not change its arguments; remove 'mut'", pname);
+                buf_putc(&b, '\0');
+                error_once(o, arg, "O0023", b.data);
+                buf_free(&b);
+                ex(o, a->a);
+            } else {
+                mut_arg(o, a->a);
+            }
             continue;
         }
         if (takes && !marked) {
@@ -622,7 +725,10 @@ static void ret(Own *o, NodeId id) {
             int len;
             const char *txt = text_of(o, v, &len);
             tstr(o, &ty, t);
-            if (k == N_NAME && is_borrowed(o, d))
+            if (k == N_NAME && is_mut_param(o, d))
+                buf_printf(&b, "'%.*s' is a 'mut' parameter and cannot be returned (the caller owns it); copy it first, e.g. '%s c = %.*s', and return 'c'",
+                           len, txt, ty.data, len, txt);
+            else if (k == N_NAME && is_borrowed(o, d))
                 buf_printf(&b, "'%.*s' is borrowed and cannot be returned; copy it first, e.g. '%s c = %.*s', and return 'c'",
                            len, txt, ty.data, len, txt);
             else
@@ -692,7 +798,9 @@ static void stmt(Own *o, NodeId id) {
     case N_CONTINUE: jump(o, false); break;
     case N_RETURN: ret(o, id); break;
     case N_FREE:
-        if (nd(o, n->a)->kind == N_NAME && is_borrowed(o, decl_of(o, n->a))) {
+        if (nd(o, n->a)->kind == N_NAME && is_mut_param(o, decl_of(o, n->a))) {
+            error_once(o, n->a, "O0012", "a 'mut' parameter cannot be freed; the caller owns it");
+        } else if (nd(o, n->a)->kind == N_NAME && is_borrowed(o, decl_of(o, n->a))) {
             error_once(o, n->a, "O0012", "a borrowed parameter cannot be freed; its owner frees it");
         } else if (nd(o, n->a)->kind == N_NAME) {
             use(o, n->a);

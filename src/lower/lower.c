@@ -59,7 +59,7 @@ static SlotId new_slot(Lower *l, TypeId t, Sym name, SlotKind kind) {
 
 static void scope_add(Lower *l, uint32_t scope, SlotId s) {
     if (!owned(l, l->f->slots.items[s].type)) return;
-    if (l->f->slots.items[s].kind == SK_PARAM) return;
+    if (l->f->slots.items[s].kind == SK_PARAM || l->f->slots.items[s].kind == SK_MUT_PARAM) return;
     vec_push(&l->scopes.items[scope].slots, s);
 }
 
@@ -295,8 +295,15 @@ static void build_call(Lower *l, NodeId id, IrInst *in, bool keep_temp) {
     int slot = !in->method ? -1 : in->method == l->push_sym ? 0 : in->method == l->insert_sym ? 1 : -1;
     for (uint32_t i = 0; i < in->nargs; i++) {
         const Node *a = nd(l, ast_child(l->ast, n, i));
-        bool takes = fn && i < fn->count && (nd(l, ast_child(l->ast, fn, i))->flags & PF_MOVE);
-        in->args[i] = (int)i == slot ? slot_arg(l, a->a) : arg_for(l, a->a, takes);
+        uint32_t pf = fn && i < fn->count ? nd(l, ast_child(l->ast, fn, i))->flags : 0;
+        if (pf & PF_MUT) { /* F(mut x): x의 주소 */
+            IrArg ra = {0};
+            ra.val = place_val(lower_place(l, a->a));
+            ra.ref = true;
+            in->args[i] = ra;
+            continue;
+        }
+        in->args[i] = (int)i == slot ? slot_arg(l, a->a) : arg_for(l, a->a, (pf & PF_MOVE) != 0);
     }
     TypeId rt = typed_expr(l->typed, id);
     if (tinfo(l, rt)->kind == TY_FAIL_UNION) rt = tinfo(l, rt)->elem;
@@ -865,7 +872,8 @@ static void lower_function(Lower *l, NodeId fn, DeclId owner) {
     for (uint32_t i = 0; i < n->count; i++) {
         NodeId p = ast_child(l->ast, n, i);
         DeclId d = decl_of(l, p);
-        SlotKind k = (nd(l, p)->flags & PF_MOVE) ? SK_MOVE_PARAM : SK_PARAM;
+        uint32_t pf = nd(l, p)->flags;
+        SlotKind k = (pf & PF_MOVE) ? SK_MOVE_PARAM : (pf & PF_MUT) ? SK_MUT_PARAM : SK_PARAM;
         SlotId s = new_slot(l, typed_decl(l->typed, d), nd(l, p)->name, k);
         l->slot_of[d] = s;
         scope_add(l, 0, s);

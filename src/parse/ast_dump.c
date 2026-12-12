@@ -178,6 +178,7 @@ static void node(Dumper *d, NodeId id, int depth, const char *label) {
         ast_type_string(d->ast, in, n->a, out);
         if ((n->kind == N_PARAM && (n->flags & PF_MOVE)) || (n->kind == N_VAR && (n->flags & VF_MOVE)))
             buf_puts(out, " move");
+        if (n->kind == N_PARAM && (n->flags & PF_MUT)) buf_puts(out, " mut");
         break;
     case N_FUNC:
     case N_METHOD:
@@ -203,6 +204,7 @@ static void node(Dumper *d, NodeId id, int depth, const char *label) {
         break;
     case N_ARG:
         if (n->flags & AF_MOVE) buf_puts(out, " move");
+        if (n->flags & AF_MUT) buf_puts(out, " mut");
         break;
     case N_TYPE_NAME:
     case N_TYPE_VOID:

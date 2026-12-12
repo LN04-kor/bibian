@@ -1,0 +1,4 @@
+1
+2
+bce_loop_shrink.bbn:7:21: runtime error: index 2 out of range for length 2
+exit: 101

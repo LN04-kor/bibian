@@ -468,6 +468,7 @@ static int compile(const Options *op, SourceMap *sm, uint32_t file) {
     bool wants_ir = o.action == ACT_DUMP_IR || o.action == ACT_EMIT_C || o.action == ACT_RUN ||
                     o.action == ACT_BUILD;
     if (typed && wants_ir && diag_error_count(&diags) == 0) ir = lower_program(&arena, ast, res, typed, sm, &in);
+    if (ir && o.action != ACT_DUMP_IR) ir_elide_bounds(&arena, ir);
     switch (o.action) {
     case ACT_CHECK:
         break;

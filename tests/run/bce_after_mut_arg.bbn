@@ -1,0 +1,12 @@
+use std::io
+
+void Cut(mut int[] xs) {
+    xs.Clear()
+}
+
+void Main() {
+    int[] a = [4, 5, 6]
+    io::PrintLn(a[0])
+    Cut(mut a)
+    io::PrintLn(a[0])
+}

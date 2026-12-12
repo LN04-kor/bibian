@@ -1,0 +1,49 @@
+// 모든 인덱싱의 범위가 증명되는 꼴: 생성 C에 bbn_index 호출이 없어야 한다 (emit/bce_elide)
+use std::io
+
+int Sum(int[] xs) {
+    int total = 0
+    loop range(int i = 0 until xs.Len()) {
+        total = total + xs[i]
+    }
+    return total
+}
+
+int Guarded(int[] xs, int i) {
+    if (i < 0 || i >= xs.Len()) {
+        return -1
+    }
+    return xs[i]
+}
+
+int Both(int[] xs, int i) {
+    if (i >= 0 && i < xs.Len()) {
+        return xs[i]
+    }
+    return -1
+}
+
+int Back(int[] xs) {
+    int total = 0
+    int n = xs.Len()
+    loop range(int k = 1 until n + 1) {
+        total = total + xs[n - k]
+    }
+    return total
+}
+
+int Pairs(int[] xs) {
+    int count = 0
+    loop range(int i = 1 until xs.Len()) {
+        if (xs[i - 1] < xs[i]) {
+            count = count + 1
+        }
+    }
+    return count
+}
+
+void Main() {
+    int[] a = [3, 1, 4, 1, 5, 9, 2, 6]
+    io::PrintLn(Sum(a), " ", Guarded(a, 2), " ", Guarded(a, 8), " ", Both(a, 7), " ", Both(a, -1))
+    io::PrintLn(Back(a), " ", Pairs(a))
+}

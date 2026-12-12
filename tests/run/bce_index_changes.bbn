@@ -1,0 +1,10 @@
+use std::io
+
+void Main() {
+    int[] a = [10, 20, 30]
+    int i = 0
+    loop (i < 10) {
+        io::PrintLn(a[i])
+        i = i + 1
+    }
+}

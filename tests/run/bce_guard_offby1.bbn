@@ -1,0 +1,14 @@
+use std::io
+
+int At(int[] xs, int i) {
+    if (i < 0 || i > xs.Len()) {
+        return -1
+    }
+    return xs[i]
+}
+
+void Main() {
+    int[] a = [1, 2, 3]
+    io::PrintLn(At(a, 2), " ", At(a, 4))
+    io::PrintLn(At(a, 3))
+}

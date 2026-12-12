@@ -143,6 +143,49 @@ BBN_FN bool bbn_std_fs_WriteFile(const char *bbn_where, bbn_str *bbn_err, bbn_st
     return true;
 }
 
+//bbn u8[] | Fail ReadBytes(str path)
+/* 파일 전체를 바이트 배열로 읽는다 (텍스트로 보지 않는다) */
+BBN_FN bool bbn_std_fs_ReadBytes(const char *bbn_where, bbn_arr *bbn_out, bbn_str *bbn_err, bbn_str path) {
+    (void)bbn_where;
+    FILE *f = bbn_fs_open(path, "rb");
+    if (!f) return bbn_fs_fail(bbn_err, "read", path, bbn_fs_why_errno());
+    bbn_arr a = {0};
+    char chunk[16384];
+    size_t n;
+    while ((n = fread(chunk, 1, sizeof chunk, f)) > 0) {
+        if (a.len + (int64_t)n > a.cap) {
+            int64_t cap = a.cap ? a.cap * 2 : 16384;
+            while (cap < a.len + (int64_t)n) cap *= 2;
+            void *p = realloc(a.ptr, (size_t)cap);
+            if (!p) bbn_oom();
+            a.ptr = p;
+            a.cap = cap;
+        }
+        memcpy((char *)a.ptr + a.len, chunk, n);
+        a.len += (int64_t)n;
+    }
+    bool bad = ferror(f) != 0;
+    fclose(f);
+    if (bad) {
+        bbn_arr_free_raw(&a);
+        return bbn_fs_fail(bbn_err, "read", path, "read failed");
+    }
+    *bbn_out = a;
+    return true;
+}
+
+//bbn void | Fail WriteBytes(str path, u8[] data)
+/* 바이트 배열로 파일을 만들거나 덮어쓴다 */
+BBN_FN bool bbn_std_fs_WriteBytes(const char *bbn_where, bbn_str *bbn_err, bbn_str path, bbn_arr data) {
+    (void)bbn_where;
+    FILE *f = bbn_fs_open(path, "wb");
+    if (!f) return bbn_fs_fail(bbn_err, "write", path, bbn_fs_why_errno());
+    bool bad = data.len && fwrite(data.ptr, 1, (size_t)data.len, f) != (size_t)data.len;
+    if (fclose(f) != 0) bad = true;
+    if (bad) return bbn_fs_fail(bbn_err, "write", path, "write failed");
+    return true;
+}
+
 //bbn void | Fail AppendFile(str path, str data)
 /* 파일 끝에 붙인다. 없으면 만든다 */
 BBN_FN bool bbn_std_fs_AppendFile(const char *bbn_where, bbn_str *bbn_err, bbn_str path, bbn_str data) {

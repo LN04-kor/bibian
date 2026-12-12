@@ -1,0 +1,82 @@
+// 로그라이크 층 생성 (소유자 벤치의 NewFloor를 옮긴 것): 작은 배열을 매번 새로 만들고 Push, 난수, 적 위치 찾기
+use std::io
+const int WIDTH = 61
+const int HEIGHT = 31
+const int ENEMIES = 8
+enum Tile { Floor, Wall, Stairs, Potion }
+struct Enemy {
+    int x
+    int y
+    int hp
+}
+struct Random {
+    int state
+    mut int Next(int limit) {
+        state = (state * 48271) % 2147483647
+        return state % limit
+    }
+}
+struct Dungeon {
+    Tile[] tiles
+    Enemy[] enemies
+    Random rng
+    int playerX
+    int playerY
+    int depth
+
+    bool Walkable(int x, int y) {
+        return x >= 1 && y >= 1 && x < WIDTH - 1 && y < HEIGHT - 1 && tiles[y * WIDTH + x] != Tile.Wall
+    }
+    int EnemyAt(int x, int y) {
+        loop range(int i = 0 until enemies.Len()) {
+            if (enemies[i].hp > 0 && enemies[i].x == x && enemies[i].y == y) {
+                return i
+            }
+        }
+        return -1
+    }
+    mut void NewFloor() {
+        tiles = []
+        enemies = []
+        playerX = 1
+        playerY = 1
+        depth = depth + 1
+        loop range(int y = 0 until HEIGHT) {
+            loop range(int x = 0 until WIDTH) {
+                Tile tile = Tile.Floor
+                if (x == 0 || y == 0 || x == WIDTH - 1 || y == HEIGHT - 1) {
+                    tile = Tile.Wall
+                } else if (x % 2 == 0 && y % 2 == 0 && rng.Next(4) != 0) {
+                    tile = Tile.Wall
+                }
+                tiles.Push(tile)
+            }
+        }
+        tiles[(HEIGHT - 2) * WIDTH + WIDTH - 2] = Tile.Stairs
+        loop range(int i = 0 until ENEMIES + 2) {
+            int cell = rng.Next(WIDTH * HEIGHT)
+            loop (true) {
+                int x = cell % WIDTH
+                int y = cell / WIDTH
+                if (Walkable(x, y) && x + y >= 6 && tiles[cell] == Tile.Floor && EnemyAt(x, y) < 0) {
+                    if (i < ENEMIES) {
+                        enemies.Push(Enemy{x: x, y: y, hp: 3 + depth})
+                    } else {
+                        tiles[cell] = Tile.Potion
+                    }
+                    break
+                }
+                cell = (cell + 1) % (WIDTH * HEIGHT)
+            }
+        }
+    }
+}
+void Main() {
+    Dungeon d = Dungeon{tiles: [], enemies: [], rng: Random{state: 12345}, playerX: 1, playerY: 1, depth: 0}
+    int check = 0
+    loop range(int k = 0 until 200000) {
+        d.NewFloor()
+        check = (check + d.enemies[k % ENEMIES].x * 7 + d.enemies[0].y + ToType(d.tiles[k % (WIDTH * HEIGHT)], int)) % 1000000007
+    }
+    io::PrintLn(check)
+}

@@ -1,0 +1,52 @@
+// Sort 패턴: 무작위, 중복 많음, 정렬됨, 역순, 전부 같음, 톱니 + float NaN; 순서와 합을 확인한다
+use std::io
+u64 Next(mut u64 s) {
+    s = s ^ (s << 13)
+    s = s ^ (s >> 7)
+    s = s ^ (s << 17)
+    return s
+}
+void Main() {
+    u64 seed = 12345
+    int bad = 0
+    loop range(int round = 0 until 400) {
+        int n = ToType(Next(mut seed) % 2000, int)
+        int mod = ToType(Next(mut seed) % 6, int)
+        int[] xs = []
+        float[] fs = []
+        str[] ss = []
+        int sum = 0
+        loop range(int i = 0 until n) {
+            int v = 0
+            if (mod == 0) { v = ToType(Next(mut seed) % 1000000, int) - 500000 }
+            if (mod == 1) { v = ToType(Next(mut seed) % 3, int) }
+            if (mod == 2) { v = i }
+            if (mod == 3) { v = n - i }
+            if (mod == 4) { v = 7 }
+            if (mod == 5) { v = (i % 50) * 3 - ToType(Next(mut seed) % 2, int) }
+            xs.Push(v)
+            fs.Push(ToType(v, float) / 3.0)
+            str t = ""
+            t.Append(v % 97)
+            ss.Push(<-t)
+            sum = sum + v
+        }
+        if (round % 7 == 0 && n > 2) {
+            fs[1] = 0.0 / 0.0
+        }
+        xs.Sort()
+        fs.Sort()
+        ss.Sort()
+        int sum2 = 0
+        loop range(int i = 0 until n) {
+            sum2 = sum2 + xs[i]
+            if (i > 0) {
+                if (xs[i - 1] > xs[i]) { bad = bad + 1 }
+                if (fs[i - 1] > fs[i]) { bad = bad + 1 }
+                if (fs[i - 1] != fs[i - 1] && fs[i] == fs[i]) { bad = bad + 1 }
+            }
+        }
+        if (sum != sum2) { bad = bad + 1 }
+    }
+    io::PrintLn("bad ", bad)
+}

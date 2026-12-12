@@ -78,6 +78,7 @@ enum {
     VF_MOVE = 1u << 0,
     AF_MOVE = 1u << 0,
     UF_FILE = 1u << 0,
+    UF_ALIAS = 1u << 1, /* N_USE: 'as 이름'으로 라이브러리 이름(name)을 정했다 */
     FIF_MOVE = 1u << 0,
     FF_EXTERN = 1u << 1,
     F_PUB = 1u << 2, /* N_FUNC, N_STRUCT, N_ENUM, N_CONST: 다른 파일에서 쓸 수 있다 */

@@ -1,7 +1,7 @@
 modules_names.bbn:3:28: error[R0020]: 'Hidden' is not pub in 'lib/priv.bbn'; mark it 'pub' there (or put it between 'pubSOF' and 'pubEOF')
 modules_names.bbn:3:36: error[R0012]: library 'priv' (lib/priv.bbn) has no function, struct, enum or const 'Nope'
-modules_names.bbn:4:1: error[R0023]: library name 'io' is already used at 2:1; two libraries in one file need different names (rename one file)
-modules_names.bbn:5:1: error[R0023]: library name 'priv' is already used at 3:1; two libraries in one file need different names (rename one file)
+modules_names.bbn:4:1: error[R0023]: library name 'io' is already used at 2:1; two libraries in one file need different names (rename one with 'as', like 'use "lib/io.bbn" as other')
+modules_names.bbn:5:1: error[R0023]: library name 'priv' is already used at 3:1; two libraries in one file need different names (rename one with 'as', like 'use "lib/sub/priv.bbn" as other')
 modules_names.bbn:8:5: error[R0020]: 'Hidden' is not pub in 'lib/priv.bbn'; mark it 'pub' there (or put it between 'pubSOF' and 'pubEOF')
 modules_names.bbn:10:5: error[R0020]: 'P' is not pub in 'lib/priv.bbn'; mark it 'pub' there (or put it between 'pubSOF' and 'pubEOF')
 modules_names.bbn:10:17: error[R0020]: 'P' is not pub in 'lib/priv.bbn'; mark it 'pub' there (or put it between 'pubSOF' and 'pubEOF')

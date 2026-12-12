@@ -1,4 +1,6 @@
 /* 항목: 구조체, 함수 (메서드는 구조체 안) */
+#include <string.h>
+
 #include "parse/parse_internal.h"
 
 /* '(' 다음부터: 매개변수 목록과 ')' */
@@ -179,6 +181,16 @@ static NodeId use_decl(Parser *p) {
     }
     p_set_list(p, n, &segs);
     vec_free(&segs);
+    /* use "lib/rules.bbn" as r, use std::text as t: 이 파일 안에서 쓸 라이브러리 이름. 'as'는 이 자리에서만 낱말이다 */
+    if (!p->failed && p_at(p, TK_NAME) && strcmp(sym_str(p->in, p_peek(p, 0)->sym), "as") == 0) {
+        p_advance(p);
+        const Token *alias = p_peek(p, 0);
+        if (!p_expect(p, TK_NAME, "P0005", "expected a library name after 'as', like 'use \"rules.bbn\" as r'"))
+            return n;
+        p_get(p, n)->name = alias->sym;
+        p_get(p, n)->flags |= UF_ALIAS;
+        p_get(p, n)->span = p_join(kw->span, alias->span);
+    }
     if (p->failed || !p_at(p, TK_LBRACE)) return n;
     const Token *open = p_advance(p);
     NodeId lst = p_node(p, N_USE_LIST, open->span);

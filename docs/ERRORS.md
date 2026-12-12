@@ -109,14 +109,14 @@
 | R0013 | 'X' is not in the list of 'use std::io { ... }' / 'use "geo.bbn" { ... }'; add it to the list | 6+ |
 | R0014 | (폐지: 0.0.3-alpha.2에서 파일 라이브러리 지원) | 6+ |
 | R0015 | 'io' is a library; write 'io::F(...)' (옛 표기 io.F) | 0.0.3 |
-| R0016 | library 'fs' is not used; add 'use std::fs' at the top / unknown library 'x'; for your own file add 'use "x.bbn"' | 0.0.3 |
+| R0016 | library 'fs' is not used; add 'use std::fs' at the top / 'std::text' is used as 't' in this file; write 't::...' / unknown library 'x'; for your own file add 'use "x.bbn"' | 0.0.3 |
 | R0017 | cannot read 'lib/geo.bbn'; check the file name / ... (looked for 'dir/lib/geo.bbn'); the path is relative to this file | 0.0.3-alpha.2 |
-| R0018 | 'my-lib' cannot be a library name; rename the file using letters, digits and '_' | 0.0.3-alpha.2 |
+| R0018 | 'my-lib' cannot be a library name; rename the file using letters, digits and '_' (like 'my_lib.bbn'), or name it with 'as' | 0.0.3-alpha.2 |
 | R0019 | write the path relative to this file with '/' (절대 경로, '\\') / a library file must end in '.bbn' | 0.0.3-alpha.2 |
 | R0020 | 'X' is not pub in 'lib/geo.bbn'; mark it 'pub' there (or put it between 'pubSOF' and 'pubEOF') | 0.0.3-alpha.2 |
 | R0021 | files cannot use each other (a.bbn -> b.bbn -> a.bbn); move the shared part to another file | 0.0.3-alpha.2 |
 | R0022 | only the file you run can have 'Main'; remove it from 'x.bbn' or run that file instead | 0.0.3-alpha.2 |
-| R0023 | library name 'x' is already used at L:C; two libraries in one file need different names (rename one file) | 0.0.3-alpha.2 |
+| R0023 | library name 'x' is already used at L:C; two libraries in one file need different names (rename one with 'as', ...) | 0.0.3-alpha.2 |
 | R0024 | pub function/struct 'F' uses 'S', which is not pub; mark 'struct S' (또는 'enum S') pub too | 0.0.3-alpha.2 |
 | R0025 | enum 'Color' has no value 'X'[; did you mean 'Y'?] | enum |
 | (R0009/R0012/R0020/R0013 추가 문구) | 'geo::F' is a function; call it with ... / library 'geo' has no constant 'X' / 'std::io' has no function or constant 'X' | const |

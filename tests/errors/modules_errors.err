@@ -2,5 +2,5 @@ modules_errors.bbn:3:5: error[R0017]: cannot read 'lib/missing.bbn'; check the f
 modules_errors.bbn:4:5: error[R0019]: write the path relative to this file with '/', like 'lib/geo.bbn'
 modules_errors.bbn:5:5: error[R0019]: write the path relative to this file with '/', like 'lib/geo.bbn'
 modules_errors.bbn:6:5: error[R0019]: a library file must end in '.bbn'
-modules_errors.bbn:7:5: error[R0018]: 'bad-name' cannot be a library name; rename the file using letters, digits and '_' (like 'my_lib.bbn')
+modules_errors.bbn:7:5: error[R0018]: 'bad-name' cannot be a library name; rename the file using letters, digits and '_' (like 'my_lib.bbn'), or name it with 'as', like 'use "lib/bad-name.bbn" as lib'
 exit: 1

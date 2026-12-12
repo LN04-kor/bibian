@@ -1,0 +1,69 @@
+// mut 매개변수 규칙: 표시 짝(O0022/O0023), 자리(O0024), 별칭(O0025), 옮기기(O0021), 돌려주기(O0011), 해제(O0012)
+struct Foe {
+    int hp
+    str name
+
+    void Look(mut int x) {
+        x = hp
+    }
+
+    mut void Self(mut int x) {
+        x = 1
+    }
+
+    mut void Inner() {
+        Self(mut hp)
+    }
+}
+
+const int MAX = 3
+
+void Hit(mut Foe f, int dmg) {
+    f.hp = f.hp - dmg
+}
+
+void Pair(mut Foe a, Foe b) {
+    a.hp = b.hp
+}
+
+Foe Steal(mut Foe f) {
+    Foe g <- f
+    return g
+}
+
+Foe Give(mut Foe f) {
+    return f
+}
+
+void Read(Foe f) {
+    Hit(mut f, 1)
+}
+
+void Two(mut int a, mut int b) {
+    a = b
+}
+
+void Drop2(mut str s) {
+    free(s)
+}
+
+void Main() {
+    Foe x = Foe{hp: 1, name: "a"}
+    Foe[] xs = [Foe{hp: 1, name: "b"}]
+    Hit(x, 1)
+    Read(mut x)
+    Hit(mut Foe{hp: 1, name: "c"}, 1)
+    Bump(mut MAX)
+    Pair(mut x, x)
+    Pair(mut xs[0], xs[0])
+    int n = 0
+    Two(mut n, mut n)
+    Foe y <- x
+    Hit(mut x, 1)
+    x.Look(mut x.hp)
+}
+
+
+void Bump(mut int c) {
+    c = c + 1
+}

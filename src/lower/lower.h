@@ -19,6 +19,7 @@ typedef enum {
     SK_PARAM,      /* 빌린 매개변수: 해제하지 않는다 */
     SK_MOVE_PARAM, /* '<-' 매개변수 */
     SK_TEMP,
+    SK_MUT_PARAM,  /* 'mut' 매개변수: C에서는 포인터, 해제하지 않는다 (부른 쪽이 주인) */
 } SlotKind;
 
 typedef struct {
@@ -84,6 +85,7 @@ typedef enum { FAIL_NONE, FAIL_PROPAGATE, FAIL_HANDLE } IrFailMode;
 typedef struct {
     IrVal val;
     bool move; /* 성공하면 val.place를 NULL로 */
+    bool ref;  /* 'mut' 인자: val.place의 주소를 넘긴다 */
 } IrArg;
 
 typedef struct IrInst IrInst;

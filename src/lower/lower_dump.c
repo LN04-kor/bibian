@@ -219,7 +219,7 @@ void ir_dump(const Ir *ir, Buf *out) {
         buf_puts(out, f->fails ? " (fails)\n" : "\n");
         for (uint32_t s = 1; s < f->slots.len; s++) {
             const IrSlot *sl = &f->slots.items[s];
-            static const char *const kinds[] = {"local", "param", "move param", "temp"};
+            static const char *const kinds[] = {"local", "param", "move param", "temp", "mut param"};
             buf_printf(out, "  slot %s: ", slot_name(ir, f, s, tmp));
             type_string(ir->typed->table, ir->in, sl->type, out);
             buf_printf(out, " (%s)\n", kinds[sl->kind]);

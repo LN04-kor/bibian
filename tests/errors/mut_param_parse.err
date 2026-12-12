@@ -1,0 +1,2 @@
+mut_param_parse.bbn:1:8: error[P0013]: a parameter is either 'mut' or '<-', not both
+exit: 1

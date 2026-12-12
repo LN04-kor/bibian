@@ -1,3 +1,3 @@
-sort_moves.bbn:2:5: error[O0010]: 'xs' is borrowed and cannot be modified; take ownership with 'int[] xs <-'
+sort_moves.bbn:2:5: error[O0010]: 'xs' is borrowed and cannot be modified; declare it 'mut int[] xs' to change the caller's value, or take ownership with 'int[] xs <-'
 sort_moves.bbn:8:5: error[O0001]: 'xs' was freed at 7:10 and cannot be used; assign a new value first
 exit: 1

@@ -75,8 +75,10 @@ typedef enum {
 enum {
     MF_MUT = 1u << 0,
     PF_MOVE = 1u << 0,
+    PF_MUT = 1u << 1, /* N_PARAM: 'mut T x' (부른 쪽의 값을 그 자리에서 바꾼다) */
     VF_MOVE = 1u << 0,
     AF_MOVE = 1u << 0,
+    AF_MUT = 1u << 1, /* N_ARG: 'F(mut x)' */
     UF_FILE = 1u << 0,
     UF_ALIAS = 1u << 1, /* N_USE: 'as 이름'으로 라이브러리 이름(name)을 정했다 */
     FIF_MOVE = 1u << 0,

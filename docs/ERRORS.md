@@ -134,6 +134,11 @@
 | O0012 | 's' is borrowed and cannot be moved / a borrowed parameter cannot be freed | 8 |
 | O0013 | 'F' is not a 'mut' method and cannot modify field 'x' / call 'mut' method 'G'; declare it 'mut' | 8 |
 | O0020 | 's' was changed at L:C and this can still fail; return Fail before changing 's' | 8 |
+| O0021 | 'f' is a 'mut' parameter and cannot be moved; the caller still owns it | mut param |
+| O0022 | parameter 'f' is 'mut' and changes the argument; write 'mut x' | mut param |
+| O0023 | parameter 'f' does not change its argument; remove 'mut' | mut param |
+| O0024 | 'mut' needs a variable, field or element that can be changed | mut param |
+| O0025 | 'x' is passed as 'mut' and is also reached by another argument of this call / field 'x' cannot be passed as 'mut' to a method of the same value | mut param |
 | W0002 | 'pub' is not needed inside 'pubSOF' ... 'pubEOF'; remove it | 0.0.3-alpha.2 |
 | W0003 | every value of 'Color' is already handled, so this 'else' never runs; remove it | enum |
 | W0001 | 'b' is a deep copy that is never modified; use 'x' directly or pass it as an argument | 8 |

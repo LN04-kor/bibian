@@ -283,20 +283,19 @@ void Main() {
 ```
 
 ```text
-example.bbn:2:5: error[O0010]: 'xs' is borrowed and cannot be modified; take ownership with 'int[] xs <-'
+example.bbn:2:5: error[O0010]: 'xs' is borrowed and cannot be modified; declare it 'mut int[] xs' to change the caller's value, or take ownership with 'int[] xs <-'
 ```
 
-표시 없는 매개변수는 읽기 전용입니다. 바꾸려면 이동으로 받고 돌려줍니다.
+표시 없는 매개변수는 읽기 전용입니다. 부른 쪽의 값을 그 자리에서 바꾸려면 `mut` 매개변수로 받고, 호출에도 `mut`을 씁니다.
 
 ```bbn
-int[] Add(int[] xs <-) {
+void Add(mut int[] xs) {
     xs.Push(1)
-    return xs
 }
 
 void Main() {
     int[] a = []
-    a <- Add(<-a)
+    Add(mut a)
 }
 ```
 
@@ -543,11 +542,16 @@ example.bbn:5:13: warning[W0001]: 'b' is a deep copy that is never modified; use
 | O0006 | 옮길 수 없는 것에 `<-` | 먼저 변수에 담은 뒤 옮깁니다. 리터럴에는 `<-`를 쓰지 않습니다. |
 | O0007 | `=` 없이 복사가 일어나는 자리 | 옮기려면 `<-n`, 복사하려면 먼저 `T c = n`. |
 | O0008 | 소유하지 않는 값에 `<-` (리터럴 칸, `Push`) | `<-`를 지웁니다. |
-| O0010 | 빌린 매개변수를 바꿈 | `T x <-`로 받아 바꾼 뒤 돌려줍니다. `int`도 지역 변수에 복사해 바꿉니다. |
+| O0010 | 빌린 매개변수를 바꿈 | `mut T x`로 받고 `F(mut a)`로 부릅니다. 또는 `T x <-`로 받아 바꾼 뒤 돌려줍니다. |
 | O0011 | 빌린 값, 필드, 원소를 그대로 반환 | `T c = x.f` 뒤 `return c`. |
-| O0012 | 빌린 값을 옮기거나 해제 | 이동 매개변수(`T x <-`)로 받습니다. |
+| O0012 | 빌린 값(`mut` 매개변수 포함)을 옮기거나 해제 | 이동 매개변수(`T x <-`)로 받습니다. |
 | O0013 | `mut` 아닌 메서드에서 필드를 바꿈 | 메서드를 `mut`으로 선언합니다. |
 | O0020 | 이동 인자를 바꾼 뒤 실패할 수 있음 | `Fail`을 돌려줄 수 있는 검사를 값을 바꾸기 전에 합니다. |
+| O0021 | `mut` 매개변수를 옮김 (`T y <- x`) | 부른 쪽이 주인입니다. `T y = x`로 복사합니다. |
+| O0022 | `mut` 매개변수에 `mut` 없이 넘김 | 호출에 `F(mut a)`처럼 씁니다. |
+| O0023 | `mut`이 아닌 매개변수에 `mut`을 붙임 | `mut`을 지웁니다. |
+| O0024 | `mut`으로 넘길 수 없는 값 (리터럴, 호출 결과, const, 식) | 변수, 필드, 원소를 넘깁니다. |
+| O0025 | `mut`으로 넘긴 값에 다른 인자(또는 받는 값)로도 닿음 (`F(mut a, a)`, `F(mut xs[0], xs[1])`) | 한 번만 넘기거나 다른 쪽을 먼저 복사합니다. 메서드 안에서 형제 메서드에 필드를 `mut`으로 넘길 수 없습니다. |
 
 ### W: 경고
 

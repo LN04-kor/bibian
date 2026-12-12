@@ -1,10 +1,10 @@
 borrow_modify.bbn:10:9: error[O0013]: 'Count' is not a 'mut' method and cannot modify field 'scores'; declare it 'mut'
 borrow_modify.bbn:11:9: error[O0013]: 'Count' is not a 'mut' method and cannot call 'mut' method 'AddScore'; declare it 'mut'
 borrow_modify.bbn:12:9: error[O0013]: 'Count' is not a 'mut' method and cannot modify field 'name'; declare it 'mut'
-borrow_modify.bbn:18:5: error[O0010]: 's' is borrowed and cannot be modified; take ownership with 'Student s <-'
-borrow_modify.bbn:19:5: error[O0010]: 's' is borrowed and cannot be modified; take ownership with 'Student s <-'
-borrow_modify.bbn:20:5: error[O0010]: 's' is borrowed and cannot be modified; take ownership with 'Student s <-'
-borrow_modify.bbn:21:5: error[O0010]: 's' is borrowed and cannot be modified; take ownership with 'Student s <-'
-borrow_modify.bbn:22:5: error[O0010]: parameter 'n' cannot be modified; copy it into a local first, e.g. 'int m = n'
+borrow_modify.bbn:18:5: error[O0010]: 's' is borrowed and cannot be modified; declare it 'mut Student s' to change the caller's value, or take ownership with 'Student s <-'
+borrow_modify.bbn:19:5: error[O0010]: 's' is borrowed and cannot be modified; declare it 'mut Student s' to change the caller's value, or take ownership with 'Student s <-'
+borrow_modify.bbn:20:5: error[O0010]: 's' is borrowed and cannot be modified; declare it 'mut Student s' to change the caller's value, or take ownership with 'Student s <-'
+borrow_modify.bbn:21:5: error[O0010]: 's' is borrowed and cannot be modified; declare it 'mut Student s' to change the caller's value, or take ownership with 'Student s <-'
+borrow_modify.bbn:22:5: error[O0010]: parameter 'n' cannot be modified; declare it 'mut int n', or copy it into a local first, e.g. 'int m = n'
 borrow_modify.bbn:23:10: error[O0012]: a borrowed parameter cannot be freed; its owner frees it
 exit: 1

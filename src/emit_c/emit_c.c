@@ -187,7 +187,8 @@ static void val(Emit *e, const IrVal *v, Buf *out);
 
 static void place_n(Emit *e, const IrPlace *p, uint32_t n, Buf *out) {
     if (n == 0) {
-        if (p->slot) buf_printf(out, "v%u", (unsigned)p->slot);
+        if (p->slot && e->f->slots.items[p->slot].kind == SK_MUT_PARAM) buf_printf(out, "(*v%u)", (unsigned)p->slot);
+        else if (p->slot) buf_printf(out, "v%u", (unsigned)p->slot);
         else buf_printf(out, "self->f_%s", sym(e, decl(e, p->self_field)->name));
         return;
     }
@@ -761,7 +762,8 @@ static void emit_call(Emit *e, const IrInst *in) {
         first = false;
     }
     for (uint32_t i = 0; i < in->nargs; i++) {
-        buf_printf(&c, "%s%s", first ? "" : ", ", vs(e, &in->args[i].val, &a));
+        if (in->args[i].ref) buf_printf(&c, "%s&(%s)", first ? "" : ", ", vs(e, &in->args[i].val, &a)); /* mut */
+        else buf_printf(&c, "%s%s", first ? "" : ", ", vs(e, &in->args[i].val, &a));
         first = false;
     }
     buf_putc(&c, ')');
@@ -1014,7 +1016,7 @@ static void signature(Emit *e, const IrFunc *f) {
     for (uint32_t i = 1; i <= f->nparams; i++) {
         if (!first) put(e, ", ");
         put_type(e, f->slots.items[i].type);
-        buf_printf(e->out, " v%u", (unsigned)i);
+        buf_printf(e->out, f->slots.items[i].kind == SK_MUT_PARAM ? " *v%u" : " v%u", (unsigned)i);
         first = false;
     }
     if (first) put(e, "void");

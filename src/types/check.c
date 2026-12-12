@@ -6,7 +6,8 @@
 
 enum {
     EX_UNDER_TRY = 1u << 0,  /* 바로 위가 try */
-    EX_ORBLOCK_OK = 1u << 1, /* or { } 를 받을 수 있는 자리 (문장, 대입 값) */
+    EX_ORBLOCK_OK = 1u << 1, /* or { } 를 받을 수 있는 자리 (문장, 대입 값, 선언 값) */
+    EX_ORBLOCK_DECL = 1u << 3, /* 선언 값: or { } 블록이 반드시 빠져나가야 한다 (변수에 값이 없으므로) */
     EX_FAIL_OK = 1u << 2,    /* Fail(...)을 쓸 수 있는 자리 (| Fail 함수의 return) */
 };
 
@@ -445,9 +446,10 @@ static TypeId fail_result(Checker *c, NodeId id, TypeId t, unsigned fl) {
         diag_error(c->diags, nd(c, id)->span, "T0010",
                    "'ToType' from 'str' to '%s' can fail when the text is not a number; write %s",
                    ts(c, type_info(&c->tt, t)->elem),
-                   (fl & EX_ORBLOCK_OK) ? "'try ToType(...) or (str why) { }'"
-                                        : "'try ToType(...) or <value>', or assign it with 'x = try ToType(...) or "
-                                          "(str why) { }'");
+                   (fl & EX_ORBLOCK_DECL) ? "'try ToType(...) or <value>', or 'try ToType(...) or (str why) { return }'"
+                   : (fl & EX_ORBLOCK_OK) ? "'try ToType(...) or (str why) { }'"
+                                          : "'try ToType(...) or <value>', or assign it with 'x = try ToType(...) or "
+                                            "(str why) { }'");
     else diag_error(c->diags, nd(c, id)->span, "T0010", "'%s' can fail; write 'try %s(...)'", name, name);
     return type_info(&c->tt, t)->elem;
 }
@@ -626,6 +628,8 @@ static TypeId struct_lit(Checker *c, NodeId id) {
     return t;
 }
 
+static bool leaves_block(Checker *c, NodeId id);
+
 static TypeId try_expr(Checker *c, NodeId id, unsigned fl) {
     const Node *n = nd(c, id);
     if (++c->tries > 1)
@@ -643,11 +647,15 @@ static TypeId try_expr(Checker *c, NodeId id, unsigned fl) {
     if (n->c) {
         if (!(fl & EX_ORBLOCK_OK))
             diag_error(c->diags, n->span, "T0015",
-                       "'or { }' can only be used in a statement or an assignment; use 'or <value>' here");
+                       "'or { }' can only be used in a statement, an assignment or a declaration; use 'or <value>' here");
         int saved = c->tries;
         if (n->count) c->decl_type[decl_of(c, ast_child(c->ast, n, 0))] = T_STR; /* or (str why) */
         stmt(c, n->c);
         c->tries = saved;
+        if ((fl & EX_ORBLOCK_DECL) && !leaves_block(c, n->c))
+            diag_error(c->diags, nd(c, n->c)->span, "T0037",
+                       "in a declaration, the 'or { }' block must leave with 'return', 'break', 'continue' or "
+                       "'os::Exit'; otherwise the variable would have no value");
     } else if (n->b) {
         check(c, n->b, inner);
     } else if (can_fail && kind_of(c, c->ret) != TY_FAIL_UNION) {
@@ -776,7 +784,7 @@ static void var_decl(Checker *c, NodeId id) {
     const Node *n = nd(c, id);
     TypeId t = type_of_node(c, n->a);
     c->decl_type[decl_of(c, id)] = t;
-    TypeId vt = expr(c, n->b, t, 0);
+    TypeId vt = expr(c, n->b, t, EX_ORBLOCK_OK | EX_ORBLOCK_DECL);
     if (expect(c, n->b, vt, t)) transfer(c, n->b, vt, (n->flags & VF_MOVE) != 0, id);
 }
 
@@ -959,6 +967,27 @@ static bool terminates(Checker *c, NodeId id) {
         return nd(c, n->a)->kind == N_BOOL && nd(c, n->a)->flags && !has_break(c, id);
     case N_EXPR_STMT: return is_exit_call(c, n->a);
     default: return false;
+    }
+}
+
+/* 선언의 or { } 블록이 끝까지 흘러가지 않는가: terminates에 더해 break·continue도 빠져나감으로 본다.
+ * 블록 안 반복문 속의 break는 그 반복만 끝내므로 세지 않는다 (반복문은 terminates 규칙을 따른다). */
+static bool leaves_block(Checker *c, NodeId id) {
+    if (!id) return false;
+    const Node *n = nd(c, id);
+    switch (n->kind) {
+    case N_BREAK:
+    case N_CONTINUE: return true;
+    case N_BLOCK:
+        for (uint32_t i = 0; i < n->count; i++)
+            if (leaves_block(c, ast_child(c->ast, n, i))) return true;
+        return false;
+    case N_IF: return n->c && leaves_block(c, n->b) && leaves_block(c, n->c);
+    case N_MATCH:
+        for (uint32_t i = 0; i < n->count; i++)
+            if (!leaves_block(c, nd(c, ast_child(c->ast, n, i))->b)) return false;
+        return n->count > 0;
+    default: return terminates(c, id);
     }
 }
 

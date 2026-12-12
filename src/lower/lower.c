@@ -536,8 +536,9 @@ static void stmt_scope_end(Lower *l) {
     pop_scope(l, true);
 }
 
-/* try F() or { } 문장, 또는 x = / x <- try F() or { } (assign: 대입 문장, 없으면 0) */
-static void lower_try_block(Lower *l, NodeId try_id, NodeId assign) {
+/* try F() or { } 문장, 또는 x = / x <- try F() or { } (target: 대입 왼쪽 노드, slot: 선언한 변수, 둘 다 0이면 문장).
+ * 선언 T x <- try F() or { }도 여기로 온다: 블록은 반드시 빠져나가므로(T0037) x는 성공 경로에서만 값을 가진다. */
+static void lower_try_block(Lower *l, NodeId try_id, NodeId target, SlotId slot, bool move, Span at) {
     const Node *n = nd(l, try_id);
     IrInst in;
     build_call(l, n->a, &in, true);
@@ -545,13 +546,12 @@ static void lower_try_block(Lower *l, NodeId try_id, NodeId assign) {
     in.err = new_raw_temp(l, T_STR);
     in.fail = FAIL_HANDLE;
     IrBlock *save = l->cur;
-    if (assign) {
-        const Node *as = nd(l, assign);
+    if (target || slot) {
         in.body = new_block(l);
         l->cur = in.body;
         push_scope(l);
-        IrPlace dst = lower_place(l, as->a);
-        store(l, dst, call_result(l, &in), as->kind == N_MOVE_ASSIGN, as->span);
+        IrPlace dst = target ? lower_place(l, target) : slot_place(l, slot); /* 왼쪽은 성공한 뒤에 계산 (기존 순서) */
+        store(l, dst, call_result(l, &in), move, at);
         pop_scope(l, true);
     }
     in.alt = new_block(l);
@@ -758,6 +758,10 @@ static void lower_stmt(Lower *l, NodeId id) {
         SlotId s = new_slot(l, typed_decl(l->typed, d), n->name, SK_LOCAL);
         l->slot_of[d] = s;
         scope_add(l, l->block_scope, s);
+        if (is_try_block(l, n->b)) {
+            lower_try_block(l, n->b, 0, s, (n->flags & VF_MOVE) != 0, n->span);
+            break;
+        }
         IrVal v = lower_expr(l, n->b);
         store(l, slot_place(l, s), v, (n->flags & VF_MOVE) != 0, n->span);
         break;
@@ -765,7 +769,7 @@ static void lower_stmt(Lower *l, NodeId id) {
     case N_ASSIGN:
     case N_MOVE_ASSIGN:
         if (is_try_block(l, n->b)) {
-            lower_try_block(l, n->b, id);
+            lower_try_block(l, n->b, n->a, 0, n->kind == N_MOVE_ASSIGN, n->span);
         } else {
             IrVal v = lower_expr(l, n->b);
             IrPlace dst = lower_place(l, n->a);
@@ -796,7 +800,7 @@ static void lower_stmt(Lower *l, NodeId id) {
         break;
     }
     case N_EXPR_STMT:
-        if (is_try_block(l, n->a)) lower_try_block(l, n->a, 0);
+        if (is_try_block(l, n->a)) lower_try_block(l, n->a, 0, 0, false, n->span);
         else lower_expr(l, n->a);
         break;
     default: break;

@@ -1,2 +1,2 @@
-fail_why_types.bbn:8:13: error[T0015]: 'or { }' can only be used in a statement or an assignment; use 'or <value>' here
+fail_why_types.bbn:8:36: error[T0037]: in a declaration, the 'or { }' block must leave with 'return', 'break', 'continue' or 'os::Exit'; otherwise the variable would have no value
 exit: 1

@@ -202,10 +202,10 @@ void Main() {
 ```
 
 ```text
-example.bbn:4:13: error[T0010]: 'ToType' from 'str' to 'int' can fail when the text is not a number; write 'try ToType(...) or <value>', or assign it with 'x = try ToType(...) or (str why) { }'
+example.bbn:4:13: error[T0010]: 'ToType' from 'str' to 'int' can fail when the text is not a number; write 'try ToType(...) or <value>', or 'try ToType(...) or (str why) { return }'
 ```
 
-선언에서는 `int n = try ToType(s, int) or 0`처럼 기본값을 주거나, 선언한 뒤 `n = try ToType(s, int) or (str why) { ... }`로 대입합니다.
+선언에서는 `int n = try ToType(s, int) or 0`처럼 기본값을 주거나, `int n = try ToType(s, int) or (str why) { return }`처럼 반드시 빠져나가는 블록을 씁니다.
 
 ### 새 값을 받을 때 <- 빠짐 — T0023, T0029
 
@@ -505,7 +505,7 @@ example.bbn:5:13: warning[W0001]: 'b' is a deep copy that is never modified; use
 | T0012 | 구조체 리터럴에 필드가 빠짐 | 모든 필드를 줍니다. |
 | T0013 | 같은 필드를 두 번 줌 | 하나를 지웁니다. |
 | T0014 | `or` 없는 `try`는 `\| Fail` 함수 안에서만 | 함수를 `T \| Fail`로 바꾸거나 `or`를 붙입니다. |
-| T0015 | `or { }`나 `or (str why) { }`를 식 중간에 씀 | 문장이나 대입에서만 씁니다. 선언에는 `or 값`을 씁니다. |
+| T0015 | `or { }`나 `or (str why) { }`를 식 중간에 씀 | 문장, 대입, 선언의 값 전체로만 씁니다. 식 중간에는 `or 값`을 씁니다. |
 | T0016 | 식 하나에 `try` 둘 이상 | 변수로 나눠 한 줄에 하나씩. |
 | T0017 | `\| Fail`이 아닌 함수에서 `Fail` 반환 | 반환 타입에 `\| Fail`을 붙입니다. |
 | T0018 | 어떤 경로에서 `return`이 없음 | 함수 끝에 `return`을 더합니다. |
@@ -527,6 +527,7 @@ example.bbn:5:13: warning[W0001]: 'b' is a deep copy that is never modified; use
 | T0034 | 상수가 될 수 없는 타입이나 값 (함수 호출, 배열) | 리터럴, 다른 상수, enum 값, 연산자로만 계산합니다. 타입은 숫자, `bool`, `str`, enum. |
 | T0035 | 상수가 서로를 참조함 (또는 1000개를 넘는 사슬) | 순환을 끊습니다. 긴 사슬은 앞에서부터 차례로 선언합니다. |
 | T0036 | 상수 계산이 넘치거나 0으로 나눔, 밀기 횟수가 범위 밖 | 값을 고치거나 더 큰 타입을 씁니다. |
+| T0037 | 선언의 `or { }` 블록이 끝까지 흘러갈 수 있음 | 블록 끝에 `return`, `break`, `continue`, `os::Exit` 중 하나를 둡니다. 계속하려면 먼저 선언한 뒤 대입합니다. |
 
 ### O: 소유권
 

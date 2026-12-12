@@ -1,0 +1,32 @@
+// 선언의 or { } 블록은 반드시 빠져나가야 한다 (T0037). 식 중간의 or { }는 여전히 T0015
+use std::io
+
+int | Fail F() {
+    return 1
+}
+
+void Main() {
+    int a = try F() or {
+        io::PrintLn("no")
+    }
+    int b = try F() or {
+        if (a > 0) {
+            return
+        }
+    }
+    loop (true) {
+        int d = try F() or {
+            loop (true) {
+                break
+            }
+        }
+        int e = try F() or {
+            break
+        }
+        io::PrintLn(d, e)
+    }
+    int g = 1 + try F() or {
+        return
+    }
+    io::PrintLn(a, b, g)
+}

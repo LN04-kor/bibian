@@ -1,7 +1,9 @@
-append_types.bbn:3:14: error[T0001]: cannot use 'int' as 'str'
-append_types.bbn:4:5: error[T0004]: 'Append' takes 1 argument, but 2 were given
-append_types.bbn:5:5: error[T0004]: 'Append' takes 1 argument, but 0 were given
-append_types.bbn:7:5: error[T0006]: 'int' has no method 'Append'
-append_types.bbn:9:5: error[T0006]: 'str[]' has no method 'Append'; add an element with 'Push'
-append_types.bbn:10:5: error[T0006]: 'str' has no method 'Push'; add text with 'Append'
+append_types.bbn:3:14: error[T0001]: 'Append' does not take 'float'; choose the digits with 'text::FormatFloat(x, digits)' or use 'ToType(x, str)'
+append_types.bbn:5:14: error[T0001]: 'Append' does not take 'u8'; add a character with 'AppendByte', or its number with 'Append(ToType(x, int))'
+append_types.bbn:6:14: error[T0001]: cannot use 'bool' as 'str'
+append_types.bbn:7:5: error[T0004]: 'Append' takes 1 argument, but 2 were given
+append_types.bbn:8:5: error[T0004]: 'Append' takes 1 argument, but 0 were given
+append_types.bbn:10:5: error[T0006]: 'int' has no method 'Append'
+append_types.bbn:12:5: error[T0006]: 'str[]' has no method 'Append'; add an element with 'Push'
+append_types.bbn:13:5: error[T0006]: 'str' has no method 'Push'; add text with 'Append'
 exit: 1

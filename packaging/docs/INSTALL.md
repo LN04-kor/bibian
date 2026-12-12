@@ -133,7 +133,7 @@ hello, bibian
 | 변수 | 뜻 | 기본 |
 |---|---|---|
 | `BBN_CC` | 쓸 C 컴파일러 | `cc` (Windows `gcc`) |
-| `BBN_CFLAGS` | C 컴파일러에 더 넘길 옵션 | 없음 (`-std=c11 -O2` 뒤에 붙습니다) |
+| `BBN_CFLAGS` | C 컴파일러에 더 넘길 옵션 | 없음 (`bbnc run`은 `-std=c11 -O1`, `bbnc build`는 `-std=c11 -O2` 뒤에 붙습니다) |
 
 ## 6. 문제 해결
 

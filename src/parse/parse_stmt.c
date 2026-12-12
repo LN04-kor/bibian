@@ -149,9 +149,27 @@ static NodeId match_stmt(Parser *p) {
         } else {
             for (;;) {
                 const Token *v = p_peek(p, 0);
-                if (!p_expect(p, TK_NAME, "P0029", "expected a value name or 'else' in 'match', like 'Red { }'")) break;
-                NodeId nm = p_node(p, N_NAME, v->span);
-                p_get(p, nm)->name = v->sym;
+                NodeId nm = 0;
+                if (v->kind == TK_NAME) { /* Red, MAX, geo::MAX ('{'를 구조체 리터럴로 읽지 않도록 식으로 읽지 않는다) */
+                    p_advance(p);
+                    nm = p_node(p, N_NAME, v->span);
+                    p_get(p, nm)->name = v->sym;
+                    if (p_at(p, TK_COLONCOLON)) {
+                        p_advance(p);
+                        const Token *name = p_peek(p, 0);
+                        if (!p_expect(p, TK_NAME, "P0029", "expected a constant name after '::' in 'match'")) break;
+                        NodeId q = p_node(p, N_NAME, p_join(v->span, name->span));
+                        p_get(p, q)->name = name->sym;
+                        p_get(p, q)->a = nm;
+                        nm = q;
+                    }
+                } else if (v->kind == TK_INT || v->kind == TK_CHAR || v->kind == TK_MINUS || v->kind == TK_FLOAT) { /* 1, 'w', -1 (1.5는 types가 알린다) */
+                    nm = p_expr(p);
+                    if (!nm) break;
+                } else {
+                    p_expect(p, TK_NAME, "P0029", "expected a value, a number or 'else' in 'match', like 'Red { }' or '1 { }'");
+                    break;
+                }
                 vec_push(&names, nm);
                 if (!p_eat(p, TK_COMMA)) break;
                 p_skip_newlines(p);

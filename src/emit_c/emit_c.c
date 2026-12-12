@@ -906,8 +906,15 @@ static void inst(Emit *e, const IrInst *in) {
         for (uint32_t i = 0; i < in->ncases; i++) {
             const IrCase *c = &in->cases[i];
             Buf labels = {0};
-            for (uint32_t j = 0; j < c->nvals; j++)
-                buf_printf(&labels, "%scase %lluu:", j ? " " : "", (unsigned long long)c->vals[j]);
+            for (uint32_t j = 0; j < c->nvals; j++) {
+                int64_t sv = (int64_t)c->vals[j];
+                if (!in->cases_signed)
+                    buf_printf(&labels, "%scase %lluu:", j ? " " : "", (unsigned long long)c->vals[j]);
+                else if (sv == INT64_MIN) /* -9223372036854775808은 C 리터럴로 쓸 수 없다 */
+                    buf_printf(&labels, "%scase (-INT64_C(9223372036854775807) - 1):", j ? " " : "");
+                else
+                    buf_printf(&labels, "%scase INT64_C(%lld):", j ? " " : "", (long long)sv);
+            }
             if (c->is_default) buf_printf(&labels, "%sdefault:", c->nvals ? " " : "");
             buf_putc(&labels, '\0');
             line(e, "%s {", labels.data);

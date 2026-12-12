@@ -776,7 +776,23 @@ static void resolve_node(Resolver *r, NodeId id) {
         break;
     case N_MATCH:
         resolve_node(r, n->a);
-        for (uint32_t i = 0; i < n->count; i++) resolve_node(r, node_at(r, ast_child(r->ast, n, i))->b);
+        for (uint32_t i = 0; i < n->count; i++) {
+            NodeId arm = ast_child(r->ast, n, i);
+            const Node *an = node_at(r, arm);
+            /* 갈래 값: 이름 하나는 enum 값일 수도 있으므로 조용히 찾아 const일 때만 잇는다 (enum 값은 types가 대상 enum에서 찾는다).
+             * geo::MAX, 숫자, 'w', -1은 보통 식처럼 푼다 */
+            for (uint32_t j = 0; j < an->count; j++) {
+                NodeId v = ast_child(r->ast, an, j);
+                const Node *vn = node_at(r, v);
+                if (vn->kind == N_NAME && !vn->a) {
+                    DeclId d = lookup(r, vn->name);
+                    if (d && decl_at(r, d)->kind == D_CONST) r->decl_of[v] = d;
+                } else {
+                    resolve_node(r, v);
+                }
+            }
+            resolve_node(r, an->b);
+        }
         break;
     default:
         resolve_node(r, n->a);

@@ -595,9 +595,11 @@ static void lower_if(Lower *l, NodeId id) {
 static void lower_match(Lower *l, NodeId id) {
     const Node *n = nd(l, id);
     TypeId t = typed_expr(l->typed, n->a);
-    DeclId en = tinfo(l, t)->decl;
+    bool is_int = type_is_integer(t);
+    DeclId en = is_int ? 0 : tinfo(l, t)->decl;
     IrInst in = {0};
     in.op = IR_SWITCH;
+    in.cases_signed = is_int && !type_is_unsigned(t);
     in.span = n->span;
     in.a = lower_expr(l, n->a);
     in.ncases = n->count;
@@ -608,7 +610,12 @@ static void lower_match(Lower *l, NodeId id) {
         IrCase *c = &in.cases[i];
         uint64_t *vals = alloc(l, (arm->count ? arm->count : 1) * sizeof *vals);
         for (uint32_t j = 0; j < arm->count; j++) {
-            int k = resolved_enum_index(l->res, en, nd(l, ast_child(l->ast, arm, j))->name);
+            NodeId v = ast_child(l->ast, arm, j);
+            if (is_int) {
+                vals[j] = typed_case_value(l->typed, v);
+                continue;
+            }
+            int k = resolved_enum_index(l->res, en, nd(l, v)->name);
             vals[j] = (uint64_t)(k < 0 ? 0 : k);
         }
         c->vals = vals;

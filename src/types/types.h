@@ -69,6 +69,7 @@ typedef struct {
     TypeId *decl_type; /* DeclId → 변수·매개변수·필드의 타입, 함수·메서드는 반환 타입 */
     DeclId *callee;    /* NodeId(N_CALL, N_METHOD_CALL) → 부른 함수·메서드·내장 함수 선언 */
     ConstValue *consts; /* DeclId(D_CONST) → 값 */
+    uint64_t *case_value; /* NodeId(정수 match의 갈래 값) → 값 (부호 있으면 2의 보수) */
     size_t node_count;
     uint32_t decl_count;
 } Typed;
@@ -81,10 +82,15 @@ TypeId typed_decl(const Typed *t, DeclId decl);
 DeclId typed_callee(const Typed *t, NodeId call);
 /* const 선언의 값 (const가 아니면 ok가 false인 값) */
 const ConstValue *typed_const(const Typed *t, DeclId decl);
+/* 정수 match 갈래 값 노드의 값 */
+uint64_t typed_case_value(const Typed *t, NodeId node);
 
 const TypeInfo *type_info(const TypeTable *tt, TypeId id);
 /* TypeId는 0..type_count-1 */
 uint32_t type_count(const TypeTable *tt);
+/* int, u8, i8..u64 */
+bool type_is_integer(TypeId id);
+bool type_is_unsigned(TypeId id);
 bool type_is_owned(const TypeTable *tt, TypeId id);
 /* 구조체에 `mut void Drop()`이 있거나, 그런 값을 필드·원소로 품고 있으면 참 */
 bool type_has_drop(const TypeTable *tt, TypeId id);

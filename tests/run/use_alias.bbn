@@ -1,0 +1,18 @@
+// use ... as 이름: 사용자 파일과 std 모두 이 파일 안의 라이브러리 이름을 바꾼다
+use "lib/kinds.bbn" as k
+use "lib/geo.bbn" as g
+use std::io as out
+use std::text as t { Repeat }
+
+void Main() {
+    k::Shape s = k::Pick(1)
+    match (s) {
+        Circle { out::PrintLn("circle") }
+        Square { out::PrintLn("square") }
+    }
+    g::Point p = g::Origin()
+    p.Move(3)
+    out::PrintLn(g::Dist2(p), " ", k::Shape.Circle)
+    str line <- t::Repeat("=", 4)
+    out::PrintLn(line)
+}

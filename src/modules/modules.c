@@ -181,14 +181,16 @@ void modules_load(Arena *arena, Ast *ast, SourceMap *sm, Interner *in, Diags *di
             size_t base = dir_len(rel);
             const char *stem = rel + base;
             size_t sn = rl - base - 4;
-            if (!is_name(stem, sn)) {
+            if (u->flags & UF_ALIAS) {
+                /* 'as 이름'이 라이브러리 이름을 정했다: 파일 이름은 이름 규칙을 따르지 않아도 된다 */
+            } else if (!is_name(stem, sn)) {
                 diag_error(diags, at, "R0018",
                            "'%.*s' cannot be a library name; rename the file using letters, digits and '_' "
-                           "(like 'my_lib.bbn')",
-                           (int)sn, stem);
+                           "(like 'my_lib.bbn'), or name it with 'as', like 'use \"%s\" as lib'",
+                           (int)sn, stem, rel);
                 continue;
             }
-            parse_more_node(pm, use)->name = intern(in, stem, sn);
+            if (!(u->flags & UF_ALIAS)) parse_more_node(pm, use)->name = intern(in, stem, sn);
 
             Buf full = {0};
             buf_printf(&full, "%.*s%s", (int)dir_len(importer), importer, rel);

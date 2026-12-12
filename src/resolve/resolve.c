@@ -876,6 +876,26 @@ static const UseInfo *use_by_name(Resolver *r, Sym name) {
     return i ? &r->uses.items[i - 1] : NULL;
 }
 
+static const char *std_alias_in_file(Resolver *r, int m);
+
+/* std 모듈 이름을 썼는데 use가 없음. 'as'로 다른 이름을 붙였으면 그 이름을 알린다 */
+static void unused_std(Resolver *r, Span at, const char *mod) {
+    const char *alias = std_alias_in_file(r, std_module_find(mod));
+    if (alias)
+        diag_error(r->diags, at, "R0016", "'std::%s' is used as '%s' in this file; write '%s::...'", mod, alias, alias);
+    else
+        diag_error(r->diags, at, "R0016", "library '%s' is not used; add 'use std::%s' at the top", mod, mod);
+}
+
+/* 이 파일에서 std 모듈 m을 'as'로 다른 이름에 붙였으면 그 이름 (없으면 NULL) */
+static const char *std_alias_in_file(Resolver *r, int m) {
+    for (size_t i = 0; i < r->uses.len; i++) {
+        const UseInfo *u = &r->uses.items[i];
+        if (u->file == r->cur_file && u->std_index == m) return sym_str(r->in, decl_at(r, u->module)->name);
+    }
+    return NULL;
+}
+
 static void add_use(Resolver *r, UseInfo u) {
     vec_push(&r->uses, u);
     global_add(r, u.file | MODULE_NS, decl_at(r, u.module)->name, (DeclId)r->uses.len);
@@ -935,7 +955,7 @@ static DeclId library_struct(Resolver *r, NodeId id, const Node *lib) {
     const char *mod = sym_str(r->in, lib->name);
     if (!u) {
         if (std_module_find(mod) >= 0)
-            diag_error(r->diags, lib->span, "R0016", "library '%s' is not used; add 'use std::%s' at the top", mod, mod);
+            unused_std(r, lib->span, mod);
         else
             diag_error(r->diags, lib->span, "R0016", "unknown library '%s'; for your own file add 'use \"%s.bbn\"'", mod,
                        mod);
@@ -943,7 +963,8 @@ static DeclId library_struct(Resolver *r, NodeId id, const Node *lib) {
     }
     r->decl_of[n->a] = u->module;
     if (u->target == NO_FILE) {
-        diag_error(r->diags, n->span, "R0004", "'std::%s' has no type '%s'", mod, sym_str(r->in, n->name));
+        diag_error(r->diags, n->span, "R0004", "'std::%s' has no type '%s'", std_module_name(u->std_index),
+                   sym_str(r->in, n->name));
         return 0;
     }
     return library_find(r, u, n->name, n->span, true);
@@ -958,7 +979,7 @@ static DeclId library_const(Resolver *r, NodeId id) {
     const char *s = sym_str(r->in, n->name);
     if (!u) {
         if (std_module_find(mod) >= 0)
-            diag_error(r->diags, lib->span, "R0016", "library '%s' is not used; add 'use std::%s' at the top", mod, mod);
+            unused_std(r, lib->span, mod);
         else
             diag_error(r->diags, lib->span, "R0016", "unknown library '%s'; for your own file add 'use \"%s.bbn\"'", mod,
                        mod);
@@ -969,7 +990,8 @@ static DeclId library_const(Resolver *r, NodeId id) {
         if (std_find(r, u, n->name))
             diag_error(r->diags, n->span, "R0009", "'%s::%s' is a function; call it with '%s::%s(...)'", mod, s, mod, s);
         else
-            diag_error(r->diags, n->span, "R0012", "'std::%s' has no function or constant '%s'", mod, s);
+            diag_error(r->diags, n->span, "R0012", "'std::%s' has no function or constant '%s'",
+                       std_module_name(u->std_index), s);
         return 0;
     }
     DeclId d = global_in(r, u->target, n->name);
@@ -1009,8 +1031,8 @@ static void use_file(Resolver *r, NodeId id) {
         source_line_col(r->sm, decl_span(r, old->module), &line, &col);
         diag_error(r->diags, n->span, "R0023",
                    "library name '%s' is already used at %u:%u; two libraries in one file need different names "
-                   "(rename one file)",
-                   name, line, col);
+                   "(rename one with 'as', like 'use \"%s\" as other')",
+                   name, line, col, sym_str(r->in, node_at(r, ast_child(r->ast, n, 0))->name));
         return;
     }
     DeclId d = new_decl(r, D_MODULE, n->name, id, 0, BI_NONE);
@@ -1078,8 +1100,7 @@ static bool module_call(Resolver *r, NodeId id) {
     const UseInfo *u = use_by_name(r, recv->name);
     if (!u) {
         if (std_module_find(mod) >= 0)
-            diag_error(r->diags, recv->span, "R0016", "library '%s' is not used; add 'use std::%s' at the top", mod,
-                       mod);
+            unused_std(r, recv->span, mod);
         else
             diag_error(r->diags, recv->span, "R0016", "unknown library '%s'; for your own file add 'use \"%s.bbn\"'", mod,
                        mod);
@@ -1095,7 +1116,7 @@ static bool module_call(Resolver *r, NodeId id) {
     }
     DeclId b = std_find(r, u, n->name);
     if (!b) {
-        diag_error(r->diags, n->span, "R0012", "'std::%s' has no function '%s'", mod, fn);
+        diag_error(r->diags, n->span, "R0012", "'std::%s' has no function '%s'", std_module_name(u->std_index), fn);
     } else if (u->list) {
         const Node *lst = node_at(r, u->list);
         bool ok = false;
@@ -1105,7 +1126,8 @@ static bool module_call(Resolver *r, NodeId id) {
             r->decl_of[id] = b;
         else
             diag_error(r->diags, n->span, "R0013",
-                       "'%s' is not in the list of 'use std::%s { ... }'; add it to the list", fn, mod);
+                       "'%s' is not in the list of 'use std::%s { ... }'; add it to the list", fn,
+                       std_module_name(u->std_index));
     } else {
         r->decl_of[id] = b;
     }

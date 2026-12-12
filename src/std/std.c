@@ -101,7 +101,8 @@ int std_use_module(const Ast *ast, const Interner *in, NodeId use) {
     const Node *n = ast_node(ast, use);
     if (n->kind != N_USE || (n->flags & UF_FILE) || n->count != 2) return -1;
     if (strcmp(sym_str(in, ast_node(ast, ast_child(ast, n, 0))->name), "std") != 0) return -1;
-    return std_module_find(sym_str(in, n->name));
+    /* 모듈은 둘째 낱말로 찾는다 (name은 'as'로 바뀐 이름일 수 있다) */
+    return std_module_find(sym_str(in, ast_node(ast, ast_child(ast, n, 1))->name));
 }
 
 void std_attach(Arena *arena, Ast *ast, SourceMap *sm, Interner *in, Diags *diags) {

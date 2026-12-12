@@ -23,8 +23,6 @@ TypeId type_struct(TypeTable *tt, DeclId decl);
 TypeId type_enum(TypeTable *tt, DeclId decl);
 TypeId type_fail_union(TypeTable *tt, TypeId elem);
 bool type_is_numeric(TypeId id);
-bool type_is_integer(TypeId id);
-bool type_is_unsigned(TypeId id);
 /* 정수 타입의 범위 (부호 없는 타입의 최솟값은 0) */
 void type_int_range(TypeId id, int64_t *min, uint64_t *max);
 /* 내장 타입 이름 → TypeId (타입이 아니면 T_ERROR) */

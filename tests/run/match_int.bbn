@@ -1,0 +1,40 @@
+// 정수·u8 match: 문자 키 표, 음수, const, 가장 작은 i64, 갈래 안의 break
+use std::io
+const int BIG = 100
+enum Action { North, Rest, Invalid }
+
+Action Command(u8 byte) {
+    match (byte) {
+        'w' { return Action.North }
+        '.', ' ' { return Action.Rest }
+        else { return Action.Invalid }
+    }
+}
+
+str Name(int n) {
+    match (n) {
+        0 { return "zero" }
+        -1, -2 { return "negative" }
+        BIG { return "big" }
+        else { return "other" }
+    }
+}
+
+void Main() {
+    io::PrintLn(ToType(Command('w'), int), ToType(Command(' '), int), ToType(Command('x'), int))
+    loop range(int i = -2 until 2) {
+        io::PrintLn(Name(i))
+    }
+    io::PrintLn(Name(100), " ", Name(5))
+    i64 m = -9223372036854775807 - 1
+    match (m) {
+        -9223372036854775807 - 1 { io::PrintLn("min") }
+        else { io::PrintLn("not") }
+    }
+    loop range(int i = 0 until 5) {
+        match (i) {
+            3 { break }
+            else { io::PrintLn("i=", i) }
+        }
+    }
+}

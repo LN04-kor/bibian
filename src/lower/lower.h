@@ -90,7 +90,7 @@ typedef struct IrInst IrInst;
 typedef Vec(IrInst) IrBlock;
 
 typedef struct {
-    const uint64_t *vals; /* enum 값 순서 번호 */
+    const uint64_t *vals; /* enum 값 순서 번호, 정수 match는 값 (부호 있으면 2의 보수) */
     uint32_t nvals;
     bool is_default;      /* else, 또는 else 없는 match의 마지막 갈래 (빠짐없음은 types가 확인했다) */
     IrBlock *body;
@@ -119,6 +119,7 @@ struct IrInst {
     /* IR_SWITCH */
     IrCase *cases;
     uint32_t ncases;
+    bool cases_signed; /* 정수 match에서 대상이 부호 있는 타입: case 값을 부호 있는 수로 쓴다 */
     /* 점프(break, continue, return, 실패) 전에 해제할 칸, 순서대로 */
     SlotId *frees;
     uint32_t nfrees;

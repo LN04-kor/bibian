@@ -10,7 +10,7 @@ void Main() {
         Red { } Green { }
     }
     match (c) {
-        3 { }
+        "x" { }
     }
     match c {
         Red { }

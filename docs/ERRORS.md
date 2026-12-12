@@ -82,13 +82,15 @@
 | T0027 | loop variable 'i' is read-only | 6 |
 | T0028 | 'S' contains itself through 'f'; use an array like 'S[]' | 6 |
 | T0029 | the result of 'F' owns memory and would be thrown away | 6 |
-| T0030 | 'match' takes an enum value, but this is 'int' | enum |
+| T0030 | 'match' takes an enum or an integer value, but this is 'str' | enum, int match |
 | T0034 | a constant can only use literals, other constants, enum values and operators / a constant can be a number, 'bool', 'str' or an enum | const |
 | T0035 | constant 'A' depends on itself / is at the end of a chain of more than 1000 constants | const |
 | T0036 | this constant overflows 'int' / division by zero in a constant / shift count must be 0 to N | const, bits |
 | T0037 | in a declaration, the 'or { }' block must leave with 'return', 'break', 'continue' or 'os::Exit' | let-else |
-| T0031 | enum 'Color' has no value 'X' (match 갈래) | enum |
-| T0032 | 'Red' is already handled at L:C | enum |
+| T0038 | 'match' on 'int' needs an 'else' case; numbers cannot all be listed | int match |
+| T0039 | 'k' is not a constant; a case of 'match' on 'int' is a number, a character like 'a', or a const | int match |
+| T0031 | enum 'Color' has no value 'X' (match 갈래) / a case of 'match' on enum 'Color' is one of its value names, like 'Red' | enum |
+| T0032 | 'Red' is already handled at L:C (정수 match: '1 is already handled at L:C') | enum, int match |
 | T0033 | 'match' does not handle 'Green', 'Blue'; add them or an 'else' (5개까지, 나머지는 'and N more') | enum |
 | P0020 | 'use' must come before other declarations; move it to the top | 6+ |
 | P0021 | empty list; remove '{}' to use the whole library | 6+ |

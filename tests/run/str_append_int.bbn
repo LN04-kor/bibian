@@ -1,0 +1,25 @@
+// s.Append(정수): 10진 숫자를 임시 문자열 없이 붙인다 (부호 있는·없는 끝값, const, 식)
+use std::io
+const int LIMIT = 9
+struct P {
+    int hp
+}
+void Main() {
+    str s = "hp="
+    P p = P{hp: 28}
+    s.Append(p.hp)
+    s.Append("/")
+    s.Append(LIMIT)
+    s.Append(" ")
+    i8 small = -128
+    u64 big = 18446744073709551615
+    i64 low = -9223372036854775807 - 1
+    s.Append(small)
+    s.Append(" ")
+    s.Append(big)
+    s.Append(" ")
+    s.Append(low)
+    s.Append(" ")
+    s.Append(1 + 2)
+    io::PrintLn(s)
+}

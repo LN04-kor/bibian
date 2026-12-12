@@ -1,6 +1,9 @@
 void Main() {
     str s = "a"
-    s.Append(1)
+    s.Append(1.5)
+    u8 b = 1
+    s.Append(b)
+    s.Append(true)
     s.Append("a", "b")
     s.Append()
     int n = 0

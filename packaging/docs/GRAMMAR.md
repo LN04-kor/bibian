@@ -397,7 +397,7 @@ void Main() {
     str s = "hello"
     io::PrintLn(s.ByteLen(), " ", s.ByteAt(0))
     s.Append(", world ")
-    s.Append(ToType(xs.Len(), str))
+    s.Append(xs.Len())
     s.AppendByte('!')
     io::PrintLn(s)
 }
@@ -428,10 +428,10 @@ hello, world 0!
 | `xs.IndexOf(v)` | `v`와 같은 첫 원소의 위치. 없으면 실행 중 오류이므로 `Contains`로 먼저 확인합니다 |
 | `s.ByteLen()` | 바이트 수 (한글 한 글자는 3바이트) |
 | `s.ByteAt(i)` | `i`번째 바이트 (`u8`) |
-| `s.Append(t)` | `s` 끝에 `t`를 붙입니다 (필요하면 메모리를 늘립니다). `t`는 빌리기만 합니다 |
+| `s.Append(t)` | `s` 끝에 `t`를 붙입니다 (필요하면 메모리를 늘립니다). `t`는 빌리기만 합니다. `t`가 정수면 10진 숫자를 임시 문자열 없이 붙입니다 |
 | `s.AppendByte(b)` | `s` 끝에 바이트 `b`(`u8`) 하나를 붙입니다. `'#'` 같은 문자 리터럴이 `u8`입니다 |
 
-- 문자열을 잇는 `+`는 없습니다. 식마다 새 메모리를 할당하는 비용이 숨기 때문입니다. `s.Append(t)`로 한 변수에 붙여 나갑니다. 숫자는 `ToType(n, str)`로 바꿔 붙입니다.
+- 문자열을 잇는 `+`는 없습니다. 식마다 새 메모리를 할당하는 비용이 숨기 때문입니다. `s.Append(t)`로 한 변수에 붙여 나갑니다. 정수는 `s.Append(n)`으로 바로 붙입니다. `u8`은 문자와 헷갈리므로 받지 않습니다(`AppendByte` 또는 `ToType(b, int)`). `float`는 자릿수를 정해야 하므로 `text::FormatFloat`나 `ToType(x, str)`로 바꿔 붙입니다.
 - `Push`, `Sort`, `Pop`, `RemoveAt`, `Insert`, `Clear`, `Resize`, `Reverse`, `Append`, `AppendByte`는 부르는 값을 바꾸므로 변수, 필드, 원소에만 씁니다. 빌린 매개변수에는 쓸 수 없습니다.
 
 - 빈 배열 `[]`은 선언된 타입에서 원소 타입을 압니다 (`int[] e = []`).

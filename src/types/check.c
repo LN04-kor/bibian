@@ -534,6 +534,21 @@ static TypeId method_call(Checker *c, NodeId id, unsigned fl) {
         diag_error(c->diags, n->span, "T0004", "'%s' takes %d argument%s, but %u %s given", name, bm.param_count,
                    bm.param_count == 1 ? "" : "s", n->count, n->count == 1 ? "was" : "were");
         args_unchecked(c, n);
+    } else if (recv == T_STR && strcmp(name, "Append") == 0) {
+        /* s.Append(x): x는 str 또는 정수 (정수는 10진 숫자를 그 자리에서 붙인다, 임시 문자열 없음).
+         * u8은 'w' 같은 문자와 헷갈리므로 받지 않는다 (AppendByte 또는 ToType(b, int)). float는 자릿수를 정해야 하므로 받지 않는다 */
+        NodeId v = arg_value(c, n, 0);
+        TypeId t = expr(c, v, 0, 0);
+        if (t == T_U8)
+            diag_error(c->diags, nd(c, v)->span, "T0001",
+                       "'Append' does not take 'u8'; add a character with 'AppendByte', or its number with "
+                       "'Append(ToType(x, int))'");
+        else if (t == T_FLOAT)
+            diag_error(c->diags, nd(c, v)->span, "T0001",
+                       "'Append' does not take 'float'; choose the digits with 'text::FormatFloat(x, digits)' "
+                       "or use 'ToType(x, str)'");
+        else if (t != T_ERROR && !type_is_integer(t))
+            expect(c, v, t, T_STR);
     } else {
         if (bm.param_count >= 1) check(c, arg_value(c, n, 0), bm.param);
         if (bm.param_count >= 2) check(c, arg_value(c, n, 1), bm.param2);

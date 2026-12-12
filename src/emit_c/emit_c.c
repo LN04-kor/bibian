@@ -712,7 +712,12 @@ static void emit_call(Emit *e, const IrInst *in) {
         } else if (strcmp(m, "AppendByte") == 0) {
             line(e, "bbn_str_append_byte(&(%s), (uint8_t)(%s));", r.data, vs(e, &in->args[0].val, &a));
         } else if (strcmp(m, "Append") == 0) {
-            line(e, "bbn_str_append(&(%s), %s);", r.data, vs(e, &in->args[0].val, &a));
+            TypeId at = in->args[0].val.type;
+            if (type_is_integer(at))
+                line(e, "bbn_str_append_%c(&(%s), (%s)(%s));", type_is_unsigned(at) ? 'u' : 'i', r.data,
+                     type_is_unsigned(at) ? "uint64_t" : "int64_t", vs(e, &in->args[0].val, &a));
+            else
+                line(e, "bbn_str_append(&(%s), %s);", r.data, vs(e, &in->args[0].val, &a));
         } else if (strcmp(m, "Push") == 0) {
             TypeId et = in->args[0].val.type;
             Buf ty = {0};

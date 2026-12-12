@@ -1,0 +1,9 @@
+use r0
+drop r
+skip no t
+use r2
+drop r
+k
+not a number: x
+42 -1
+exit: 0

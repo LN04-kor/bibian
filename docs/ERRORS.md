@@ -67,7 +67,7 @@
 | T0012 | missing field 'x'; every field of 'S' must be given | 6 |
 | T0013 | field 'x' is given twice | 6 |
 | T0014 | 'try' without 'or' needs a function that returns '... \| Fail' | 6 |
-| T0015 | 'or { }' can only be used in a statement or an assignment (also 'or (str why) { }') | 6 |
+| T0015 | 'or { }' can only be used in a statement, an assignment or a declaration (also 'or (str why) { }') | 6 |
 | T0016 | only one 'try' per expression | 6 |
 | T0017 | 'Fail(...)' can only be returned from a '... \| Fail' function | 6 |
 | T0018 | 'F' must return a 'T' on every path | 6 |
@@ -86,6 +86,7 @@
 | T0034 | a constant can only use literals, other constants, enum values and operators / a constant can be a number, 'bool', 'str' or an enum | const |
 | T0035 | constant 'A' depends on itself / is at the end of a chain of more than 1000 constants | const |
 | T0036 | this constant overflows 'int' / division by zero in a constant / shift count must be 0 to N | const, bits |
+| T0037 | in a declaration, the 'or { }' block must leave with 'return', 'break', 'continue' or 'os::Exit' | let-else |
 | T0031 | enum 'Color' has no value 'X' (match 갈래) | enum |
 | T0032 | 'Red' is already handled at L:C | enum |
 | T0033 | 'match' does not handle 'Green', 'Blue'; add them or an 'else' (5개까지, 나머지는 'and N more') | enum |

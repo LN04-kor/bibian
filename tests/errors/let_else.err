@@ -1,0 +1,5 @@
+let_else.bbn:9:24: error[T0037]: in a declaration, the 'or { }' block must leave with 'return', 'break', 'continue' or 'os::Exit'; otherwise the variable would have no value
+let_else.bbn:12:24: error[T0037]: in a declaration, the 'or { }' block must leave with 'return', 'break', 'continue' or 'os::Exit'; otherwise the variable would have no value
+let_else.bbn:18:28: error[T0037]: in a declaration, the 'or { }' block must leave with 'return', 'break', 'continue' or 'os::Exit'; otherwise the variable would have no value
+let_else.bbn:28:17: error[T0015]: 'or { }' can only be used in a statement, an assignment or a declaration; use 'or <value>' here
+exit: 1

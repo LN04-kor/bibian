@@ -1,0 +1,39 @@
+// 선언의 try ... or { }: 실패하면 변수가 만들어지지 않고 블록이 빠져나간다. Drop은 성공한 값에만
+use std::io
+struct Res {
+    str name
+    mut void Drop() {
+        io::PrintLn("drop ", name)
+    }
+}
+Res | Fail Open(int k) {
+    if (k == 1) {
+        return Fail("no")
+    }
+    return Res{name: "r"}
+}
+void Main() {
+    str keep = "k"
+    loop range(int k = 0 until 3) {
+        str tmp = "t"
+        Res r <- try Open(k) or (str why) {
+            io::PrintLn("skip ", why, " ", tmp)
+            continue
+        }
+        io::PrintLn("use ", r.name, k)
+    }
+    io::PrintLn(keep)
+    Extra()
+}
+
+int Twice(str s) {
+    int n = try ToType(s, int) or (str why) {
+        io::PrintLn("not a number: ", s)
+        return -1
+    }
+    return n * 2
+}
+
+void Extra() {
+    io::PrintLn(Twice("21"), " ", Twice("x"))
+}

@@ -67,7 +67,7 @@ typedef struct {
     int64_t cap;
 } bbn_arr;
 
-__attribute__((noreturn, unused, format(printf, 2, 3))) static void bbn_panic(const char *where, const char *fmt, ...) {
+__attribute__((noreturn, cold, unused, format(printf, 2, 3))) static void bbn_panic(const char *where, const char *fmt, ...) {
     fflush(stdout);
     fprintf(stderr, "%s: runtime error: ", where);
     va_list ap;
@@ -78,7 +78,7 @@ __attribute__((noreturn, unused, format(printf, 2, 3))) static void bbn_panic(co
     bbn_rt_quit(101);
 }
 
-__attribute__((noreturn, unused)) static void bbn_oom(void) {
+__attribute__((noreturn, cold, unused)) static void bbn_oom(void) {
     fflush(stdout);
     fputs("runtime error: out of memory\n", stderr);
     bbn_rt_quit(101);
@@ -111,35 +111,117 @@ BBN_FN bbn_str bbn_str_from(const char *a, size_t na, const char *b, size_t nb, 
     return (bbn_str){p, (int64_t)n, (int64_t)n};
 }
 
-/* xs.Sort()의 비교 함수: 정수는 폭별, float는 NaN을 맨 뒤로, str은 바이트 순서 (짧은 쪽이 앞) */
-#define BBN_CMP(name, T)                                                                                               \
-    static __attribute__((unused)) int bbn_cmp_##name(const void *pa, const void *pb) {                               \
-        T a = *(const T *)pa, b = *(const T *)pb;                                                                      \
-        return (a > b) - (a < b);                                                                                      \
+/* xs.Sort(): 원소 타입마다 펼친 introsort (퀵 정렬 + 깊이 한도를 넘으면 힙 정렬 + 작은 구간은 삽입 정렬).
+ * qsort와 달리 비교를 함수 포인터로 부르지 않고 그 자리에 펼치며, 추가 메모리를 쓰지 않는다 (O(log n) 스택).
+ * 안정 정렬이 아니다. 정수는 폭별, float는 NaN을 맨 뒤로, str은 바이트 순서 (짧은 쪽이 앞). */
+#define BBN_SORT(name, T, LT)                                                                                          \
+    static __attribute__((unused)) void bbn_sort_ins_##name(T *a, int64_t n) {                                       \
+        for (int64_t i = 1; i < n; i++) {                                                                              \
+            T x = a[i];                                                                                                \
+            int64_t j = i;                                                                                             \
+            while (j > 0 && LT(x, a[j - 1])) {                                                                         \
+                a[j] = a[j - 1];                                                                                       \
+                j--;                                                                                                   \
+            }                                                                                                          \
+            a[j] = x;                                                                                                  \
+        }                                                                                                              \
+    }                                                                                                                  \
+    static __attribute__((unused)) void bbn_sort_sift_##name(T *a, int64_t i, int64_t n) {                           \
+        T x = a[i];                                                                                                    \
+        for (;;) {                                                                                                     \
+            int64_t c = 2 * i + 1;                                                                                     \
+            if (c >= n) break;                                                                                         \
+            if (c + 1 < n && LT(a[c], a[c + 1])) c++;                                                                  \
+            if (!LT(x, a[c])) break;                                                                                   \
+            a[i] = a[c];                                                                                               \
+            i = c;                                                                                                     \
+        }                                                                                                              \
+        a[i] = x;                                                                                                      \
+    }                                                                                                                  \
+    static __attribute__((unused)) void bbn_sort_heap_##name(T *a, int64_t n) {                                      \
+        for (int64_t i = n / 2 - 1; i >= 0; i--) bbn_sort_sift_##name(a, i, n);                                        \
+        for (int64_t k = n - 1; k > 0; k--) {                                                                          \
+            T t = a[0];                                                                                                \
+            a[0] = a[k];                                                                                               \
+            a[k] = t;                                                                                                  \
+            bbn_sort_sift_##name(a, 0, k);                                                                             \
+        }                                                                                                              \
+    }                                                                                                                  \
+    /* 분할: 가운데 값(3개 중앙값)을 a[0]에 두고, 분기 없는 Lomuto로 '< p'를 앞으로 모은다.                         \
+     * 앞선 분할의 기준값 pred와 p가 같으면 '<= p'로 나눠 같은 값 덩어리를 한 번에 건너뛴다 (중복이 많을 때 O(n log n)). */ \
+    static __attribute__((unused)) void bbn_sort_rec_##name(T *a, int64_t n, int depth, const T *pred) {             \
+        while (n > 24) {                                                                                               \
+            if (depth-- == 0) {                                                                                        \
+                bbn_sort_heap_##name(a, n);                                                                            \
+                return;                                                                                                \
+            }                                                                                                          \
+            int64_t m = n / 2;                                                                                         \
+            T t;                                                                                                       \
+            if (LT(a[m], a[1])) { t = a[m]; a[m] = a[1]; a[1] = t; }                                                   \
+            if (LT(a[n - 1], a[m])) {                                                                                  \
+                t = a[m]; a[m] = a[n - 1]; a[n - 1] = t;                                                               \
+                if (LT(a[m], a[1])) { t = a[m]; a[m] = a[1]; a[1] = t; }                                               \
+            }                                                                                                          \
+            t = a[0]; a[0] = a[m]; a[m] = t;                                                                           \
+            T p = a[0];                                                                                                \
+            int64_t k = 1;                                                                                             \
+            if (pred && !LT(*pred, p)) {                                                                               \
+                for (int64_t i = 1; i < n; i++) {                                                                      \
+                    T x = a[i];                                                                                        \
+                    bool c = !LT(p, x);                                                                                \
+                    a[i] = a[k];                                                                                       \
+                    a[k] = x;                                                                                          \
+                    k += c;                                                                                            \
+                }                                                                                                      \
+                a += k;                                                                                                \
+                n -= k;                                                                                                \
+                continue;                                                                                              \
+            }                                                                                                          \
+            for (int64_t i = 1; i < n; i++) {                                                                          \
+                T x = a[i];                                                                                            \
+                bool c = LT(x, p);                                                                                     \
+                a[i] = a[k];                                                                                           \
+                a[k] = x;                                                                                              \
+                k += c;                                                                                                \
+            }                                                                                                          \
+            k--;                                                                                                       \
+            t = a[0]; a[0] = a[k]; a[k] = t;                                                                           \
+            /* a[0..k) < p, a[k] = p, a[k+1..n) >= p */                                                                \
+            if (k < n - k) {                                                                                           \
+                bbn_sort_rec_##name(a, k, depth, pred);                                                                \
+                pred = &a[k];                                                                                          \
+                a += k + 1;                                                                                            \
+                n -= k + 1;                                                                                            \
+            } else {                                                                                                   \
+                bbn_sort_rec_##name(a + k + 1, n - k - 1, depth, &a[k]);                                               \
+                n = k;                                                                                                 \
+            }                                                                                                          \
+        }                                                                                                              \
+        bbn_sort_ins_##name(a, n);                                                                                     \
+    }                                                                                                                  \
+    static __attribute__((unused)) void bbn_sort_##name(void *p, int64_t n) {                                        \
+        int depth = 0;                                                                                                 \
+        for (int64_t k = n; k > 1; k >>= 1) depth += 2;                                                                \
+        bbn_sort_rec_##name((T *)p, n, depth, NULL);                                                                         \
     }
-BBN_CMP(s8, int8_t)
-BBN_CMP(s16, int16_t)
-BBN_CMP(s32, int32_t)
-BBN_CMP(s64, int64_t)
-BBN_CMP(u8, uint8_t)
-BBN_CMP(u16, uint16_t)
-BBN_CMP(u32, uint32_t)
-BBN_CMP(u64, uint64_t)
-
-BBN_FN int bbn_cmp_f0(const void *pa, const void *pb) {
-    double a = *(const double *)pa, b = *(const double *)pb;
-    if (a != a) return b != b ? 0 : 1;
-    if (b != b) return -1;
-    return (a > b) - (a < b);
+#define BBN_LT_NUM(a, b) ((a) < (b))
+#define BBN_LT_F(a, b) ((b) != (b) ? (a) == (a) : (a) < (b))
+static inline bool bbn_lt_str(bbn_str a, bbn_str b) {
+    int64_t n = a.len < b.len ? a.len : b.len;
+    int c = n ? memcmp(a.ptr, b.ptr, (size_t)n) : 0;
+    return c ? c < 0 : a.len < b.len;
 }
-
-BBN_FN int bbn_cmp_str0(const void *pa, const void *pb) {
-    const bbn_str *a = pa, *b = pb;
-    int64_t n = a->len < b->len ? a->len : b->len;
-    int c = n ? memcmp(a->ptr, b->ptr, (size_t)n) : 0;
-    if (c) return c < 0 ? -1 : 1;
-    return (a->len > b->len) - (a->len < b->len);
-}
+#define BBN_LT_STR(a, b) bbn_lt_str((a), (b))
+BBN_SORT(s8, int8_t, BBN_LT_NUM)
+BBN_SORT(s16, int16_t, BBN_LT_NUM)
+BBN_SORT(s32, int32_t, BBN_LT_NUM)
+BBN_SORT(s64, int64_t, BBN_LT_NUM)
+BBN_SORT(u8, uint8_t, BBN_LT_NUM)
+BBN_SORT(u16, uint16_t, BBN_LT_NUM)
+BBN_SORT(u32, uint32_t, BBN_LT_NUM)
+BBN_SORT(u64, uint64_t, BBN_LT_NUM)
+BBN_SORT(f0, double, BBN_LT_F)
+BBN_SORT(str0, bbn_str, BBN_LT_STR)
 
 /* s.Append(x): 모자라면 두 배로 다시 할당한다. 리터럴(cap < 0)이면 먼저 힙으로 복사한다.
  * x가 s 자신의 버퍼를 가리켜도 된다 (s.Append(s)). */
@@ -170,19 +252,37 @@ BBN_FN void bbn_str_append(bbn_str *s, bbn_str x) {
 }
 
 /* s.Append(n): 정수를 10진 숫자로 바로 붙인다 (임시 문자열 없음) */
-BBN_FN void bbn_str_append_i(bbn_str *s, int64_t v) {
-    char buf[24];
-    int n = snprintf(buf, sizeof buf, "%lld", (long long)v);
-    bbn_str_append(s, (bbn_str){buf, n, -1});
-}
 BBN_FN void bbn_str_append_u(bbn_str *s, uint64_t v) {
-    char buf[24];
-    int n = snprintf(buf, sizeof buf, "%llu", (unsigned long long)v);
-    bbn_str_append(s, (bbn_str){buf, n, -1});
+    char buf[20];
+    int n = 0;
+    do {
+        buf[sizeof buf - 1 - n++] = (char)('0' + v % 10);
+        v /= 10;
+    } while (v);
+    bbn_str_append(s, (bbn_str){buf + sizeof buf - n, n, -1});
+}
+BBN_FN void bbn_str_append_i(bbn_str *s, int64_t v) {
+    if (v >= 0) {
+        bbn_str_append_u(s, (uint64_t)v);
+        return;
+    }
+    char buf[21];
+    uint64_t u = 0 - (uint64_t)v;
+    int n = 0;
+    do {
+        buf[sizeof buf - 1 - n++] = (char)('0' + u % 10);
+        u /= 10;
+    } while (u);
+    buf[sizeof buf - 1 - n++] = '-';
+    bbn_str_append(s, (bbn_str){buf + sizeof buf - n, n, -1});
 }
 
 /* s.AppendByte(b) */
 BBN_FN void bbn_str_append_byte(bbn_str *s, uint8_t b) {
+    if (s->cap > s->len) {
+        s->ptr[s->len++] = (char)b;
+        return;
+    }
     char c = (char)b;
     bbn_str_append(s, (bbn_str){&c, 1, -1});
 }

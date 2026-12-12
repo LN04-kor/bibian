@@ -1,0 +1,53 @@
+// 격자 BFS: 정수 배열 큐, 이웃 4방향, 거리 배열
+use std::io
+
+u64 Next(mut u64 s) {
+    s = s ^ (s << 13)
+    s = s ^ (s >> 7)
+    s = s ^ (s << 17)
+    return s
+}
+
+void Visit(mut int[] dist, mut int[] queue, bool[] wall, int to, int d) {
+    if (!wall[to] && dist[to] < 0) {
+        dist[to] = d
+        queue.Push(to)
+    }
+}
+
+void Main() {
+    int w = 3000
+    int h = 3000
+    u64 seed = 88172645463325252
+    bool[] wall = []
+    loop range(int i = 0 until w * h) {
+        wall.Push(Next(mut seed) % 100 < 30)
+    }
+    wall[0] = false
+    int[] dist = []
+    dist.Resize(w * h, -1)
+    int[] queue = []
+    queue.Push(0)
+    dist[0] = 0
+    int head = 0
+    loop (head < queue.Len()) {
+        int c = queue[head]
+        head = head + 1
+        int x = c % w
+        int y = c / w
+        int d = dist[c] + 1
+        if (x > 0) { Visit(mut dist, mut queue, wall, c - 1, d) }
+        if (x < w - 1) { Visit(mut dist, mut queue, wall, c + 1, d) }
+        if (y > 0) { Visit(mut dist, mut queue, wall, c - w, d) }
+        if (y < h - 1) { Visit(mut dist, mut queue, wall, c + w, d) }
+    }
+    int sum = 0
+    int far = 0
+    loop range(int i = 0 until w * h) {
+        if (dist[i] > 0) {
+            sum = sum + dist[i]
+            far = Max(far, dist[i])
+        }
+    }
+    io::PrintLn(queue.Len(), " ", far, " ", sum)
+}

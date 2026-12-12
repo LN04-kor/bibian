@@ -273,7 +273,7 @@ BBN_FN bool bbn_std_fs_ListDir(const char *bbn_where, bbn_arr *bbn_out, bbn_str 
     }
     closedir(d);
 #endif
-    if (out.len > 1) qsort(out.ptr, (size_t)out.len, sizeof(bbn_str), bbn_cmp_str0);
+    if (out.len > 1) bbn_sort_str0(out.ptr, out.len);
     *bbn_out = out;
     return true;
 }

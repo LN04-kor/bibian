@@ -1,0 +1,10 @@
+// 정수 연산 반복: 곱셈·덧셈·나머지 (오버플로 검사 비용이 드러나는 곳)
+use std::io
+
+void Main() {
+    int acc = 1
+    loop range(int i = 0 until 200000000) {
+        acc = (acc * 31 + i) % 1000000007
+    }
+    io::PrintLn(acc)
+}

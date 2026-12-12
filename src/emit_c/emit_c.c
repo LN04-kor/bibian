@@ -582,10 +582,8 @@ static void emit_call(Emit *e, const IrInst *in) {
         } else if (strcmp(m, "Sort") == 0) {
             TypeId et = ti(e, in->recv.type)->elem;
             const char *cmp = et == T_STR ? "str" : et == T_FLOAT ? "f" : is_signed(et) ? "s" : "u";
-            Buf ty = {0};
-            line(e, "if ((%s).len > 1) qsort((%s).ptr, (size_t)(%s).len, sizeof(%s), bbn_cmp_%s%u);", r.data, r.data,
-                 r.data, ts(e, et, &ty), cmp, et == T_STR || et == T_FLOAT ? 0u : int_bits(et));
-            buf_free(&ty);
+            line(e, "if ((%s).len > 1) bbn_sort_%s%u((%s).ptr, (%s).len);", r.data, cmp,
+                 et == T_STR || et == T_FLOAT ? 0u : int_bits(et), r.data, r.data);
         } else if (strcmp(m, "Pop") == 0) {
             TypeId et = ti(e, in->recv.type)->elem;
             Buf ty = {0}, d = {0};

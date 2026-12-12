@@ -34,6 +34,16 @@ hello.bbn:5:17: error[R0002]: unknown name 'cout'; did you mean 'count'?
 | `O` | 소유권 | 이동한 값 사용, 빌린 값 수정 |
 | `W` | 경고 | 불필요한 복사 |
 
+### 어떤 오류가 보이나 (우선순위)
+
+오류가 여러 개일 때 무엇을 보여 줄지는 다음 규칙으로 정해져 있어서, 같은 코드는 언제나 같은 오류를 같은 순서로 냅니다.
+
+1. **앞 단계가 먼저입니다.** `L` → `P` → `R` → `T` → `O` 순서로 검사하고, 한 단계에 오류가 있으면 다음 단계는 검사하지 않습니다. 앞 단계 오류를 고치면 뒤 단계 오류가 새로 나타날 수 있습니다.
+2. **줄 순서로 보입니다.** 파일 안에서 위에서 아래로, 여러 파일이면 불러온 순서대로입니다.
+3. **한 줄에는 오류 하나만 보입니다.** 그 줄에서 컴파일러가 가장 먼저 찾은 오류입니다. 안쪽 식을 먼저 검사하므로 보통 원인이 남고, 그 결과로 생긴 바깥 오류는 숨습니다. 그 오류를 고치면 같은 줄의 다음 오류가 보입니다.
+4. **최대 50줄까지 보입니다.** 넘으면 마지막에 `bbnc: N more error lines not shown`이 붙습니다.
+5. 경고는 숨기지 않습니다.
+
 `bbnc`의 종료 코드: 0 성공, 1 컴파일 오류 (또는 C 컴파일러 문제), 2 명령을 잘못 씀.
 만든 프로그램의 종료 코드: 0 정상, 1 `Main`이 `Fail`을 돌려줌, 101 실행 중 오류.
 
@@ -51,7 +61,6 @@ void Main() {
 
 ```text
 example.bbn:4:17: error[L0001]: unexpected character U+201C; names use only ASCII letters, digits and '_'
-example.bbn:4:23: error[L0001]: unexpected character U+201D; names use only ASCII letters, digits and '_'
 ```
 
 `“ ”`는 워드나 macOS 텍스트 편집기가 자동으로 바꾼 따옴표입니다. 일반 텍스트 편집기(VS Code, 메모장)에서 `"`로 다시 씁니다.
@@ -202,10 +211,10 @@ void Main() {
 ```
 
 ```text
-example.bbn:4:13: error[T0010]: 'ToType' from 'str' to 'int' can fail when the text is not a number; write 'try ToType(...) or <value>', or assign it with 'x = try ToType(...) or (str why) { }'
+example.bbn:4:13: error[T0010]: 'ToType' from 'str' to 'int' can fail when the text is not a number; write 'try ToType(...) or <value>', or 'try ToType(...) or (str why) { return }'
 ```
 
-선언에서는 `int n = try ToType(s, int) or 0`처럼 기본값을 주거나, 선언한 뒤 `n = try ToType(s, int) or (str why) { ... }`로 대입합니다.
+선언에서는 `int n = try ToType(s, int) or 0`처럼 기본값을 주거나, `int n = try ToType(s, int) or (str why) { return }`처럼 반드시 빠져나가는 블록을 씁니다.
 
 ### 새 값을 받을 때 <- 빠짐 — T0023, T0029
 
@@ -283,20 +292,19 @@ void Main() {
 ```
 
 ```text
-example.bbn:2:5: error[O0010]: 'xs' is borrowed and cannot be modified; take ownership with 'int[] xs <-'
+example.bbn:2:5: error[O0010]: 'xs' is borrowed and cannot be modified; declare it 'mut int[] xs' to change the caller's value, or take ownership with 'int[] xs <-'
 ```
 
-표시 없는 매개변수는 읽기 전용입니다. 바꾸려면 이동으로 받고 돌려줍니다.
+표시 없는 매개변수는 읽기 전용입니다. 부른 쪽의 값을 그 자리에서 바꾸려면 `mut` 매개변수로 받고, 호출에도 `mut`을 씁니다.
 
 ```bbn
-int[] Add(int[] xs <-) {
+void Add(mut int[] xs) {
     xs.Push(1)
-    return xs
 }
 
 void Main() {
     int[] a = []
-    a <- Add(<-a)
+    Add(mut a)
 }
 ```
 
@@ -464,7 +472,7 @@ example.bbn:5:13: warning[W0001]: 'b' is a deep copy that is never modified; use
 
 | 코드 | 뜻 | 고치는 법 |
 |---|---|---|
-| R0001 | 이미 있는 이름 | 다른 이름을 씁니다. 안쪽 블록에서 바깥 이름을 가리는 것도 안 됩니다. 같은 `use`를 두 번 쓰지 않습니다. |
+| R0001 | 이미 있는 이름 | 다른 이름을 씁니다. 안쪽 블록에서 바깥 이름을 가리는 것도 안 됩니다. 구조체의 필드·메서드는 메서드 안에서 `self.` 없이 쓰이므로 같은 파일의 함수·상수·타입과 이름이 같을 수 없습니다. 같은 `use`를 두 번 쓰지 않습니다. |
 | R0002 | 모르는 이름 | 오타를 고칩니다(비슷한 이름을 알려 줍니다). 라이브러리 함수면 `use`를 더하고 `io::PrintLn(...)`처럼 라이브러리 이름을 붙여 부릅니다. 0.0.4 전의 `ToInt(x)`, `ToStr(x)`는 `ToType(x, int)`, `ToType(x, str)`로 씁니다. |
 | R0003 | `Main`이 없음 | `void Main() { }`을 더합니다. |
 | R0004 | 모르는 타입 | 타입 이름을 고칩니다. `ToType`의 두 번째 인자에는 `int`처럼 타입 이름을 씁니다. |
@@ -476,14 +484,14 @@ example.bbn:5:13: warning[W0001]: 'b' is a deep copy that is never modified; use
 | R0012 | 라이브러리에 없는 함수·구조체·상수 | 이름을 확인합니다 ([GRAMMAR.md 14절](GRAMMAR.md#14-표준-라이브러리)). |
 | R0013 | `use ... { }` 목록에 없는 함수 | 목록에 더하거나 목록을 지웁니다. |
 | R0015 | 옛 표기 `io.F(...)` | `io::F(...)`로 씁니다. |
-| R0016 | `use` 하지 않은 라이브러리를 씀 | 맨 위에 `use std::이름` 또는 내 파일이면 `use "이름.bbn"`을 더합니다. |
+| R0016 | `use` 하지 않은 라이브러리를 씀 (또는 `as`로 바꾼 이름 대신 원래 이름을 씀) | 맨 위에 `use std::이름` 또는 내 파일이면 `use "이름.bbn"`을 더합니다. `as t`로 바꿨으면 `t::`로 씁니다. |
 | R0017 | 가져올 파일을 읽을 수 없음 | 파일 이름을 확인합니다. 경로는 `use`를 쓴 파일이 있는 폴더 기준입니다. |
-| R0018 | 라이브러리 이름이 될 수 없는 파일 이름 (`my-lib.bbn`) | 파일 이름을 영문, 숫자, `_`로 바꿉니다 (`my_lib.bbn`). |
+| R0018 | 라이브러리 이름이 될 수 없는 파일 이름 (`my-lib.bbn`) | 파일 이름을 영문, 숫자, `_`로 바꾸거나 (`my_lib.bbn`), `use "my-lib.bbn" as lib`처럼 이름을 붙입니다. |
 | R0019 | 경로 형식이 틀림 (절대 경로, `\`, `.bbn`이 아님) | `lib/geo.bbn`처럼 `/`로 쓴 상대 경로를 씁니다. |
 | R0020 | 가져온 파일의 `pub`이 아닌 이름을 씀 | 그 파일에서 선언 앞에 `pub`을 붙이거나 `pubSOF` … `pubEOF` 사이로 옮깁니다. |
 | R0021 | 파일끼리 서로 가져옴 | 함께 쓰는 부분을 세 번째 파일로 옮깁니다. |
 | R0022 | 가져온 파일에 `Main`이 있음 | `Main`을 지우거나, 그 파일을 직접 실행합니다. |
-| R0023 | 한 파일에서 같은 라이브러리 이름을 두 번 씀 (`a/geo.bbn`과 `b/geo.bbn`, 또는 `std::io`와 `io.bbn`) | 파일 이름 하나를 바꿉니다. |
+| R0023 | 한 파일에서 같은 라이브러리 이름을 두 번 씀 (`a/geo.bbn`과 `b/geo.bbn`, 또는 `std::io`와 `io.bbn`) | 하나에 `as`로 다른 이름을 붙입니다 (`use "b/geo.bbn" as geo2`). |
 | R0024 | `pub` 함수·구조체가 숨긴 구조체나 enum을 드러냄 | 그 구조체나 enum에도 `pub`을 붙입니다. |
 | R0025 | enum에 없는 값 (`Color.Purple`) | 값 이름을 고칩니다(비슷한 이름을 알려 줍니다). |
 
@@ -505,7 +513,7 @@ example.bbn:5:13: warning[W0001]: 'b' is a deep copy that is never modified; use
 | T0012 | 구조체 리터럴에 필드가 빠짐 | 모든 필드를 줍니다. |
 | T0013 | 같은 필드를 두 번 줌 | 하나를 지웁니다. |
 | T0014 | `or` 없는 `try`는 `\| Fail` 함수 안에서만 | 함수를 `T \| Fail`로 바꾸거나 `or`를 붙입니다. |
-| T0015 | `or { }`나 `or (str why) { }`를 식 중간에 씀 | 문장이나 대입에서만 씁니다. 선언에는 `or 값`을 씁니다. |
+| T0015 | `or { }`나 `or (str why) { }`를 식 중간에 씀 | 문장, 대입, 선언의 값 전체로만 씁니다. 식 중간에는 `or 값`을 씁니다. |
 | T0016 | 식 하나에 `try` 둘 이상 | 변수로 나눠 한 줄에 하나씩. |
 | T0017 | `\| Fail`이 아닌 함수에서 `Fail` 반환 | 반환 타입에 `\| Fail`을 붙입니다. |
 | T0018 | 어떤 경로에서 `return`이 없음 | 함수 끝에 `return`을 더합니다. |
@@ -520,13 +528,16 @@ example.bbn:5:13: warning[W0001]: 'b' is a deep copy that is never modified; use
 | T0027 | 반복 변수에 대입 | 반복 변수는 읽기 전용입니다. 다른 변수를 씁니다. |
 | T0028 | 구조체가 자기 자신을 담음 | 배열로 담습니다: `S[] children`. |
 | T0029 | 소유 값을 돌려주는 호출의 결과를 버림 | `<-`로 받습니다. |
-| T0030 | `match`에 enum이 아닌 값을 줌 | `match`는 enum 값만 받습니다. 숫자는 `if`로 나눕니다. |
-| T0031 | `match` 갈래의 값이 그 enum에 없음 | 값 이름을 고칩니다. |
+| T0030 | `match`에 enum도 정수도 아닌 값을 줌 | `match`는 enum과 정수 값만 받습니다. `str`, `float`, `bool`은 `if`로 나눕니다. |
+| T0031 | `match` 갈래의 값이 그 enum에 없음, 또는 enum `match`에 숫자를 씀 | 값 이름을 고칩니다. |
 | T0032 | 같은 값을 두 갈래에서 다룸 | 하나를 지웁니다. |
 | T0033 | `match`가 다루지 않는 값이 있음 | 빠진 값의 갈래를 더하거나 `else { }`를 더합니다. |
 | T0034 | 상수가 될 수 없는 타입이나 값 (함수 호출, 배열) | 리터럴, 다른 상수, enum 값, 연산자로만 계산합니다. 타입은 숫자, `bool`, `str`, enum. |
 | T0035 | 상수가 서로를 참조함 (또는 1000개를 넘는 사슬) | 순환을 끊습니다. 긴 사슬은 앞에서부터 차례로 선언합니다. |
 | T0036 | 상수 계산이 넘치거나 0으로 나눔, 밀기 횟수가 범위 밖 | 값을 고치거나 더 큰 타입을 씁니다. |
+| T0037 | 선언의 `or { }` 블록이 끝까지 흘러갈 수 있음 | 블록 끝에 `return`, `break`, `continue`, `os::Exit` 중 하나를 둡니다. 계속하려면 먼저 선언한 뒤 대입합니다. |
+| T0038 | 정수 `match`에 `else`가 없음 | 맨 끝에 `else { }`를 더합니다. |
+| T0039 | 정수 `match`의 갈래 값이 숫자·문자·const가 아님 (변수 등) | 리터럴이나 `const`를 쓰거나, `if`로 나눕니다. |
 
 ### O: 소유권
 
@@ -540,11 +551,16 @@ example.bbn:5:13: warning[W0001]: 'b' is a deep copy that is never modified; use
 | O0006 | 옮길 수 없는 것에 `<-` | 먼저 변수에 담은 뒤 옮깁니다. 리터럴에는 `<-`를 쓰지 않습니다. |
 | O0007 | `=` 없이 복사가 일어나는 자리 | 옮기려면 `<-n`, 복사하려면 먼저 `T c = n`. |
 | O0008 | 소유하지 않는 값에 `<-` (리터럴 칸, `Push`) | `<-`를 지웁니다. |
-| O0010 | 빌린 매개변수를 바꿈 | `T x <-`로 받아 바꾼 뒤 돌려줍니다. `int`도 지역 변수에 복사해 바꿉니다. |
+| O0010 | 빌린 매개변수를 바꿈 | `mut T x`로 받고 `F(mut a)`로 부릅니다. 또는 `T x <-`로 받아 바꾼 뒤 돌려줍니다. |
 | O0011 | 빌린 값, 필드, 원소를 그대로 반환 | `T c = x.f` 뒤 `return c`. |
-| O0012 | 빌린 값을 옮기거나 해제 | 이동 매개변수(`T x <-`)로 받습니다. |
+| O0012 | 빌린 값(`mut` 매개변수 포함)을 옮기거나 해제 | 이동 매개변수(`T x <-`)로 받습니다. |
 | O0013 | `mut` 아닌 메서드에서 필드를 바꿈 | 메서드를 `mut`으로 선언합니다. |
 | O0020 | 이동 인자를 바꾼 뒤 실패할 수 있음 | `Fail`을 돌려줄 수 있는 검사를 값을 바꾸기 전에 합니다. |
+| O0021 | `mut` 매개변수를 옮김 (`T y <- x`) | 부른 쪽이 주인입니다. `T y = x`로 복사합니다. |
+| O0022 | `mut` 매개변수에 `mut` 없이 넘김 | 호출에 `F(mut a)`처럼 씁니다. |
+| O0023 | `mut`이 아닌 매개변수에 `mut`을 붙임 | `mut`을 지웁니다. |
+| O0024 | `mut`으로 넘길 수 없는 값 (리터럴, 호출 결과, const, 식) | 변수, 필드, 원소를 넘깁니다. |
+| O0025 | `mut`으로 넘긴 값에 다른 인자(또는 받는 값)로도 닿음 (`F(mut a, a)`, `F(mut xs[0], xs[1])`) | 한 번만 넘기거나 다른 쪽을 먼저 복사합니다. 메서드 안에서 형제 메서드에 필드를 `mut`으로 넘길 수 없습니다. |
 
 ### W: 경고
 

@@ -27,6 +27,7 @@ typedef struct {
     Buf names[4];
     int name_ring;
     ConstValue *consts;   /* DeclId → const 값 */
+    uint64_t *case_value; /* NodeId → 정수 match 갈래 값 */
     int const_depth;      /* 계산 중인 const 사슬 길이 (재귀가 스택을 넘지 않게) */
     uint8_t *const_state; /* DeclId → 0 아직, 1 계산 중(순환 확인), 2 끝 */
 } Checker;
@@ -848,12 +849,77 @@ static void expr_stmt(Checker *c, NodeId value) {
 }
 
 /* match (x) { ... }: x는 enum, 갈래 값은 그 enum의 값, 겹치지 않고 빠짐없이 (else가 있으면 나머지) */
+static bool const_eval(Checker *c, NodeId e, ConstValue *out);
+
+/* 정수 match: 갈래 값은 리터럴이나 const (C switch의 case가 된다). 모든 값을 늘어놓을 수 없으므로 else가 반드시 있다 */
+static void int_match(Checker *c, NodeId id, TypeId t) {
+    const Node *n = nd(c, id);
+    NodeId else_arm = 0;
+    struct { uint64_t bits; NodeId at; } *seen = NULL;
+    size_t nseen = 0, cap = 0;
+    for (uint32_t i = 0; i < n->count; i++) {
+        NodeId arm = ast_child(c->ast, n, i);
+        const Node *a = nd(c, arm);
+        if (a->flags & ARM_ELSE) else_arm = arm;
+        for (uint32_t j = 0; j < a->count; j++) {
+            NodeId v = ast_child(c->ast, a, j);
+            const Node *vn = nd(c, v);
+            if (vn->kind == N_NAME && !vn->a && !decl_of(c, v)) {
+                diag_error(c->diags, vn->span, "T0039",
+                           "'%s' is not a constant; a case of 'match' on '%s' is a number, a character like 'a', or a const",
+                           sym(c, vn->name), ts(c, t));
+                continue;
+            }
+            if (vn->kind == N_NAME && vn->a && !decl_of(c, v)) continue; /* geo::X: 이름 해석이 이미 알렸다 */
+            if (check(c, v, t) == T_ERROR) continue;
+            ConstValue cv;
+            if (!const_eval(c, v, &cv)) {
+                diag_error(c->diags, vn->span, "T0039",
+                           "a case of 'match' on '%s' must be a number, a character like 'a', or a const", ts(c, t));
+                continue;
+            }
+            uint64_t bits = cv.bits;
+            c->case_value[v] = bits;
+            size_t k = 0;
+            while (k < nseen && seen[k].bits != bits) k++;
+            if (k < nseen) {
+                uint32_t line, col;
+                source_line_col(c->sm, nd(c, seen[k].at)->span, &line, &col);
+                if (type_is_unsigned(t))
+                    diag_error(c->diags, vn->span, "T0032", "%llu is already handled at %u:%u", (unsigned long long)bits,
+                               line, col);
+                else
+                    diag_error(c->diags, vn->span, "T0032", "%lld is already handled at %u:%u", (long long)(int64_t)bits,
+                               line, col);
+                continue;
+            }
+            if (nseen == cap) {
+                cap = cap ? cap * 2 : 16;
+                seen = bbn_realloc(seen, cap * sizeof *seen);
+            }
+            seen[nseen].bits = bits;
+            seen[nseen].at = v;
+            nseen++;
+        }
+        stmt(c, a->b);
+    }
+    if (!else_arm)
+        diag_error(c->diags, n->span, "T0038", "'match' on '%s' needs an 'else' case; numbers cannot all be listed",
+                   ts(c, t));
+    free(seen);
+}
+
 static void match_stmt(Checker *c, NodeId id) {
     const Node *n = nd(c, id);
     TypeId t = expr(c, n->a, 0, 0);
     bool ok = t != T_ERROR;
+    if (ok && type_is_integer(t)) {
+        int_match(c, id, t);
+        return;
+    }
     if (ok && kind_of(c, t) != TY_ENUM) {
-        diag_error(c->diags, nd(c, n->a)->span, "T0030", "'match' takes an enum value, but this is '%s'", ts(c, t));
+        diag_error(c->diags, nd(c, n->a)->span, "T0030", "'match' takes an enum or an integer value, but this is '%s'",
+                   ts(c, t));
         ok = false;
     }
     DeclId en = ok ? type_info(&c->tt, t)->decl : 0;
@@ -867,6 +933,11 @@ static void match_stmt(Checker *c, NodeId id) {
         if (a->flags & ARM_ELSE) else_arm = arm;
         for (uint32_t j = 0; ok && j < a->count; j++) {
             const Node *v = nd(c, ast_child(c->ast, a, j));
+            if (v->kind != N_NAME || v->a) {
+                diag_error(c->diags, v->span, "T0031", "a case of 'match' on enum '%s' is one of its value names, like '%s'",
+                           ts(c, t), sym(c, decl(c, resolved_members(c->res, en, &nv)[0])->name));
+                continue;
+            }
             int k = resolved_enum_index(c->res, en, v->name);
             if (k < 0) {
                 diag_error(c->diags, v->span, "T0031", "enum '%s' has no value '%s'", ts(c, t), sym(c, v->name));
@@ -1334,6 +1405,7 @@ Typed *types_file(Arena *arena, const Ast *ast, const Resolved *res, const Sourc
     c.expr_type = arena_alloc(arena, ast->node_count * sizeof *c.expr_type);
     c.decl_type = arena_alloc(arena, res->decl_count * sizeof *c.decl_type);
     c.callee = arena_alloc(arena, ast->node_count * sizeof *c.callee);
+    c.case_value = arena_alloc(arena, ast->node_count * sizeof *c.case_value);
     type_table_init(&c.tt, res, in, intern(in, "Drop", 4));
     c.tt.decl_type = c.decl_type;
 
@@ -1345,7 +1417,7 @@ Typed *types_file(Arena *arena, const Ast *ast, const Resolved *res, const Sourc
         ConstValue v;
         if (res->decls[d].kind == D_CONST) const_decl_value(&c, d, &v);
     }
-    free(c.const_state);
+    /* const_state는 함수 검사가 끝난 뒤 푼다: 정수 match 갈래의 const 값을 읽는다 (모두 계산이 끝나 상태 2) */
     const Node *file = ast_node(ast, ast->root);
     for (uint32_t i = 0; i < file->count; i++) {
         NodeId it = ast_child(ast, file, i);
@@ -1382,6 +1454,7 @@ Typed *types_file(Arena *arena, const Ast *ast, const Resolved *res, const Sourc
     }
     type_table_free(&c.tt);
     for (int i = 0; i < 4; i++) buf_free(&c.names[i]);
+    free(c.const_state);
 
     Typed *t = arena_alloc(arena, sizeof *t);
     t->table = tt;
@@ -1389,6 +1462,7 @@ Typed *types_file(Arena *arena, const Ast *ast, const Resolved *res, const Sourc
     t->decl_type = c.decl_type;
     t->callee = c.callee;
     t->consts = c.consts;
+    t->case_value = c.case_value;
     t->node_count = ast->node_count;
     t->decl_count = res->decl_count;
     return t;
@@ -1396,6 +1470,10 @@ Typed *types_file(Arena *arena, const Ast *ast, const Resolved *res, const Sourc
 
 TypeId typed_expr(const Typed *t, NodeId node) {
     return node < t->node_count ? t->expr_type[node] : T_ERROR;
+}
+
+uint64_t typed_case_value(const Typed *t, NodeId node) {
+    return node < t->node_count ? t->case_value[node] : 0;
 }
 
 const ConstValue *typed_const(const Typed *t, DeclId d) {

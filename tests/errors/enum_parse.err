@@ -3,6 +3,6 @@ enum_parse.bbn:2:14: error[P0028]: expected ',' between enum values
 enum_parse.bbn:6:9: error[P0029]: 'else' must be the last case of 'match'
 enum_parse.bbn:8:17: error[P0029]: 'match' needs at least one case
 enum_parse.bbn:10:17: error[P0029]: put each case of 'match' on its own line
-enum_parse.bbn:13:9: error[P0029]: expected a value name or 'else' in 'match', like 'Red { }'
+enum_parse.bbn:13:9: error[P0029]: expected a value, a number or 'else' in 'match', like 'Red { }' or '1 { }'
 enum_parse.bbn:15:11: error[P0003]: expected '(' after 'match'
 exit: 1

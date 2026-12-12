@@ -1,0 +1,11 @@
+match_int.bbn:7:5: error[T0038]: 'match' on 'int' needs an 'else' case; numbers cannot all be listed
+match_int.bbn:9:12: error[T0032]: 1 is already handled at 8:9
+match_int.bbn:10:9: error[T0039]: 'k' is not a constant; a case of 'match' on 'int' is a number, a character like 'a', or a const
+match_int.bbn:11:9: error[T0039]: 'Red' is not a constant; a case of 'match' on 'int' is a number, a character like 'a', or a const
+match_int.bbn:12:9: error[T0001]: cannot use 'u8' as 'int'; convert with 'ToType('a', int)'
+match_int.bbn:16:9: error[T0002]: integer literal 300 does not fit in 'u8' (0 to 255)
+match_int.bbn:17:9: error[T0003]: operator '-' cannot be used on 'u8'
+match_int.bbn:22:9: error[T0031]: a case of 'match' on enum 'Color' is one of its value names, like 'Red'
+match_int.bbn:26:12: error[T0030]: 'match' takes an enum or an integer value, but this is 'str'
+match_int.bbn:31:9: error[T0001]: cannot use 'float' as 'int'; convert with 'ToType(1.5, int)'
+exit: 1

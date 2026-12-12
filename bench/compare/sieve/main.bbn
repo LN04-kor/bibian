@@ -1,0 +1,20 @@
+// 에라토스테네스의 체: bool 배열 순회와 쓰기 (경계 검사 비용)
+use std::io
+
+void Main() {
+    int n = 50000000
+    bool[] composite = []
+    composite.Resize(n + 1, false)
+    int count = 0
+    loop range(int i = 2 until n + 1) {
+        if (!composite[i]) {
+            count = count + 1
+            int j = i * i
+            loop (j <= n) {
+                composite[j] = true
+                j = j + i
+            }
+        }
+    }
+    io::PrintLn(count)
+}

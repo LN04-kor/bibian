@@ -1,0 +1,41 @@
+// 구조체 배열 갱신: 필드 읽기·쓰기, mut 메서드
+use std::io
+
+struct Particle {
+    int x
+    int y
+    int vx
+    int vy
+
+    mut void Step(int size) {
+        x = x + vx
+        y = y + vy
+        if (x < 0 || x >= size) {
+            vx = -vx
+            x = x + vx + vx
+        }
+        if (y < 0 || y >= size) {
+            vy = -vy
+            y = y + vy + vy
+        }
+    }
+}
+
+void Main() {
+    int n = 1000000
+    int size = 10000
+    Particle[] ps = []
+    loop range(int i = 0 until n) {
+        ps.Push(Particle{x: (i * 7919) % size, y: (i * 104729) % size, vx: i % 7 - 3, vy: i % 5 - 2})
+    }
+    loop range(int t = 0 until 200) {
+        loop range(int i = 0 until n) {
+            ps[i].Step(size)
+        }
+    }
+    int sum = 0
+    loop range(int i = 0 until n) {
+        sum = sum + ps[i].x * 3 + ps[i].y
+    }
+    io::PrintLn(sum)
+}

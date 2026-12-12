@@ -1,0 +1,29 @@
+// 실수 연산: 망델브로 집합 점 세기
+use std::io
+
+void Main() {
+    int size = 1600
+    int maxIter = 200
+    int inside = 0
+    int total = 0
+    loop range(int py = 0 until size) {
+        float ci = ToType(py, float) * 3.0 / ToType(size, float) - 1.5
+        loop range(int px = 0 until size) {
+            float cr = ToType(px, float) * 3.0 / ToType(size, float) - 2.0
+            float zr = 0.0
+            float zi = 0.0
+            int k = 0
+            loop (k < maxIter && zr * zr + zi * zi <= 4.0) {
+                float t = zr * zr - zi * zi + cr
+                zi = 2.0 * zr * zi + ci
+                zr = t
+                k = k + 1
+            }
+            total = total + k
+            if (k == maxIter) {
+                inside = inside + 1
+            }
+        }
+    }
+    io::PrintLn(inside, " ", total)
+}

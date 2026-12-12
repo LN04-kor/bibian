@@ -1,0 +1,31 @@
+// 파일 읽기 + 바이트 훑기: 줄·단어 수와 가장 긴 단어
+use std::io
+use std::fs { ReadFile }
+
+void | Fail Main() {
+    str text <- try fs::ReadFile("input.txt")
+    int lines = 0
+    int words = 0
+    int longest = 0
+    int cur = 0
+    loop range(int i = 0 until text.ByteLen()) {
+        u8 c = text.ByteAt(i)
+        if (c == ' ' || c == '\n' || c == '\t' || c == '\r') {
+            if (c == '\n') {
+                lines = lines + 1
+            }
+            if (cur > 0) {
+                words = words + 1
+                longest = Max(longest, cur)
+                cur = 0
+            }
+        } else {
+            cur = cur + 1
+        }
+    }
+    if (cur > 0) {
+        words = words + 1
+        longest = Max(longest, cur)
+    }
+    io::PrintLn(lines, " ", words, " ", longest)
+}

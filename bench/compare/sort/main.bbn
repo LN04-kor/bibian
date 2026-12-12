@@ -1,0 +1,26 @@
+// 난수 생성 + 정수 배열 정렬
+use std::io
+
+u64 Next(mut u64 s) {
+    s = s ^ (s << 13)
+    s = s ^ (s >> 7)
+    s = s ^ (s << 17)
+    return s
+}
+
+void Main() {
+    u64 seed = 88172645463325252
+    int n = 5000000
+    int[] xs = []
+    loop range(int i = 0 until n) {
+        xs.Push(ToType(Next(mut seed) % 1000000000, int))
+    }
+    xs.Sort()
+    int check = 0
+    loop range(int i = 0 until n) {
+        if (i % 1000 == 0) {
+            check = (check + xs[i]) % 1000000007
+        }
+    }
+    io::PrintLn(xs[0], " ", xs[n - 1], " ", check)
+}

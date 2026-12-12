@@ -1,0 +1,15 @@
+// 문자열 붙이기: 정수와 바이트를 한 버퍼에 이어 붙이고 훑기
+use std::io
+
+void Main() {
+    str s = ""
+    loop range(int i = 0 until 20000000) {
+        s.Append(i)
+        s.AppendByte(',')
+    }
+    int sum = 0
+    loop range(int i = 0 until s.ByteLen()) {
+        sum = sum + ToType(s.ByteAt(i), int)
+    }
+    io::PrintLn(s.ByteLen(), " ", sum)
+}

@@ -169,6 +169,18 @@ BBN_FN void bbn_str_append(bbn_str *s, bbn_str x) {
     s->len = need;
 }
 
+/* s.Append(n): 정수를 10진 숫자로 바로 붙인다 (임시 문자열 없음) */
+BBN_FN void bbn_str_append_i(bbn_str *s, int64_t v) {
+    char buf[24];
+    int n = snprintf(buf, sizeof buf, "%lld", (long long)v);
+    bbn_str_append(s, (bbn_str){buf, n, -1});
+}
+BBN_FN void bbn_str_append_u(bbn_str *s, uint64_t v) {
+    char buf[24];
+    int n = snprintf(buf, sizeof buf, "%llu", (unsigned long long)v);
+    bbn_str_append(s, (bbn_str){buf, n, -1});
+}
+
 /* s.AppendByte(b) */
 BBN_FN void bbn_str_append_byte(bbn_str *s, uint8_t b) {
     char c = (char)b;

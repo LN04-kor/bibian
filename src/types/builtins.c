@@ -66,7 +66,7 @@ bool builtin_method(TypeTable *tt, TypeId recv, const char *name, BuiltinMethod 
             *out = (BuiltinMethod){T_INT, 0, 0, 0};
             return true;
         }
-        if (strcmp(name, "Append") == 0) { /* mut: 받는 문자열 끝에 붙인다. 인자는 빌린다 */
+        if (strcmp(name, "Append") == 0) { /* mut: 받는 문자열 끝에 붙인다. 인자는 빌린다. 정수도 받는다 (check.c method_call) */
             *out = (BuiltinMethod){T_VOID, 1, T_STR, 0};
             return true;
         }

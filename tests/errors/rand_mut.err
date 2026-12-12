@@ -1,0 +1,3 @@
+rand_mut.bbn:5:23: error[O0022]: parameter 'state' is 'mut' and changes the argument; write 'mut r'
+rand_mut.bbn:6:27: error[O0024]: 'mut' needs a variable, field or element that can be changed
+exit: 1

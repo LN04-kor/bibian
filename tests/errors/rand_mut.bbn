@@ -1,0 +1,7 @@
+// std 함수의 mut 매개변수도 호출 쪽에 mut이 필요하고, 바꿀 수 있는 자리만 넘긴다
+use std::rand
+void Main() {
+    u64 r = rand::Seed(1)
+    int a = rand::Int(r, 0, 3)
+    int b = rand::Int(mut 5, 0, 3)
+}

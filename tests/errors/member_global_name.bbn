@@ -1,0 +1,17 @@
+// 멤버(필드·메서드)와 전역 이름이 겹치면 이유를 알려 준다
+struct Pack {
+    int count
+    bool Valid() { return count >= 0 }
+}
+
+bool Valid(Pack bag) { return bag.count >= 0 }
+
+const int LIMIT = 3
+
+struct Box {
+    int LIMIT
+    int count
+    int count
+}
+
+void Main() {}

@@ -1,0 +1,4 @@
+member_global_name.bbn:4:10: error[R0001]: 'Valid' is already a top-level function at 7:6; members are used without 'self.' inside methods, so they cannot share a name with top-level names; rename one of them
+member_global_name.bbn:12:9: error[R0001]: 'LIMIT' is already a top-level constant at 9:11; members are used without 'self.' inside methods, so they cannot share a name with top-level names; rename one of them
+member_global_name.bbn:14:9: error[R0001]: 'count' is already declared at 13:9; choose another name
+exit: 1

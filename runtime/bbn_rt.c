@@ -303,20 +303,23 @@ BBN_FN void *bbn_index(bbn_arr *a, int64_t i, size_t size, const char *where) {
     return (char *)a->ptr + (size_t)i * size;
 }
 
-BBN_FN void bbn_arr_push(bbn_arr *a, const void *v, size_t size) {
-    if (a->len == a->cap) {
-        int64_t cap = a->cap ? a->cap * 2 : 4;
-        if ((uint64_t)cap > (uint64_t)PTRDIFF_MAX / size) bbn_oom();
-        void *p = realloc(a->ptr, (size_t)cap * size);
-        if (!p) bbn_oom();
-        a->ptr = p;
-        a->cap = cap;
-    }
+/* 자리가 모자랄 때만 부르는 느린 길: 두 배로 늘린다 */
+__attribute__((noinline, unused)) static void bbn_arr_grow(bbn_arr *a, size_t size) {
+    int64_t cap = a->cap ? a->cap * 2 : 4;
+    if ((uint64_t)cap > (uint64_t)PTRDIFF_MAX / size) bbn_oom();
+    void *p = realloc(a->ptr, (size_t)cap * size);
+    if (!p) bbn_oom();
+    a->ptr = p;
+    a->cap = cap;
+}
+
+/* xs.Push(v): 빠른 길은 그 자리에 펼친다 (size가 상수라 memcpy가 저장 한 번이 된다) */
+__attribute__((always_inline, unused)) static inline void bbn_arr_push(bbn_arr *a, const void *v, size_t size) {
+    if (__builtin_expect(a->len == a->cap, 0)) bbn_arr_grow(a, size);
     memcpy((char *)a->ptr + (size_t)a->len * size, v, size);
     a->len++;
 }
 
-/* 용량을 n 이상으로 (길이는 그대로) */
 BBN_FN void bbn_arr_reserve(bbn_arr *a, int64_t n, size_t size) {
     if (n <= a->cap) return;
     if ((uint64_t)n > (uint64_t)PTRDIFF_MAX / size) bbn_oom();

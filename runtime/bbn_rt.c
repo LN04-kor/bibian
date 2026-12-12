@@ -1,5 +1,8 @@
 /* bibian 런타임: bbnc가 생성하는 C 파일 앞에 그대로 붙는다 (빌드 때 bbnc 안에 문자열로 들어간다).
  * 생성 프로그램 종료 코드: 0 정상, 1 Main이 Fail을 반환, 101 런타임 오류. */
+#if defined(__linux__) && !defined(_POSIX_C_SOURCE)
+#define _POSIX_C_SOURCE 200809L /* -std=c11에서도 clock_gettime, nanosleep (std::time) */
+#endif
 #include <errno.h>
 #include <stdarg.h>
 #include <stdbool.h>

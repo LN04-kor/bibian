@@ -60,12 +60,41 @@ void diag_print(const Diags *d, const SourceMap *sm, FILE *out) {
     const Diag **order = bbn_malloc(n * sizeof *order);
     for (size_t i = 0; i < n; i++) order[i] = &d->items.items[i];
     qsort(order, n, sizeof *order, cmp_diag);
-    for (size_t i = 0; i < n; i++) {
-        const Diag *x = order[i];
+    /* 우선순위 규칙 (packaging/docs/ERRORS.md 1절): 앞 단계에 오류가 있으면 뒤 단계는 돌지 않는다 (driver).
+     * 남은 오류는 줄 순서로 보이되, 한 줄에는 가장 먼저 찾은 오류 하나만 보인다 (안쪽 식을 먼저 검사하므로
+     * 보통 원인 쪽이 남고, 그 결과로 생긴 바깥 오류가 숨는다). 최대 BBN_MAX_ERRORS줄까지. 경고는 모두 보인다. */
+    enum { BBN_MAX_ERRORS = 50 };
+    uint32_t shown = 0, hidden = 0;
+    size_t i = 0;
+    while (i < n) {
         uint32_t line, col;
-        source_line_col(sm, x->span, &line, &col);
-        fprintf(out, "%s:%u:%u: %s[%s]: %s\n", source_get(sm, x->span.file)->path, (unsigned)line,
-                (unsigned)col, x->level == DIAG_ERROR ? "error" : "warning", x->code, x->msg);
+        source_line_col(sm, order[i]->span, &line, &col);
+        /* 같은 파일·같은 줄의 진단 묶음 [i, j) */
+        size_t j = i + 1;
+        uint32_t first = order[i]->level == DIAG_ERROR ? order[i]->seq : UINT32_MAX;
+        while (j < n && order[j]->span.file == order[i]->span.file) {
+            uint32_t l2, c2;
+            source_line_col(sm, order[j]->span, &l2, &c2);
+            if (l2 != line) break;
+            if (order[j]->level == DIAG_ERROR && order[j]->seq < first) first = order[j]->seq;
+            j++;
+        }
+        bool has_error = first != UINT32_MAX;
+        bool show_error = has_error && shown < BBN_MAX_ERRORS;
+        if (has_error) {
+            if (show_error) shown++;
+            else hidden++;
+        }
+        for (size_t k = i; k < j; k++) {
+            const Diag *x = order[k];
+            if (x->level == DIAG_ERROR && (!show_error || x->seq != first)) continue;
+            uint32_t l3, c3;
+            source_line_col(sm, x->span, &l3, &c3);
+            fprintf(out, "%s:%u:%u: %s[%s]: %s\n", source_get(sm, x->span.file)->path, (unsigned)l3, (unsigned)c3,
+                    x->level == DIAG_ERROR ? "error" : "warning", x->code, x->msg);
+        }
+        i = j;
     }
+    if (hidden) fprintf(out, "bbnc: %u more error line%s not shown\n", (unsigned)hidden, hidden == 1 ? "" : "s");
     free(order);
 }

@@ -13,6 +13,8 @@
 | O | own (이동·빌림·실패 검사) |
 | W | 경고 |
 
+출력 규칙: 앞 단계에 오류가 있으면 뒤 단계는 돌지 않는다, 위치 순, 한 줄에 가장 먼저 찾은 오류 하나(seq 최소), 최대 50줄 + `bbnc: N more error lines not shown`, 경고는 모두 (src/base/diag.c, 사용자 설명은 packaging/docs/ERRORS.md 1절).
+
 명령줄 오류는 코드 없이 `error: <message>` 한 줄이며 종료 코드 2.
 
 | 코드 | 메시지 | 추가된 작업 |

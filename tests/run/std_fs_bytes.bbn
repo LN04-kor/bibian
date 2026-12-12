@@ -1,0 +1,22 @@
+// fs::ReadBytes / WriteBytes: 0~255 바이트를 쓰고 다시 읽기, 없는 파일은 Fail
+use std::io
+use std::fs
+void | Fail Main() {
+    u8[] b = []
+    loop range(int i = 0 until 256) {
+        b.Push(ToType(i, u8))
+    }
+    try fs::WriteBytes("std_fs_bytes.tmp", b)
+    u8[] back <- try fs::ReadBytes("std_fs_bytes.tmp")
+    int sum = 0
+    loop range(int i = 0 until back.Len()) {
+        sum = sum + ToType(back[i], int)
+    }
+    io::PrintLn(back.Len(), " ", sum, " ", back[255])
+    try fs::Remove("std_fs_bytes.tmp")
+    u8[] none <- try fs::ReadBytes("std_fs_bytes.tmp") or (str why) {
+        io::PrintLn(why)
+        return
+    }
+    io::PrintLn(none.Len())
+}

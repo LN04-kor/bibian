@@ -43,5 +43,6 @@ void Main(int x) {
     bool z = ToType(1, u8) == 1
     int q = try ToType("5", int) or 0
     io::PrintLn(p)
+    P p2 = P{x: 1}
     return 1
 }

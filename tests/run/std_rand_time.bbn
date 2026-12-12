@@ -1,0 +1,32 @@
+// std::rand (시드 재현, 범위, 고르게 나옴, 잘못된 범위는 실행 중 오류)와 std::time (Sleep 뒤 NowMs가 늘어남)
+use std::io
+use std::rand
+use std::time
+
+void Main() {
+    int first = rand::Int(0, 1000000)
+    rand::Seed(0)
+    io::PrintLn("seed 0 repeats: ", rand::Int(0, 1000000) == first)
+    rand::Seed(42)
+    int a = rand::Int(0, 100)
+    rand::Seed(42)
+    io::PrintLn("same seed: ", rand::Int(0, 100) == a)
+    int[] counts = []
+    counts.Resize(6, 0)
+    bool inRange = true
+    loop range(int i = 0 until 60000) {
+        int k = rand::Int(-3, 3)
+        inRange = inRange && k >= -3 && k < 3
+        counts[k + 3] = counts[k + 3] + 1
+    }
+    io::PrintLn("in range: ", inRange, " even: ", Min(counts[0], counts[5]) > 9000)
+    float f = rand::Float()
+    io::PrintLn("float: ", f >= 0.0 && f < 1.0)
+    io::PrintLn(rand::Int(9223372036854775806, 9223372036854775807))
+    int t0 = time::NowMs()
+    time::Sleep(20)
+    int dt = time::NowMs() - t0
+    io::PrintLn("slept: ", dt >= 20 && dt < 5000)
+    time::Sleep(0)
+    rand::Int(3, 3)
+}

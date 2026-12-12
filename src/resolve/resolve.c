@@ -1120,6 +1120,27 @@ static void extern_signature(Resolver *r, NodeId id) {
     }
 }
 
+/* 멤버 이름 검사: 메서드 안에서는 멤버를 'self.' 없이 쓰므로 바깥(전역) 이름과도 겹치면 안 된다.
+ * 겹친 상대가 전역이면 그 이유를 메시지에 적는다 (같은 이름의 자유 함수와 메서드를 둘 수 없는 이유). */
+static bool check_member_name(Resolver *r, Sym name, Span at, DeclId owner) {
+    DeclId old = lookup(r, name);
+    if (!old) return true;
+    const Decl *od = decl_at(r, old);
+    if (od->kind == D_BUILTIN || od->owner == owner) return check_new_name(r, name, at);
+    const char *what = od->kind == D_FUNC     ? "function"
+                       : od->kind == D_STRUCT ? "struct"
+                       : od->kind == D_ENUM   ? "enum"
+                       : od->kind == D_CONST  ? "constant"
+                                              : "name";
+    uint32_t line, col;
+    source_line_col(r->sm, decl_span(r, old), &line, &col);
+    diag_error(r->diags, at, "R0001",
+               "'%s' is already a top-level %s at %u:%u; members are used without 'self.' inside methods, "
+               "so they cannot share a name with top-level names; rename one of them",
+               sym_str(r->in, name), what, line, col);
+    return false;
+}
+
 static void declare_members(Resolver *r, NodeId st) {
     const Node *s = node_at(r, st);
     DeclId owner = r->decl_of[st];
@@ -1128,7 +1149,7 @@ static void declare_members(Resolver *r, NodeId st) {
     for (uint32_t i = 0; i < s->count; i++) {
         NodeId m = ast_child(r->ast, s, i);
         const Node *mn = node_at(r, m);
-        bool ok = check_new_name(r, mn->name, mn->span); /* 같은 구조체 멤버, 전역, 내장과 비교 */
+        bool ok = check_member_name(r, mn->name, mn->span, owner); /* 같은 구조체 멤버, 전역, 내장과 비교 */
         DeclId id = new_decl(r, mn->kind == N_FIELD ? D_FIELD : D_METHOD, mn->name, m, owner, BI_NONE);
         if (ok) {
             stack_push(r, mn->name, id);

@@ -43,7 +43,7 @@
 | P0017 | expected 'loop range(int i = 0 until n) { }' or 'loop (condition) { }' | 4 |
 | P0018 | 'mut' can only mark a method | 3 |
 | P0019 | expected '=' and a start value / expected 'until' and an end value; write 'loop range(int i = 0 until n) { }' | 5 |
-| R0001 | 'x' is already declared at L:C; choose another name / 'x' is a built-in name; choose another name (같은 블록 중복과 가리기 모두) / 'std::io' is already used at L:C; keep one 'use' line | 5 |
+| R0001 | 'x' is already declared at L:C; choose another name / 'x' is a built-in name; choose another name / 'x' is already a top-level function at L:C; members are used without 'self.' inside methods, so they cannot share a name with top-level names; rename one of them (같은 블록 중복과 가리기 모두) / 'std::io' is already used at L:C; keep one 'use' line | 5 |
 | R0002 | unknown name 'x'[; did you mean 'y'?] / 라이브러리 함수면 add 'use std::io' and call 'io::X(...)' (이미 use했으면 call 'io::X(...)'만) / 'ToInt' was replaced by 'ToType'; write 'ToType(x, int)' | 5, totype, io-006 |
 | R0003 | program has no 'Main' function; add 'void Main() { }' (위치 1:1) | 5 |
 | R0004 | unknown type 'X'[; did you mean 'Y'?] / 'x' is not a type / the second argument of 'ToType' is a type | 5, totype |

@@ -10,6 +10,14 @@ on:
   pull_request:
     paths: ['editors/vscode/**', 'src/**', '.github/workflows/vscode.yml']
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: '이미 있는 vscode-v* 태그의 GitHub Release에 .vsix를 붙인다 (비우면 빌드·테스트만)'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
 
 defaults:
   run:
@@ -46,7 +54,7 @@ jobs:
 
   publish:
     needs: build
-    if: startsWith(github.ref, 'refs/tags/vscode-v')
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/vscode-v')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -79,3 +87,45 @@ jobs:
         run: |
           if [ -z "$VSCE_PAT" ]; then echo "VSCE_TOKEN not set: skipping the VS Code Marketplace"; exit 0; fi
           npx vsce publish --packagePath dist/*.vsix
+
+  # Marketplace에 없는 동안 Microsoft VS Code 사용자가 받을 곳: 태그 이름의 GitHub Release에 .vsix를 붙인다.
+  # 사전 출시, Latest 아님 (Latest는 bibian 본체). GITHUB_TOKEN으로 만든 Release는 본체 publish 워크플로를 깨우지 않는다.
+  github-release:
+    needs: build
+    if: >-
+      (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/vscode-v')) ||
+      (github.event_name == 'workflow_dispatch' && startsWith(inputs.release_tag, 'vscode-v'))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ inputs.release_tag || github.ref_name }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.release_tag || github.ref }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - run: npm ci
+      - name: 태그와 package.json 버전 비교
+        run: |
+          want="${TAG#vscode-v}"
+          have="$(node -p "require('./package.json').version")"
+          if [ "$want" != "$have" ]; then
+            echo "tag says $want but package.json says $have" >&2
+            exit 1
+          fi
+      - name: .vsix 만들기
+        run: npx vsce package --pre-release --skip-license --out "bibian-$TAG.vsix"
+      - name: GitHub Release에 붙이기
+        run: |
+          ver="${TAG#vscode-v}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "bibian-$TAG.vsix" --clobber
+          else
+            gh release create "$TAG" "bibian-$TAG.vsix" --verify-tag --prerelease --latest=false \
+              --title "VS Code 확장 $ver" \
+              --notes "Bibian VS Code 확장 $ver (사전 출시). Open VSX에서는 \`bibian\`으로 검색해 설치합니다. Microsoft VS Code에서는 이 .vsix를 내려받아 확장 탭의 ··· → Install from VSIX…로 설치합니다. 사용법: https://github.com/LN04-kor/bibian/blob/release/docs/VSCODE.md"
+          fi

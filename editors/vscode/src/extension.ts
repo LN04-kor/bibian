@@ -1,8 +1,7 @@
 import * as vscode from "vscode";
+import { checkInstallation, Installer, runFile } from "./actions";
 import { fileExists, findBbnc } from "./bbnc";
 import { Checker } from "./checker";
-
-let checker: Checker | undefined;
 
 /** 설정·PATH·기본 설치 위치 순으로 bbnc를 찾는다 (설치 직후에도 찾도록 매번) */
 export function currentBbnc(): string | undefined {
@@ -23,22 +22,40 @@ export function activate(ctx: vscode.ExtensionContext): void {
       bar.hide();
     }
   };
-  checker = new Checker(currentBbnc, log, status);
+  const checker = new Checker(currentBbnc, log, status);
+  const checkAll = () => {
+    for (const d of vscode.workspace.textDocuments) void checker.run(d);
+  };
+  const installer = new Installer(currentBbnc, checkAll);
+  const offer = () => void installer.offer();
+  const isBbn = (d: vscode.TextDocument) => d.languageId === "bibian";
+  const onOpen = (d: vscode.TextDocument) => {
+    if (!isBbn(d)) return;
+    if (!currentBbnc()) offer();
+    else void checker.run(d);
+  };
   const onType = () => vscode.workspace.getConfiguration("bibian").get<boolean>("checkOnType", true);
   ctx.subscriptions.push(
     log,
     bar,
     checker,
-    vscode.workspace.onDidOpenTextDocument((d) => void checker!.run(d)),
-    vscode.workspace.onDidSaveTextDocument((d) => void checker!.run(d)),
+    installer,
+    vscode.workspace.onDidOpenTextDocument(onOpen),
+    vscode.workspace.onDidSaveTextDocument((d) => void checker.run(d)),
     vscode.workspace.onDidChangeTextDocument((e) => {
-      if (onType()) checker!.schedule(e.document);
+      if (onType()) checker.schedule(e.document);
     }),
-    vscode.workspace.onDidCloseTextDocument((d) => checker!.clear(d)),
+    vscode.workspace.onDidCloseTextDocument((d) => checker.clear(d)),
+    vscode.workspace.onDidChangeConfiguration((e) => {
+      if (e.affectsConfiguration("bibian.bbncPath")) checkAll();
+    }),
+    vscode.commands.registerCommand("bibian.run", () => runFile(currentBbnc(), () => void installer.offer(true))),
+    vscode.commands.registerCommand("bibian.install", () => installer.install()),
+    vscode.commands.registerCommand("bibian.checkInstallation", () =>
+      checkInstallation(currentBbnc(), () => void installer.offer(true)),
+    ),
   );
-  for (const d of vscode.workspace.textDocuments) void checker.run(d);
+  for (const d of vscode.workspace.textDocuments) onOpen(d);
 }
 
-export function deactivate(): void {
-  checker = undefined;
-}
+export function deactivate(): void {}

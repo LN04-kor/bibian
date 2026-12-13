@@ -55,7 +55,48 @@
           "description": "Check the file while typing (after a short pause), not only on open and save."
         }
       }
-    }
+    },
+    "commands": [
+      {
+        "command": "bibian.run",
+        "title": "Run File",
+        "category": "Bibian",
+        "icon": "$(play)"
+      },
+      {
+        "command": "bibian.install",
+        "title": "Install bbnc and a C Compiler",
+        "category": "Bibian"
+      },
+      {
+        "command": "bibian.checkInstallation",
+        "title": "Check Installation",
+        "category": "Bibian"
+      }
+    ],
+    "menus": {
+      "editor/title/run": [
+        {
+          "command": "bibian.run",
+          "when": "resourceLangId == bibian",
+          "group": "navigation"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "bibian.run",
+          "when": "editorLangId == bibian"
+        }
+      ]
+    },
+    "keybindings": [
+      {
+        "command": "bibian.run",
+        "key": "ctrl+f5",
+        "mac": "cmd+f5",
+        "when": "editorLangId == bibian"
+      }
+    ]
   },
   "scripts": {
     "compile": "tsc -p .",

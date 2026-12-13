@@ -16,8 +16,6 @@ jobs:
         preset: [debug, asan]
     env:
       CC: ${{ matrix.cc }}
-      # asan은 생략한 범위 검사를 되살려 확인한다: 하나라도 실패하면 BCE 분석의 잘못이다
-      BBN_BCE: ${{ matrix.preset == 'asan' && 'verify' || 'on' }}
     steps:
       - uses: actions/checkout@v4
       - name: 도구 검사·설치

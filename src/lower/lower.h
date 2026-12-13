@@ -147,7 +147,7 @@ typedef struct {
     const Typed *typed;
     const SourceMap *sm;
     const Interner *in;
-    bool bce_verify; /* 생략한 검사를 남기고, 실패하면 BCE 판단 오류로 멈춘다 (BBN_BCE=verify) */
+    bool bce_verify; /* 생략한 검사를 남기고, 실패하면 BCE 판단 오류로 멈춘다 (asan 프리셋의 bbnc) */
 } Ir;
 
 Ir *lower_program(Arena *arena, const Ast *ast, const Resolved *res, const Typed *typed, const SourceMap *sm,

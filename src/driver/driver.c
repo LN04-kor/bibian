@@ -89,8 +89,7 @@ static const char HELP_DEV[] =
     "  BBN_CC      C compiler (default: cc, on Windows gcc)\n"
     "  BBN_CFLAGS  extra C compiler flags, added after -std=c11 -O1 (run) or -O2 (build)\n"
     "              tests use: -Wall -Wextra -Werror (asan: -fsanitize=address,undefined)\n"
-    "  BBN_BCE     bounds-check elision: on (default), off (keep every check),\n"
-    "              verify (keep elided checks; a failing one is a compiler bug)\n"
+    "  BBN_BCE     bounds-check elision: on (default) or off (keep every check)\n"
     "\n"
     "exit codes:\n"
     "  bbnc: 0 ok, 1 errors in the program, 2 bad command line, 3 out of memory\n"
@@ -436,16 +435,12 @@ done:
     return result;
 }
 
-/* BBN_BCE: 범위 검사 생략 (개발·검증용). on(기본), off(모든 검사), verify(생략한 검사를 되살려 확인) */
-static bool bce_mode(bool *on, bool *verify) {
+/* BBN_BCE: 범위 검사 생략 (개발용). on(기본) 또는 off(모든 검사).
+   asan 프리셋(BBN_BCE_VERIFY)의 bbnc는 생략한 검사를 남겨, 실패하면 BCE 판단 오류로 멈춘다 */
+static bool bce_mode(bool *on) {
     const char *v = getenv("BBN_BCE");
-    *on = true;
-    *verify = false;
-    if (!v || !*v || strcmp(v, "on") == 0) return true;
-    if (strcmp(v, "off") == 0) *on = false;
-    else if (strcmp(v, "verify") == 0) *verify = true;
-    else return false;
-    return true;
+    *on = !(v && strcmp(v, "off") == 0);
+    return !v || !*v || strcmp(v, "on") == 0 || strcmp(v, "off") == 0;
 }
 
 /* 파일 하나를 모든 단계로 처리하고 o->action을 한다. 돌려주는 값은 bbnc의 종료 코드 (run은 프로그램의 것). */
@@ -484,10 +479,13 @@ static int compile(const Options *op, SourceMap *sm, uint32_t file) {
     if (typed && wants_ir && diag_error_count(&diags) == 0) ir = lower_program(&arena, ast, res, typed, sm, &in);
     if (ir && o.action != ACT_DUMP_IR) {
         bool on;
-        if (bce_mode(&on, &ir->bce_verify)) {
+#ifdef BBN_BCE_VERIFY
+        ir->bce_verify = true;
+#endif
+        if (bce_mode(&on)) {
             if (on) ir_elide_bounds(&arena, ir);
         } else {
-            fprintf(stderr, "bbnc: BBN_BCE must be one of: on, off, verify\n");
+            fprintf(stderr, "bbnc: BBN_BCE must be on or off\n");
             ir_free(ir);
             ir = NULL;
             result = 2;

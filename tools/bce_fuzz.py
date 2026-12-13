@@ -1,13 +1,11 @@
 #!/usr/bin/env python3
 """범위 검사 생략(BCE) 차분 퍼저.
 
-배열·인덱스·가드·루프·mut 호출이 섞인 무작위 bibian 프로그램을 만들고 두 가지로 빌드해 비교한다.
-  off          모든 검사를 남긴다 (기준)
-  verify       생략한 검사를 되살려 확인한다
-생략한 검사가 실패하면 런타임이 "bbnc bug"를 출력하므로 바로 잡히고, 출력이나 종료 코드가 기준과
+배열·인덱스·가드·루프·mut 호출이 섞인 무작위 bibian 프로그램을 BBN_BCE=off(기준)와 on으로 빌드해 비교한다.
+asan 프리셋의 bbnc(BBN_BCE_VERIFY)를 쓰면 on 빌드도 생략한 검사를 남겨 두므로, 생략한 검사가 실패하면 런타임이 "bbnc bug"를 출력하므로 바로 잡히고, 출력이나 종료 코드가 기준과
 다르면 그것도 잘못이다. 찾은 프로그램은 --out 폴더에 남긴다.
 
-  python3 tools/bce_fuzz.py --bbnc build/release/bbnc --count 500
+  python3 tools/bce_fuzz.py --bbnc build/asan/bbnc --count 500
 """
 import argparse
 import os
@@ -193,7 +191,7 @@ def one(args, seed):
         base = build_run(args.bbnc, src, "off", work)
         if base[0] == "build":
             return seed, "skip", src_text, base[2]
-        for mode in ("verify",):
+        for mode in ("on",):
             got = build_run(args.bbnc, src, mode, work)
             if got != base or "bbnc bug" in got[2]:
                 return seed, f"mismatch ({mode})", src_text, f"off: {base}\n{mode}: {got}"

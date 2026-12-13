@@ -86,5 +86,5 @@
 | 범위 검사 생략 | 컴파일러가 자동으로 한다 (`src/lower/bce.c`). 근거는 이미 통과한 검사, 비교 조건(`||`·`&&` 가드 포함), `loop range` 조건, `Len()` 결과뿐. 배열 길이가 바뀔 수 있는 곳(Push·Pop·Resize·Clear·Insert·RemoveAt, 대입·이동, `mut`·이동 인자, 길이를 바꾸는 사용자 함수)에서 버린다. 검사가 실패할 프로그램의 동작은 그대로다 |
 | 생략 표시 | 나중에 IDE 표시나 콘솔 목록으로 (소유자 2026-12-12) |
 | 검사 없는 빌드 (`-Ounchecked` 같은 1단계) | 넣지 않는다 (소유자 2026-12-13 카드). 범위 밖 접근은 어떤 빌드에서도 런타임 오류로 멈춘다 |
-| 생략 설정 | 개발용 환경 변수 `BBN_BCE` 하나, 값 셋: `on`(기본), `off`(모든 검사), `verify`. 사용자 옵션이 아니다 (소유자 2026-12-13: 값을 3개로) |
-| 생략 검증 | `BBN_BCE=verify`는 생략한 검사를 되살려, 실패하면 "bbnc bug: bounds-check elision was wrong"으로 멈춘다. CI의 asan 작업은 이 모드로 모든 테스트를 돈다. `tools/bce_fuzz.py`는 무작위 프로그램을 off와 verify로 빌드해 비교한다 |
+| 생략 설정 | 개발용 환경 변수 `BBN_BCE` 하나, 값 둘: `on`(기본), `off`(모든 검사). 사용자 옵션이 아니다 (소유자 2026-12-13 카드: 검증은 asan 빌드에 내장) |
+| 생략 검증 | asan 프리셋으로 만든 bbnc(CMake `BBN_BCE_VERIFY`)는 생략한 검사를 남겨 두고, 실패하면 "bbnc bug: bounds-check elision was wrong"으로 멈춘다. CI의 asan 작업이 이 bbnc로 모든 테스트를 돈다. `tools/bce_fuzz.py`는 무작위 프로그램을 off와 on으로 빌드해 비교한다 (asan bbnc로 돌린다) |

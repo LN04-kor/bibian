@@ -1,0 +1,5 @@
+2
+4
+1
+bce_step_negative.bbn:8:21: runtime error: index -3 out of range for length 4
+exit: 101

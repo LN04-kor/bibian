@@ -12,3 +12,4 @@ dist/
 # std_fs_write 테스트가 만드는 파일
 tests/run/*.tmp.txt
 tests/run/*.tmp
+__pycache__/

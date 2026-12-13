@@ -15,6 +15,7 @@ set(CMAKE_C_EXTENSIONS OFF)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 option(BBN_SANITIZE "AddressSanitizer + UBSan (clang/gcc, Linux/macOS)" OFF)
+option(BBN_BCE_VERIFY "생략한 범위 검사를 남겨 BCE 판단을 확인한다 (asan 프리셋)" OFF)
 option(BBN_FAULT_INJECTION "메모리 할당 실패 주입 (BBN_FAIL_ALLOC_AT)" OFF)
 
 if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
@@ -65,6 +66,9 @@ target_include_directories(bbn PUBLIC ${CMAKE_SOURCE_DIR}/src PRIVATE ${CMAKE_BI
 target_compile_definitions(bbn PUBLIC BBN_VERSION="${BIBIAN_VERSION}")
 if(BBN_FAULT_INJECTION)
   target_compile_definitions(bbn PUBLIC BBN_FAULT_INJECTION=1)
+endif()
+if(BBN_BCE_VERIFY)
+  target_compile_definitions(bbn PUBLIC BBN_BCE_VERIFY=1)
 endif()
 
 if(WIN32)

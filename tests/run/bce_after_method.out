@@ -1,0 +1,3 @@
+3
+bce_after_method.bbn:15:17: runtime error: index 2 out of range for length 2
+exit: 101

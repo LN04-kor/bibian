@@ -1,0 +1,72 @@
+use std::io
+
+const int W = 4
+
+struct Grid {
+    int rows
+    int[] cells
+
+    mut void Shift() {
+        loop range(int r = 0 until rows) {
+            int base = r * W
+            int last = cells[base + W - 1]
+            Count(last)
+            loop range(int s = 1 until W) {
+                int here = base + W - 1 - s
+                if (cells[here + 1] == 0) {
+                    cells[here + 1] = cells[here]
+                    cells[here] = 0
+                }
+            }
+            cells[base] = last
+        }
+    }
+
+    void Count(int v) {
+        if (v < 0) {
+            io::PrintLn("negative")
+        }
+    }
+}
+
+int Sum(int[] xs) {
+    int total = 0
+    loop range(int i = 0 until xs.Len()) {
+        total = total + xs[i]
+    }
+    return total
+}
+
+int Guarded(int[] xs, int i) {
+    if (i < 0 || i >= xs.Len()) {
+        return -1
+    }
+    return xs[i]
+}
+
+int Both(int[] xs, int i) {
+    if (i >= 0 && i < xs.Len()) {
+        return xs[i]
+    }
+    return -1
+}
+
+int Back(int[] xs) {
+    int total = 0
+    int n = xs.Len()
+    loop range(int k = 1 until n + 1) {
+        total = total + xs[n - k]
+    }
+    return total
+}
+
+void Main() {
+    Grid g = Grid{rows: 2, cells: [1, 0, 2, 0, 0, 3, 0, 4]}
+    g.Shift()
+    loop range(int i = 0 until g.cells.Len()) {
+        io::Print(g.cells[i], " ")
+    }
+    io::PrintLn("")
+    io::PrintLn(Sum(g.cells), " ", Guarded(g.cells, 3), " ", Guarded(g.cells, 8))
+    io::PrintLn(Both(g.cells, 4), " ", Both(g.cells, -1), " ", Back(g.cells))
+}

@@ -72,10 +72,10 @@ jobs:
         run: |
           if [ -z "$OVSX_PAT" ]; then echo "OVSX_TOKEN secret is missing" >&2; exit 1; fi
           npx ovsx create-namespace bibian || echo "namespace 'bibian' already exists (or see the message above)"
-          npx ovsx publish --packagePath dist/*.vsix --pre-release
+          npx ovsx publish --packagePath dist/*.vsix  # 사전 출시 표시는 .vsix 안에 있다 (package --pre-release)
       - name: VS Code Marketplace (VSCE_TOKEN이 있을 때만)
         env:
           VSCE_PAT: ${{ secrets.VSCE_TOKEN }}
         run: |
           if [ -z "$VSCE_PAT" ]; then echo "VSCE_TOKEN not set: skipping the VS Code Marketplace"; exit 0; fi
-          npx vsce publish --packagePath dist/*.vsix --pre-release
+          npx vsce publish --packagePath dist/*.vsix

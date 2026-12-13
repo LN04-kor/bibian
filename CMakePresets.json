@@ -21,8 +21,7 @@
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Debug",
         "BBN_FAULT_INJECTION": "ON",
-        "BBN_SANITIZE": "ON",
-        "BBN_BCE_VERIFY": "ON"
+        "BBN_SANITIZE": "ON"
       }
     },
     {

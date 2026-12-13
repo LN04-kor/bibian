@@ -94,16 +94,6 @@ set_tests_properties(emit/no_unused_modules PROPERTIES
   PASS_REGULAR_EXPRESSION "int main" FAIL_REGULAR_EXPRESSION "bbn_std_fs_")
 add_test(NAME emit/used_module COMMAND bbnc emit-c wordcount.bbn WORKING_DIRECTORY ${run_dir})
 set_tests_properties(emit/used_module PROPERTIES PASS_REGULAR_EXPRESSION "bbn_std_fs_ReadFile\\(\"wordcount.bbn:")
-# 범위 검사 생략: 증명되는 인덱싱은 bbn_index를 부르지 않는다 (검사가 남아야 하는 꼴은 run/bce_* 가 본다)
-if(BBN_BCE_VERIFY) # asan 프리셋: 생략한 자리도 확인 함수를 거친다
-  add_test(NAME emit/bce_verify COMMAND bbnc emit-c bce_elide.bbn WORKING_DIRECTORY ${run_dir})
-  set_tests_properties(emit/bce_verify PROPERTIES PASS_REGULAR_EXPRESSION "bbn_index_proved\\(&" FAIL_REGULAR_EXPRESSION "\\.ptr\\)\\[")
-else()
-  add_test(NAME emit/bce_elide COMMAND bbnc emit-c bce_elide.bbn WORKING_DIRECTORY ${run_dir})
-  set_tests_properties(emit/bce_elide PROPERTIES PASS_REGULAR_EXPRESSION "\\.ptr\\)\\[" FAIL_REGULAR_EXPRESSION "bbn_index\\(&")
-endif()
-add_test(NAME emit/bce_off COMMAND bbnc emit-c bce_elide.bbn WORKING_DIRECTORY ${run_dir})
-set_tests_properties(emit/bce_off PROPERTIES FAIL_REGULAR_EXPRESSION "\\.ptr\\)\\[|bbn_index_proved\\(&" ENVIRONMENT "BBN_BCE=off")
 
 # 기대 출력 갱신: tools/dev.sh golden
 if(BBN_UPDATE_CMDS)

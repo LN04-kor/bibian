@@ -56,6 +56,14 @@ int source_load(SourceMap *sm, const char *path, uint32_t *out_file) {
     return 0;
 }
 
+int source_load_stdin(SourceMap *sm, const char *path, uint32_t *out_file) {
+    char *text;
+    size_t len;
+    if (os_read_stdin(&text, &len) != 0) return -1;
+    *out_file = add_owned(sm, path, text, len);
+    return 0;
+}
+
 uint32_t source_add(SourceMap *sm, const char *path, const char *text, size_t len) {
     char *copy = bbn_malloc(len + 1);
     memcpy(copy, text, len);

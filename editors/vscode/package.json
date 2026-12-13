@@ -1,0 +1,119 @@
+{
+  "name": "bibian",
+  "displayName": "Bibian",
+  "description": "Bibian language support: syntax colors, errors and warnings from bbnc, run button, one-click install",
+  "version": "0.1.0",
+  "publisher": "bibian",
+  "license": "SEE LICENSE IN README.md",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/LN04-kor/bibian"
+  },
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Programming Languages",
+    "Linters"
+  ],
+  "main": "./out/src/extension.js",
+  "activationEvents": [
+    "onLanguage:bibian"
+  ],
+  "contributes": {
+    "languages": [
+      {
+        "id": "bibian",
+        "aliases": [
+          "Bibian",
+          "bibian"
+        ],
+        "extensions": [
+          ".bbn"
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "bibian",
+        "scopeName": "source.bibian",
+        "path": "./syntaxes/bibian.tmLanguage.json"
+      }
+    ],
+    "configuration": {
+      "title": "Bibian",
+      "properties": {
+        "bibian.bbncPath": {
+          "type": "string",
+          "default": "",
+          "description": "Path to bbnc. Empty: look in PATH, then the default install folder."
+        },
+        "bibian.checkOnType": {
+          "type": "boolean",
+          "default": true,
+          "description": "Check the file while typing (after a short pause), not only on open and save."
+        }
+      }
+    },
+    "commands": [
+      {
+        "command": "bibian.run",
+        "title": "Run File",
+        "category": "Bibian",
+        "icon": "$(play)"
+      },
+      {
+        "command": "bibian.install",
+        "title": "Install bbnc and a C Compiler",
+        "category": "Bibian"
+      },
+      {
+        "command": "bibian.checkInstallation",
+        "title": "Check Installation",
+        "category": "Bibian"
+      }
+    ],
+    "menus": {
+      "editor/title/run": [
+        {
+          "command": "bibian.run",
+          "when": "resourceLangId == bibian",
+          "group": "navigation"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "bibian.run",
+          "when": "editorLangId == bibian"
+        }
+      ]
+    },
+    "keybindings": [
+      {
+        "command": "bibian.run",
+        "key": "ctrl+f5",
+        "mac": "cmd+f5",
+        "when": "editorLangId == bibian"
+      }
+    ]
+  },
+  "scripts": {
+    "compile": "tsc -p .",
+    "test": "npm run compile && mocha \"out/test/*.test.js\"",
+    "package": "vsce package --skip-license",
+    "test:integration": "npm run compile && node out/test/integration/runTest.js"
+  },
+  "devDependencies": {
+    "@types/mocha": "^10.0.10",
+    "@types/node": "^20.17.0",
+    "@types/vscode": "~1.85.0",
+    "@vscode/test-electron": "^2.5.2",
+    "@vscode/vsce": "^3.2.1",
+    "mocha": "^10.8.2",
+    "ovsx": "^0.10.12",
+    "typescript": "^5.7.2",
+    "vscode-oniguruma": "^2.0.1",
+    "vscode-textmate": "^9.1.0"
+  }
+}

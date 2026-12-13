@@ -1,0 +1,3 @@
+pub int Two() {
+    return 2
+}

@@ -1,0 +1,74 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "Bibian",
+  "scopeName": "source.bibian",
+  "fileTypes": ["bbn"],
+  "patterns": [
+    { "include": "#comment" },
+    { "include": "#region" },
+    { "include": "#string" },
+    { "include": "#char" },
+    { "include": "#number" },
+    { "include": "#keyword" },
+    { "include": "#type" },
+    { "include": "#module" },
+    { "include": "#call" },
+    { "include": "#operator" }
+  ],
+  "repository": {
+    "comment": { "name": "comment.line.double-slash.bibian", "match": "//.*$" },
+    "region": { "name": "keyword.other.region.bibian", "match": "^(pubSOF|pubEOF)\\s*$" },
+    "escape": { "name": "constant.character.escape.bibian", "match": "\\\\[ntr0\\\\'\"]" },
+    "badEscape": { "name": "invalid.illegal.escape.bibian", "match": "\\\\." },
+    "string": {
+      "name": "string.quoted.double.bibian",
+      "begin": "\"", "end": "\"|$",
+      "patterns": [{ "include": "#escape" }, { "include": "#badEscape" }]
+    },
+    "char": {
+      "name": "string.quoted.single.bibian",
+      "begin": "'", "end": "'|$",
+      "patterns": [{ "include": "#escape" }, { "include": "#badEscape" }]
+    },
+    "number": {
+      "patterns": [
+        { "name": "constant.numeric.hex.bibian", "match": "\\b0[xX][0-9A-Fa-f](?:_?[0-9A-Fa-f])*\\b" },
+        { "name": "constant.numeric.binary.bibian", "match": "\\b0[bB][01](?:_?[01])*\\b" },
+        { "name": "constant.numeric.float.bibian", "match": "\\b[0-9](?:_?[0-9])*\\.[0-9](?:_?[0-9])*\\b" },
+        { "name": "constant.numeric.integer.bibian", "match": "\\b[0-9](?:_?[0-9])*\\b" }
+      ]
+    },
+    "keyword": {
+      "patterns": [
+        { "name": "keyword.control.bibian", "match": "\\b(if|else|loop|break|continue|return|match|try|or)\\b" },
+        { "name": "keyword.control.loop.bibian", "match": "\\b(range|until)\\b(?=\\s*\\(|\\s)" },
+        { "name": "keyword.other.bibian", "match": "\\b(use|pub|const|free|mut)\\b" },
+        { "name": "storage.type.bibian", "match": "\\b(struct|enum|void)\\b" },
+        { "name": "constant.language.bibian", "match": "\\b(true|false)\\b" },
+        { "name": "support.type.fail.bibian", "match": "\\bFail\\b" },
+        { "name": "keyword.other.as.bibian", "match": "(?<=\")\\s+as\\b|(?<=\\w)\\s+as(?=\\s+\\w)" }
+      ]
+    },
+    "type": {
+      "name": "support.type.primitive.bibian",
+      "match": "\\b(int|i8|i16|i32|i64|u8|u16|u32|u64|float|bool|str)\\b"
+    },
+    "module": {
+      "match": "\\b([A-Za-z_][A-Za-z0-9_]*)(::)",
+      "captures": {
+        "1": { "name": "entity.name.namespace.bibian" },
+        "2": { "name": "punctuation.separator.namespace.bibian" }
+      }
+    },
+    "call": {
+      "match": "\\b([A-Za-z_][A-Za-z0-9_]*)(?=\\s*\\()",
+      "captures": { "1": { "name": "entity.name.function.bibian" } }
+    },
+    "operator": {
+      "patterns": [
+        { "name": "keyword.operator.move.bibian", "match": "<-" },
+        { "name": "keyword.operator.bibian", "match": "<<|>>|\\|\\||&&|==|!=|<=|>=|[|&^~!<>+\\-*/%=]" }
+      ]
+    }
+  }
+}

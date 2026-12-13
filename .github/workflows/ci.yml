@@ -4,8 +4,9 @@ on:
   push:
     branches: [dev, devtest, release_dev]
   pull_request:
+  workflow_dispatch: # 수동 실행: macOS와 Windows까지 전부 돈다
 
-# push마다 도는 것은 Linux뿐이다. macOS와 Windows는 커밋 메시지에 [full-ci]가 있을 때만 돈다.
+# push마다 도는 것은 Linux뿐이다. macOS와 Windows는 커밋 메시지에 [full-ci]가 있거나 수동 실행일 때만 돈다.
 jobs:
   linux:
     runs-on: ubuntu-latest
@@ -43,7 +44,7 @@ jobs:
           docker run --rm -v "$PWD/out":/o ubuntu:20.04 sh -c '/o/bbnc-linux-x64 doctor; test $? -eq 1'
 
   macos:
-    if: contains(github.event.head_commit.message, '[full-ci]')
+    if: contains(github.event.head_commit.message, '[full-ci]') || github.event_name == 'workflow_dispatch'
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
@@ -53,7 +54,7 @@ jobs:
         run: sh tools/dev.sh test debug
 
   windows-powershell:
-    if: contains(github.event.head_commit.message, '[full-ci]')
+    if: contains(github.event.head_commit.message, '[full-ci]') || github.event_name == 'workflow_dispatch'
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4

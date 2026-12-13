@@ -100,7 +100,7 @@ if(BBN_BCE_VERIFY) # asan 프리셋: 생략한 자리도 확인 함수를 거친
   set_tests_properties(emit/bce_verify PROPERTIES PASS_REGULAR_EXPRESSION "bbn_index_proved\\(&" FAIL_REGULAR_EXPRESSION "\\.ptr\\)\\[")
 else()
   add_test(NAME emit/bce_elide COMMAND bbnc emit-c bce_elide.bbn WORKING_DIRECTORY ${run_dir})
-  set_tests_properties(emit/bce_elide PROPERTIES PASS_REGULAR_EXPRESSION "\\.ptr\\)\\[" FAIL_REGULAR_EXPRESSION "bbn_index\\(&")
+  set_tests_properties(emit/bce_elide PROPERTIES PASS_REGULAR_EXPRESSION "\\.ptr\\)\\[" FAIL_REGULAR_EXPRESSION "bbn_index\\(&" ENVIRONMENT "BBN_BCE=on")
 endif()
 add_test(NAME emit/bce_off COMMAND bbnc emit-c bce_elide.bbn WORKING_DIRECTORY ${run_dir})
 set_tests_properties(emit/bce_off PROPERTIES FAIL_REGULAR_EXPRESSION "\\.ptr\\)\\[|bbn_index_proved\\(&" ENVIRONMENT "BBN_BCE=off")

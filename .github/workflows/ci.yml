@@ -16,6 +16,8 @@ jobs:
         preset: [debug, asan]
     env:
       CC: ${{ matrix.cc }}
+      # BCE는 기본 off(보류)지만 CI는 켜서 계속 검증한다 (asan bbnc는 검증 모드)
+      BBN_BCE: "on"
     steps:
       - uses: actions/checkout@v4
       - name: 도구 검사·설치

@@ -89,7 +89,7 @@ static const char HELP_DEV[] =
     "  BBN_CC      C compiler (default: cc, on Windows gcc)\n"
     "  BBN_CFLAGS  extra C compiler flags, added after -std=c11 -O1 (run) or -O2 (build)\n"
     "              tests use: -Wall -Wextra -Werror (asan: -fsanitize=address,undefined)\n"
-    "  BBN_BCE     bounds-check elision: on (default) or off (keep every check)\n"
+    "  BBN_BCE     bounds-check elision: off (default, every check kept) or on (experimental)\n"
     "\n"
     "exit codes:\n"
     "  bbnc: 0 ok, 1 errors in the program, 2 bad command line, 3 out of memory\n"
@@ -435,11 +435,16 @@ done:
     return result;
 }
 
-/* BBN_BCE: 범위 검사 생략 (개발용). on(기본) 또는 off(모든 검사).
-   asan 프리셋(BBN_BCE_VERIFY)의 bbnc는 생략한 검사를 남겨, 실패하면 BCE 판단 오류로 멈춘다 */
+/* BBN_BCE: 범위 검사 생략 (개발용). 기본 off(보류 중, 소유자 2026-12-13), on으로 켠다.
+   asan 프리셋(BBN_BCE_VERIFY)의 bbnc는 기본 on이고, 생략한 검사를 남겨 실패하면 BCE 판단 오류로 멈춘다 */
+#ifdef BBN_BCE_VERIFY
+#define BBN_BCE_DEFAULT true
+#else
+#define BBN_BCE_DEFAULT false
+#endif
 static bool bce_mode(bool *on) {
     const char *v = getenv("BBN_BCE");
-    *on = !(v && strcmp(v, "off") == 0);
+    *on = v && *v ? strcmp(v, "on") == 0 : BBN_BCE_DEFAULT;
     return !v || !*v || strcmp(v, "on") == 0 || strcmp(v, "off") == 0;
 }
 

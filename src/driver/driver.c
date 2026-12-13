@@ -52,6 +52,8 @@ typedef struct {
     bool no_modify_path;
     bool installer;
     bool no_install_cc;
+    bool from_stdin; /* check --stdin: 내용은 표준 입력, 경로는 파일 인자 (편집기의 저장 안 한 내용) */
+    bool json;  /* check --json: 진단을 표준 출력에 JSON으로 (편집기용) */
     bool pause; /* run --pause: 파일 연결용. 파일의 폴더에서 실행하고 끝나면 Enter를 기다린다 */
 } Options;
 
@@ -111,8 +113,15 @@ static const Command COMMANDS[] = {
     {"build", ACT_BUILD, "bbnc build <file.bbn> [-o <out>]",
      "Makes an executable. Without -o it is named after the file (hello.bbn -> hello, hello.exe on Windows)\n"
      "and placed in the current folder.\n"},
-    {"check", ACT_CHECK, "bbnc check <file.bbn>",
-     "Checks the file and prints errors and warnings. Makes nothing. Exit code 0 if there are no errors.\n"},
+    {"check", ACT_CHECK, "bbnc check [--json] [--stdin] <file.bbn>",
+     "Checks the file and prints errors and warnings. Makes nothing. Exit code 0 if there are no errors.\n"
+     "  --json  print them to standard output as one JSON object (for editors):\n"
+     "          {\"diagnostics\": [{\"file\", \"line\", \"col\", \"endLine\", \"endCol\",\n"
+     "                           \"severity\": \"error\"|\"warning\", \"code\", \"message\"}], \"hidden\": N}\n"
+     "          lines and columns start at 1 (columns count characters); 'hidden' counts error lines\n"
+     "          past the first 50\n"
+     "  --stdin read the text from standard input instead of the file; the file path is still used\n"
+     "          in messages and to find 'use \"x.bbn\"' files (editors send unsaved text this way)\n"},
     {"copies", ACT_REPORT_COPIES, "bbnc copies <file.bbn>",
      "Lists every deep copy ('=' on str, arrays, structs that own them) and move ('<-', returning a local):\n"
      "  hello.bbn:5:17: copy 'a' (Student)\n"
@@ -295,6 +304,14 @@ static int parse_options(int argc, char **argv, Options *o) {
             o->prog_argc = argc - i;
             o->prog_argv = argv + i;
             break;
+        }
+        if (o->action == ACT_CHECK && strcmp(a, "--json") == 0) {
+            o->json = true;
+            continue;
+        }
+        if (o->action == ACT_CHECK && strcmp(a, "--stdin") == 0) {
+            o->from_stdin = true;
+            continue;
         }
         if (o->action == ACT_BUILD && strcmp(a, "-o") == 0) {
             if (i + 1 >= argc) {
@@ -504,7 +521,8 @@ static int compile(const Options *op, SourceMap *sm, uint32_t file) {
     if (out.len) fwrite(out.data, 1, out.len, stdout);
     fflush(stdout);
     /* 경고만 있으면 계속한다. 진단은 프로그램 실행 전에 표준 오류로 */
-    diag_print(&diags, sm, stderr);
+    if (o.json) diag_print_json(&diags, sm, stdout);
+    else diag_print(&diags, sm, stderr);
     fflush(stderr);
     if (result == 0 && diag_error_count(&diags) > 0) result = 1;
     if (result == 0 && ir && (o.action == ACT_RUN || o.action == ACT_BUILD)) result = build_and_run(ir, &o);
@@ -543,7 +561,12 @@ int driver_run(int argc, char **argv) {
     SourceMap sm;
     sourcemap_init(&sm);
     uint32_t file;
-    if (source_load(&sm, o.input, &file) != 0) {
+    if (o.from_stdin && source_load_stdin(&sm, o.input, &file) != 0) {
+        fputs("error: cannot read standard input\n", stderr);
+        sourcemap_free(&sm);
+        return 2;
+    }
+    if (!o.from_stdin && source_load(&sm, o.input, &file) != 0) {
         size_t n = strlen(o.input);
         char *with_ext = bbn_malloc(n + 5);
         memcpy(with_ext, o.input, n);

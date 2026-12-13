@@ -1,0 +1,7 @@
+use std::io
+
+void Main() {
+    io::PrintLn(y)
+    int a = 1
+    a = "q\\"
+}

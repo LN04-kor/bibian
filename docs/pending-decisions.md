@@ -77,3 +77,14 @@
 | 9 | S6 난수·시간 | 0.1.0에 `std::rand`, `std::time`(NowMs 단조 시계, Sleep). rand는 숨은 전역 상태 없이 `u64 rng = rand::Seed(n)`, `rand::Int(mut rng, lo, hi)`(반열림), `rand::Float(mut rng)` (2026-12-12 18:23, 소유자 "낫네"). std 함수도 `mut` 매개변수를 가질 수 있다 |
 | 10 | 1비트 bool 배열 | 0.2에서 검토 |
 | 11 | 낡은 문서 | B1, C절 비목표·변경 정책 갱신 |
+
+## F. 성능: 범위 검사 생략 (2026-12-12, Switchyard Relay 검증)
+
+| 항목 | 결정 |
+|---|---|
+| 명시적 최적화 문법 (`xs.Expect(lo, hi)`, `unchecked`) | 넣지 않는다 (문법 동결 유지). `Expect`는 0.2에서 "생략이 깨지면 경고"가 필요한지 보고 다시 본다 |
+| 범위 검사 생략 | 컴파일러가 자동으로 한다 (`src/lower/bce.c`). 근거는 이미 통과한 검사, 비교 조건(`||`·`&&` 가드 포함), `loop range` 조건, `Len()` 결과뿐. 배열 길이가 바뀔 수 있는 곳(Push·Pop·Resize·Clear·Insert·RemoveAt, 대입·이동, `mut`·이동 인자, 길이를 바꾸는 사용자 함수)에서 버린다. 검사가 실패할 프로그램의 동작은 그대로다 |
+| 생략 표시 | 나중에 IDE 표시나 콘솔 목록으로 (소유자 2026-12-12) |
+| 검사 없는 빌드 (`-Ounchecked` 같은 1단계) | 넣지 않는다 (소유자 2026-12-13 카드). 범위 밖 접근은 어떤 빌드에서도 런타임 오류로 멈춘다 |
+| 생략 설정 | 개발용 환경 변수 `BBN_BCE` 하나, 값 둘: `on`(기본), `off`(모든 검사). 사용자 옵션이 아니다 (소유자 2026-12-13 카드: 검증은 asan 빌드에 내장) |
+| 생략 검증 | asan 프리셋으로 만든 bbnc(CMake `BBN_BCE_VERIFY`)는 생략한 검사를 남겨 두고, 실패하면 "bbnc bug: bounds-check elision was wrong"으로 멈춘다. CI의 asan 작업이 이 bbnc로 모든 테스트를 돈다. `tools/bce_fuzz.py`는 무작위 프로그램을 off와 on으로 빌드해 비교한다 (asan bbnc로 돌린다) |

@@ -1,0 +1,9 @@
+use std::io
+
+void Main() {
+    int[] a = [10, 20, 30]
+    int base = 2
+    io::PrintLn(a[base])
+    int back = base - 3
+    io::PrintLn(a[back])
+}

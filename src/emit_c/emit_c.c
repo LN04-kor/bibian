@@ -198,9 +198,19 @@ static void place_n(Emit *e, const IrPlace *p, uint32_t n, Buf *out) {
         buf_printf(out, ".f_%s", sym(e, decl(e, pj->field)->name));
         return;
     }
+    if (pj->unchecked && !e->ir->bce_verify) { /* 범위 안이 증명됨: 검사 없이 */
+        buf_puts(out, "(((");
+        ctype(e, pj->type, out);
+        buf_puts(out, " *)(");
+        place_n(e, p, n - 1, out);
+        buf_puts(out, ").ptr)[(int64_t)(");
+        val(e, pj->index, out);
+        buf_puts(out, ")])");
+        return;
+    }
     buf_puts(out, "(*(");
     ctype(e, pj->type, out);
-    buf_puts(out, " *)bbn_index(&(");
+    buf_puts(out, pj->unchecked ? " *)bbn_index_proved(&(" : " *)bbn_index(&(");
     place_n(e, p, n - 1, out);
     buf_puts(out, "), (int64_t)(");
     val(e, pj->index, out);
@@ -1030,6 +1040,7 @@ static void function(Emit *e, const IrFunc *f) {
     for (uint32_t s = f->nparams + 1; s < f->slots.len; s++)
         line(e, "%s v%u = {0};", ts(e, f->slots.items[s].type, &t), (unsigned)s);
     for (uint32_t s = 1; s < f->slots.len; s++) line(e, "(void)v%u;", (unsigned)s);
+    if (f->is_method) line(e, "(void)self;"); /* 필드를 쓰지 않는 메서드 (-Wunused-parameter) */
     if (f->fails && f->ret != T_VOID) line(e, "(void)bbn_out;");
     buf_free(&t);
     block(e, &f->body);

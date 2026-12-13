@@ -1,0 +1,12 @@
+use std::io
+
+void Main() {
+    int[] a = [1, 2, 3, 4]
+    int step = 2
+    int j = 1
+    loop (j < a.Len()) {
+        io::PrintLn(a[j])
+        j = j + step
+        step = 0 - 3
+    }
+}

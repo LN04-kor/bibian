@@ -1,0 +1,2 @@
+bce_entry_killed.bbn:16:25: runtime error: index 0 out of range for length 0
+exit: 101

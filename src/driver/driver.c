@@ -89,8 +89,8 @@ static const char HELP_DEV[] =
     "  BBN_CC      C compiler (default: cc, on Windows gcc)\n"
     "  BBN_CFLAGS  extra C compiler flags, added after -std=c11 -O1 (run) or -O2 (build)\n"
     "              tests use: -Wall -Wextra -Werror (asan: -fsanitize=address,undefined)\n"
-    "  BBN_BCE     bounds-check elision: full (default), local (no reasoning across calls), off,\n"
-    "              verify / verify-local (keep elided checks; a failing one is a compiler bug)\n"
+    "  BBN_BCE     bounds-check elision: on (default), off (keep every check),\n"
+    "              verify (keep elided checks; a failing one is a compiler bug)\n"
     "\n"
     "exit codes:\n"
     "  bbnc: 0 ok, 1 errors in the program, 2 bad command line, 3 out of memory\n"
@@ -436,16 +436,14 @@ done:
     return result;
 }
 
-/* BBN_BCE: 범위 검사 생략 단계 (개발·검증용). 비었거나 없으면 full */
-static bool bce_mode(BceLevel *level, bool *verify) {
+/* BBN_BCE: 범위 검사 생략 (개발·검증용). on(기본), off(모든 검사), verify(생략한 검사를 되살려 확인) */
+static bool bce_mode(bool *on, bool *verify) {
     const char *v = getenv("BBN_BCE");
-    *level = BCE_FULL;
+    *on = true;
     *verify = false;
-    if (!v || !*v || strcmp(v, "full") == 0) return true;
-    if (strcmp(v, "local") == 0) *level = BCE_LOCAL;
-    else if (strcmp(v, "off") == 0) *level = BCE_OFF;
+    if (!v || !*v || strcmp(v, "on") == 0) return true;
+    if (strcmp(v, "off") == 0) *on = false;
     else if (strcmp(v, "verify") == 0) *verify = true;
-    else if (strcmp(v, "verify-local") == 0) *level = BCE_LOCAL, *verify = true;
     else return false;
     return true;
 }
@@ -485,11 +483,11 @@ static int compile(const Options *op, SourceMap *sm, uint32_t file) {
                     o.action == ACT_BUILD;
     if (typed && wants_ir && diag_error_count(&diags) == 0) ir = lower_program(&arena, ast, res, typed, sm, &in);
     if (ir && o.action != ACT_DUMP_IR) {
-        BceLevel level = BCE_FULL;
-        if (bce_mode(&level, &ir->bce_verify)) {
-            ir_elide_bounds(&arena, ir, level);
+        bool on;
+        if (bce_mode(&on, &ir->bce_verify)) {
+            if (on) ir_elide_bounds(&arena, ir);
         } else {
-            fprintf(stderr, "bbnc: BBN_BCE must be one of: full, local, off, verify, verify-local\n");
+            fprintf(stderr, "bbnc: BBN_BCE must be one of: on, off, verify\n");
             ir_free(ir);
             ir = NULL;
             result = 2;

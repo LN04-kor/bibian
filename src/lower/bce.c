@@ -1302,8 +1302,7 @@ static void run_block(Bce *b, State *st, IrBlock *blk) {
     for (size_t i = 0; i < blk->len; i++) run_inst(b, st, &blk->items[i]);
 }
 
-void ir_elide_bounds(Arena *arena, Ir *ir, BceLevel level) {
-    if (level == BCE_OFF) return;
+void ir_elide_bounds(Arena *arena, Ir *ir) {
     Bce b = {0};
     b.arena = arena;
     b.ir = ir;
@@ -1315,17 +1314,13 @@ void ir_elide_bounds(Arena *arena, Ir *ir, BceLevel level) {
     b.sum = bbn_calloc(nf ? nf : 1, sizeof *b.sum);
     b.sum_all = bbn_calloc(nf ? nf : 1, sizeof *b.sum_all);
     b.psum = bbn_calloc(nf ? nf : 1, sizeof *b.psum);
-    if (level == BCE_LOCAL) /* 요약 없이: 모든 사용자 함수를 '무엇이든 바꿀 수 있다'로 본다 */
-        for (size_t i = 0; i < nf; i++) b.sum_all[i] = true;
-    else {
-        do {
-            b.changed = false;
-            for (size_t i = 0; i < nf; i++) {
-                b.f = &ir->funcs.items[i];
-                summarize_block(&b, (uint32_t)i, &b.f->body);
-            }
-        } while (b.changed);
-    }
+    do {
+        b.changed = false;
+        for (size_t i = 0; i < nf; i++) {
+            b.f = &ir->funcs.items[i];
+            summarize_block(&b, (uint32_t)i, &b.f->body);
+        }
+    } while (b.changed);
     for (size_t i = 0; i < nf; i++) {
         b.f = &ir->funcs.items[i];
         b.nslots = (uint32_t)b.f->slots.len;

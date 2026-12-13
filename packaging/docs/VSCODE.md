@@ -15,7 +15,7 @@ VS Code 확장 **Bibian**을 설치하면 `.bbn` 파일에 색이 입혀지고, 
 
 **파일로 설치 (Microsoft VS Code)**
 
-1. [Releases](https://github.com/LN04-kor/bibian/releases)에서 `bibian-<버전>.vsix`를 받습니다.
+1. [Releases](https://github.com/LN04-kor/bibian/releases)에서 제목이 **VS Code 확장 <버전>**인 항목을 찾아 `bibian-vscode-v<버전>.vsix`를 받습니다. (bibian 본체 Release와 따로 있습니다.)
 2. 확장 화면 오른쪽 위 `…` → **Install from VSIX…** → 받은 파일을 고릅니다.
 
 ## 2. 컴파일러 설치

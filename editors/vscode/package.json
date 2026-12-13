@@ -101,14 +101,17 @@
   "scripts": {
     "compile": "tsc -p .",
     "test": "npm run compile && mocha \"out/test/*.test.js\"",
-    "package": "vsce package --skip-license"
+    "package": "vsce package --skip-license",
+    "test:integration": "npm run compile && node out/test/integration/runTest.js"
   },
   "devDependencies": {
     "@types/mocha": "^10.0.10",
     "@types/node": "^20.17.0",
     "@types/vscode": "~1.85.0",
+    "@vscode/test-electron": "^2.5.2",
     "@vscode/vsce": "^3.2.1",
     "mocha": "^10.8.2",
+    "ovsx": "^0.10.12",
     "typescript": "^5.7.2",
     "vscode-oniguruma": "^2.0.1",
     "vscode-textmate": "^9.1.0"

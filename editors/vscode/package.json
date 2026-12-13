@@ -1,0 +1,41 @@
+{
+  "name": "bibian",
+  "displayName": "Bibian",
+  "description": "Bibian language support: syntax colors, errors and warnings from bbnc, run button, one-click install",
+  "version": "0.1.0",
+  "publisher": "bibian",
+  "license": "SEE LICENSE IN README.md",
+  "repository": { "type": "git", "url": "https://github.com/LN04-kor/bibian" },
+  "engines": { "vscode": "^1.85.0" },
+  "categories": ["Programming Languages", "Linters"],
+  "main": "./out/src/extension.js",
+  "activationEvents": [],
+  "contributes": {
+    "languages": [
+      {
+        "id": "bibian",
+        "aliases": ["Bibian", "bibian"],
+        "extensions": [".bbn"],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      { "language": "bibian", "scopeName": "source.bibian", "path": "./syntaxes/bibian.tmLanguage.json" }
+    ]
+  },
+  "scripts": {
+    "compile": "tsc -p .",
+    "test": "npm run compile && mocha \"out/test/*.test.js\"",
+    "package": "vsce package --skip-license"
+  },
+  "devDependencies": {
+    "@types/mocha": "^10.0.10",
+    "@types/node": "^20.17.0",
+    "@types/vscode": "~1.85.0",
+    "@vscode/vsce": "^3.2.1",
+    "mocha": "^10.8.2",
+    "typescript": "^5.7.2",
+    "vscode-oniguruma": "^2.0.1",
+    "vscode-textmate": "^9.1.0"
+  }
+}

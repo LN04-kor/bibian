@@ -306,14 +306,6 @@ BBN_FN void *bbn_index(bbn_arr *a, int64_t i, size_t size, const char *where) {
     return (char *)a->ptr + (size_t)i * size;
 }
 
-/* BBN_BCE=verify: 범위 안이라고 증명해 검사를 생략한 자리. 실패하면 프로그램이 아니라 bbnc의 잘못이다 */
-BBN_FN void *bbn_index_proved(bbn_arr *a, int64_t i, size_t size, const char *where) {
-    if (i < 0 || i >= a->len)
-        bbn_panic(where, "bbnc bug: bounds-check elision was wrong (index %lld, length %lld)", (long long)i,
-                  (long long)a->len);
-    return (char *)a->ptr + (size_t)i * size;
-}
-
 /* 자리가 모자랄 때만 부르는 느린 길: 두 배로 늘린다 */
 __attribute__((noinline, unused)) static void bbn_arr_grow(bbn_arr *a, size_t size) {
     int64_t cap = a->cap ? a->cap * 2 : 4;

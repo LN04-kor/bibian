@@ -37,7 +37,6 @@ typedef struct {
     DeclId field;        /* PJ_FIELD */
     const IrVal *index;  /* PJ_INDEX: int 값 */
     Span span;           /* PJ_INDEX: 범위 오류 위치 */
-    bool unchecked;      /* PJ_INDEX: 범위 안이 증명되어 검사를 생략한다 (ir_elide_bounds) */
     TypeId type;         /* 이 단계까지의 타입 */
 } IrProj;
 
@@ -147,14 +146,10 @@ typedef struct {
     const Typed *typed;
     const SourceMap *sm;
     const Interner *in;
-    bool bce_verify; /* 생략한 검사를 남기고, 실패하면 BCE 판단 오류로 멈춘다 (asan 프리셋의 bbnc) */
 } Ir;
 
 Ir *lower_program(Arena *arena, const Ast *ast, const Resolved *res, const Typed *typed, const SourceMap *sm,
                   Interner *in);
-/* 증명되는 인덱싱의 범위 검사를 생략한다 (lower/bce.c). C를 만들기 직전에 한 번.
-   함수 요약으로 사용자 함수 호출을 넘어서도 사실을 지킨다 */
-void ir_elide_bounds(Arena *arena, Ir *ir);
 void ir_free(Ir *ir);
 void ir_dump(const Ir *ir, Buf *out);
 /* 자리를 사람이 읽는 꼴로: a.b[t3].c */

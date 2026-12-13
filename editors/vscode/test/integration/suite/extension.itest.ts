@@ -35,10 +35,13 @@ describe("bibian extension", () => {
   it("checks unsaved text and clears when fixed", async () => {
     const doc = await vscode.workspace.openTextDocument(path.join(fixtures, "bad.bbn"));
     const ed = await vscode.window.showTextDocument(doc);
+    const original = doc.lineAt(3).text;
     await ed.edit((e) => e.replace(doc.lineAt(3).range, '    io::PrintLn("fixed")'));
     const d = await diagnosticsFor(doc.uri, (n) => n === 0);
     assert.strictEqual(d.length, 0);
-    await vscode.commands.executeCommand("workbench.action.revertFile");
+    // Put the line back with the public edit API (internal command names change between releases).
+    await ed.edit((e) => e.replace(doc.lineAt(3).range, original));
+    assert.strictEqual(doc.isDirty, false);
   });
 
   it("a clean file has no diagnostics", async () => {

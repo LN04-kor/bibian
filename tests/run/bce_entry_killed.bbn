@@ -1,0 +1,19 @@
+use std::io
+
+// 바깥 갈래의 진입 비교(k < b.Len())가 안쪽 if에서 b.Clear()로 지워진 뒤 되살아나면 안 된다
+void Main() {
+    int[] a = [3, 9, 5]
+    int[] b = [8, 2]
+    int i = 0
+    int k = 1
+    if (k < 0 || k >= b.Len()) {
+    } else {
+        if (k + 1 < a.Len() && k >= 0) {
+            b.Clear()
+        }
+        if (k < 0 || k >= a.Len()) {
+        } else {
+            io::PrintLn(b[i])
+        }
+    }
+}

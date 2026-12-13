@@ -1,0 +1,5 @@
+10
+20
+30
+bce_index_changes.bbn:7:21: runtime error: index 3 out of range for length 3
+exit: 101

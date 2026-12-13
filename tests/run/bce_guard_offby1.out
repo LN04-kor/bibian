@@ -1,0 +1,3 @@
+3 -1
+bce_guard_offby1.bbn:7:12: runtime error: index 3 out of range for length 3
+exit: 101

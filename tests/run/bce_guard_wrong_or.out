@@ -1,0 +1,2 @@
+bce_guard_wrong_or.bbn:7:21: runtime error: index 5 out of range for length 3
+exit: 101

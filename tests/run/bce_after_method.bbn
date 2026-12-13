@@ -1,0 +1,16 @@
+use std::io
+
+struct Bag {
+    int[] xs
+
+    mut void Shrink() {
+        xs.Pop()
+    }
+}
+
+void Main() {
+    Bag b = Bag{xs: [1, 2, 3]}
+    io::PrintLn(b.xs[2])
+    b.Shrink()
+    io::PrintLn(b.xs[2])
+}

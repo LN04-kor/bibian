@@ -1,0 +1,28 @@
+use std::io
+
+struct Bag {
+    int[] xs
+    int[] ys
+
+    mut void Empty() {
+        Grow()
+        xs.Clear()
+    }
+
+    mut void Grow() {
+        ys.Push(7)
+    }
+
+    mut void Run() {
+        io::PrintLn(xs[1])
+        Grow()
+        io::PrintLn(xs[1])
+        Empty()
+        io::PrintLn(xs[1])
+    }
+}
+
+void Main() {
+    Bag b = Bag{xs: [1, 2], ys: []}
+    b.Run()
+}

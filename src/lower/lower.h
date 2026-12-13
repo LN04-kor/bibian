@@ -147,12 +147,16 @@ typedef struct {
     const Typed *typed;
     const SourceMap *sm;
     const Interner *in;
+    bool bce_verify; /* 생략한 검사를 남기고, 실패하면 BCE 판단 오류로 멈춘다 (BBN_BCE=verify) */
 } Ir;
 
 Ir *lower_program(Arena *arena, const Ast *ast, const Resolved *res, const Typed *typed, const SourceMap *sm,
                   Interner *in);
-/* 증명되는 인덱싱의 범위 검사를 생략한다 (lower/bce.c). C를 만들기 직전에 한 번 */
-void ir_elide_bounds(Arena *arena, Ir *ir);
+/* 증명되는 인덱싱의 범위 검사를 생략한다 (lower/bce.c). C를 만들기 직전에 한 번.
+   local: 함수 하나 안의 사실만 쓴다 (사용자 함수 호출은 모든 사실을 버린다)
+   full: 함수 요약으로 호출을 넘어서도 사실을 지킨다 */
+typedef enum { BCE_OFF, BCE_LOCAL, BCE_FULL } BceLevel;
+void ir_elide_bounds(Arena *arena, Ir *ir, BceLevel level);
 void ir_free(Ir *ir);
 void ir_dump(const Ir *ir, Buf *out);
 /* 자리를 사람이 읽는 꼴로: a.b[t3].c */

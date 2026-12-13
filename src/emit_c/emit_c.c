@@ -198,7 +198,7 @@ static void place_n(Emit *e, const IrPlace *p, uint32_t n, Buf *out) {
         buf_printf(out, ".f_%s", sym(e, decl(e, pj->field)->name));
         return;
     }
-    if (pj->unchecked) { /* 범위 안이 증명됨: 검사 없이 */
+    if (pj->unchecked && !e->ir->bce_verify) { /* 범위 안이 증명됨: 검사 없이 */
         buf_puts(out, "(((");
         ctype(e, pj->type, out);
         buf_puts(out, " *)(");
@@ -210,7 +210,7 @@ static void place_n(Emit *e, const IrPlace *p, uint32_t n, Buf *out) {
     }
     buf_puts(out, "(*(");
     ctype(e, pj->type, out);
-    buf_puts(out, " *)bbn_index(&(");
+    buf_puts(out, pj->unchecked ? " *)bbn_index_proved(&(" : " *)bbn_index(&(");
     place_n(e, p, n - 1, out);
     buf_puts(out, "), (int64_t)(");
     val(e, pj->index, out);

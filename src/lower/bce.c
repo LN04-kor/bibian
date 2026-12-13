@@ -1229,12 +1229,20 @@ static void run_inst(Bce *b, State *st, IrInst *in) {
         }
         run_block(b, &t, in->body);
         if (in->alt) run_block(b, &f, in->alt);
+        /* 바깥 진입 비교로 돌아간다. 다만 어느 갈래에서든 지워진 것(길이를 바꾼 배열 등)은 되살리지 않는다 */
+        uint8_t nkeep = 0;
+        for (uint8_t i = 0; i < nentry; i++) {
+            bool in_t = t.dead, in_f = f.dead;
+            for (uint8_t j = 0; j < t.nentry && !in_t; j++) in_t = atom_same(&t.entry[j], &entry[i]);
+            for (uint8_t j = 0; j < f.nentry && !in_f; j++) in_f = atom_same(&f.entry[j], &entry[i]);
+            if (in_t && in_f) entry[nkeep++] = entry[i];
+        }
         st_free(st);
         *st = t;
         st_merge(st, &f);
         st_free(&f);
         memcpy(st->entry, entry, sizeof entry);
-        st->nentry = nentry;
+        st->nentry = nkeep;
         break;
     }
     case IR_SWITCH: {
@@ -1294,7 +1302,8 @@ static void run_block(Bce *b, State *st, IrBlock *blk) {
     for (size_t i = 0; i < blk->len; i++) run_inst(b, st, &blk->items[i]);
 }
 
-void ir_elide_bounds(Arena *arena, Ir *ir) {
+void ir_elide_bounds(Arena *arena, Ir *ir, BceLevel level) {
+    if (level == BCE_OFF) return;
     Bce b = {0};
     b.arena = arena;
     b.ir = ir;
@@ -1306,13 +1315,17 @@ void ir_elide_bounds(Arena *arena, Ir *ir) {
     b.sum = bbn_calloc(nf ? nf : 1, sizeof *b.sum);
     b.sum_all = bbn_calloc(nf ? nf : 1, sizeof *b.sum_all);
     b.psum = bbn_calloc(nf ? nf : 1, sizeof *b.psum);
-    do {
-        b.changed = false;
-        for (size_t i = 0; i < nf; i++) {
-            b.f = &ir->funcs.items[i];
-            summarize_block(&b, (uint32_t)i, &b.f->body);
-        }
-    } while (b.changed);
+    if (level == BCE_LOCAL) /* 요약 없이: 모든 사용자 함수를 '무엇이든 바꿀 수 있다'로 본다 */
+        for (size_t i = 0; i < nf; i++) b.sum_all[i] = true;
+    else {
+        do {
+            b.changed = false;
+            for (size_t i = 0; i < nf; i++) {
+                b.f = &ir->funcs.items[i];
+                summarize_block(&b, (uint32_t)i, &b.f->body);
+            }
+        } while (b.changed);
+    }
     for (size_t i = 0; i < nf; i++) {
         b.f = &ir->funcs.items[i];
         b.nslots = (uint32_t)b.f->slots.len;

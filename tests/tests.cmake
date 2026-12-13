@@ -157,7 +157,7 @@ set_tests_properties(emit/main_console PROPERTIES LABELS emit)
 
 # 사용자 문서의 예제가 실제 컴파일러와 맞는지 (tests/doc_test.c)
 add_executable(doc_test ${CMAKE_SOURCE_DIR}/tests/doc_test.c)
-foreach(doc INSTALL GRAMMAR ERRORS)
+foreach(doc INSTALL GRAMMAR ERRORS VSCODE)
   set(doc_work ${CMAKE_BINARY_DIR}/doc-test/${doc})
   file(MAKE_DIRECTORY ${doc_work})
   add_test(NAME docs/${doc} COMMAND doc_test $<TARGET_FILE:bbnc> ${CMAKE_SOURCE_DIR}/packaging/docs/${doc}.md ${doc_work})

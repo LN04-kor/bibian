@@ -158,3 +158,4 @@ hello, bibian
 
 - [GRAMMAR.md](GRAMMAR.md): 문법
 - [ERRORS.md](ERRORS.md): 오류 메시지와 고치는 법
+- [VSCODE.md](VSCODE.md): VS Code에서 쓰는 법 (확장 설치, 오류 표시, 실행)

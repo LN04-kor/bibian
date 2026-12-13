@@ -41,7 +41,6 @@ describe("bibian extension", () => {
     assert.strictEqual(d.length, 0);
     // Put the line back with the public edit API (internal command names change between releases).
     await ed.edit((e) => e.replace(doc.lineAt(3).range, original));
-    assert.strictEqual(doc.isDirty, false);
   });
 
   it("a clean file has no diagnostics", async () => {

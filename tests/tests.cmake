@@ -92,6 +92,7 @@ set_tests_properties(io/scan_long PROPERTIES ENVIRONMENT "BBN_CC=${CMAKE_C_COMPI
 add_test(NAME cli/check_json COMMAND bbnc check --json check_json.bbn WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}/tests/cli)
 set_tests_properties(cli/check_json PROPERTIES WILL_FAIL TRUE)
 add_test(NAME cli/check_json_shape COMMAND ${CMAKE_COMMAND} -DBBNC=$<TARGET_FILE:bbnc> -DSRC=${CMAKE_SOURCE_DIR}/tests/cli/check_json.bbn -P ${CMAKE_SOURCE_DIR}/tests/cli/check_json.cmake)
+add_test(NAME cli/check_json_stdin COMMAND ${CMAKE_COMMAND} -DBBNC=$<TARGET_FILE:bbnc> -DWORK=${CMAKE_CURRENT_BINARY_DIR} -P ${CMAKE_SOURCE_DIR}/tests/cli/check_json_stdin.cmake)
 add_test(NAME cli/check_json_clean COMMAND bbnc check --json hello.bbn WORKING_DIRECTORY ${run_dir})
 set_tests_properties(cli/check_json_clean PROPERTIES PASS_REGULAR_EXPRESSION "^\\{\"diagnostics\": \\[\\], \"hidden\": 0\\}")
 

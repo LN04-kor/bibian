@@ -97,6 +97,8 @@ void sourcemap_init(SourceMap *sm);
 void sourcemap_free(SourceMap *sm);
 /* 성공 0, 읽기 실패 -1 */
 int source_load(SourceMap *sm, const char *path, uint32_t *out_file);
+/* 내용은 표준 입력에서, 경로(진단과 use 기준 폴더)는 path로 */
+int source_load_stdin(SourceMap *sm, const char *path, uint32_t *out_file);
 /* 메모리의 텍스트를 원본으로 등록 (테스트용). BOM 처리는 source_load와 같다. */
 uint32_t source_add(SourceMap *sm, const char *path, const char *text, size_t len);
 const Source *source_get(const SourceMap *sm, uint32_t file);
@@ -134,5 +136,7 @@ void diag_print_json(const Diags *d, const SourceMap *sm, FILE *out);
 /* ---------- 운영체제 ---------- */
 /* 파일 전체를 읽는다 (바이너리). 성공 0, 실패 -1. *out은 bbn_malloc, NUL로 끝남. */
 int os_read_file(const char *path, char **out, size_t *len);
+/* 표준 입력 전체 (bbnc check --stdin) */
+int os_read_stdin(char **out, size_t *len);
 
 #endif

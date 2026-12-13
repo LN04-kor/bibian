@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** `.bbn` 색칠, 오류·경고 표시, ▶ 실행, bbnc와 C 컴파일러 설치를 하는 VS Code 확장 `bibian.bibian`과 사용 안내서를 0.1.1로 낸다.
+**Goal:** `.bbn` 색칠, 오류·경고 표시, ▶ 실행, bbnc와 C 컴파일러 설치를 하는 VS Code 확장 `bibian.bibian`과 사용 안내서를 0.1.0-beta.2로 낸다.
 
 **Architecture:** 판단은 모두 bbnc가 한다. 확장(TypeScript, 런타임 의존성 없음)은 `bbnc check --json --stdin`의 결과를 진단으로 바꾸고, 실행과 설치는 VS Code 터미널에 명령을 보낸다.
 
@@ -12,8 +12,8 @@
 
 ## Global Constraints
 
-- 확장 폴더 `editors/vscode/`, 이름 `bibian`, publisher `bibian`, 표시 이름 `Bibian`, 버전 `0.1.1`, `engines.vscode` `^1.85.0`.
-- bibian 버전 0.1.1 (`CMakeLists.txt` `project(... VERSION 0.1.1)`, `BIBIAN_PRERELEASE ""`). 소유자 2026-12-13.
+- 확장 폴더 `editors/vscode/`, 이름 `bibian`, publisher `bibian`, 표시 이름 `Bibian`, 버전 `0.1.0`(마켓은 `-beta` 꼴을 받지 않으므로 `--pre-release`로 올린다), `engines.vscode` `^1.85.0`.
+- bibian 버전 0.1.0-beta.2 (`CMakeLists.txt` `BIBIAN_PRERELEASE "beta.2"`). 소유자 2026-12-13.
 - 확장 런타임 의존성 0개 (devDependencies만).
 - 비밀 이름 `OVSX_TOKEN`(등록됨), `VSCE_TOKEN`(없을 수 있음). 제3자 publish action 금지.
 - 배포 태그 `vscode-v<버전>`; 태그 버전 ≠ `package.json` 버전이면 실패.
@@ -90,13 +90,13 @@
 
 - [ ] Step 1: 통합 테스트: CI가 빌드한 bbnc를 `bibian.bbncPath`로 주고 `bad.bbn`을 열면 5초 안에 R0002 진단 1개, `ok.bbn`은 0개.
 - [ ] Step 2: 로컬 실패 확인(구현 전 상태에서) 후 통과 확인 (`xvfb-run -a npm run test:integration`).
-- [ ] Step 3: `vscode.yml`: push/PR(`editors/vscode/**`, `src/**`)에서 bbnc 빌드 → npm ci → 단위·통합 테스트 → `vsce package` → .vsix 산출물. 태그 `vscode-v*`에서 버전 비교 → `ovsx create-namespace bibian`(이미 있으면 통과) → `ovsx publish -p $OVSX_TOKEN` → `VSCE_TOKEN`이 있으면 `vsce publish -p $VSCE_TOKEN`.
+- [ ] Step 3: `vscode.yml`: push/PR(`editors/vscode/**`, `src/**`)에서 bbnc 빌드 → npm ci → 단위·통합 테스트 → `vsce package` → .vsix 산출물. 태그 `vscode-v*`에서 버전 비교 → `ovsx create-namespace bibian`(이미 있으면 통과) → `ovsx publish --pre-release -p $OVSX_TOKEN` → `VSCE_TOKEN`이 있으면 `vsce publish --pre-release -p $VSCE_TOKEN`.
 - [ ] Step 4: 커밋, PR CI에서 .vsix 산출물 확인.
 
-### Task 6: 사용 안내서와 버전 0.1.1
+### Task 6: 사용 안내서와 버전 0.1.0-beta.2
 
-**Files:** Create `packaging/docs/VSCODE.md`, Modify `packaging/docs/INSTALL.md`("다음 문서"에 링크), `CMakeLists.txt`(0.1.1), `README.md`(VS Code 한 줄), `editors/vscode/README.md`(마켓 페이지)
+**Files:** Create `packaging/docs/VSCODE.md`, Modify `packaging/docs/INSTALL.md`("다음 문서"에 링크), `CMakeLists.txt`(beta.2), `README.md`(VS Code 한 줄), `editors/vscode/README.md`(마켓 페이지)
 
 - [ ] Step 1: `VSCODE.md`: 설치(마켓 검색 → 알림 → 설치 터미널 → C 컴파일러), 첫 파일과 ▶ 실행, 오류 밑줄과 문제 패널, 설정 2개, 문제 해결(bbnc를 못 찾음, Linux sudo, Windows UAC, 검사 시간 초과), 제거. 문서의 ```bbn 예제는 기존 doc_test가 검사한다.
-- [ ] Step 2: 버전 0.1.1, 전체 테스트 3 프리셋 + `bbnc version` 출력 `bbnc 0.1.1`.
+- [ ] Step 2: 버전 beta.2, 전체 테스트 3 프리셋 + `bbnc version` 출력 `bbnc 0.1.0-beta.2`.
 - [ ] Step 3: 커밋, 수동 실행 전체 CI(workflow_dispatch) 통과 확인.

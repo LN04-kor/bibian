@@ -121,7 +121,7 @@ hello, bibian
 |---|---|
 | `bbnc run <파일.bbn> [인자...]` | 컴파일하고 바로 실행합니다. 파일 뒤의 인자는 프로그램에 넘어갑니다. 종료 코드는 프로그램의 것입니다. 임시 폴더를 쓰고 아무것도 남기지 않습니다. |
 | `bbnc build <파일.bbn> [-o <이름>]` | 실행 파일을 만듭니다. `-o`가 없으면 파일 이름을 따릅니다 (`hello.bbn` → `hello`, Windows는 `hello.exe`). |
-| `bbnc check <파일.bbn>` | 오류와 경고만 검사합니다. 오류가 없으면 종료 코드 0. |
+| `bbnc check <파일.bbn>` | 오류와 경고만 검사합니다. 오류가 없으면 종료 코드 0. `--json`을 붙이면 편집기용 JSON으로 표준 출력에 씁니다. |
 | `bbnc copies <파일.bbn>` | 깊은 복사(`=`)와 이동(`<-`)이 일어나는 곳을 모두 보여 줍니다. |
 | `bbnc doctor [--fix]` | 설치 상태 확인 (`--fix`: 빠진 C 컴파일러 설치) |
 | `bbnc setup` / `bbnc uninstall` | 이 `bbnc`를 설치 / 제거 |

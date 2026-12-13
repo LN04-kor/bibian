@@ -88,6 +88,13 @@ add_test(NAME io/scan_long COMMAND ${CMAKE_COMMAND} -DBBNC=$<TARGET_FILE:bbnc> -
   -DWORK=${CMAKE_CURRENT_BINARY_DIR} -P ${CMAKE_SOURCE_DIR}/tests/scan_long.cmake)
 set_tests_properties(io/scan_long PROPERTIES ENVIRONMENT "BBN_CC=${CMAKE_C_COMPILER};BBN_CFLAGS=${BBN_RUN_CFLAGS}")
 
+# check --json: 편집기용 진단 (VS Code 확장이 읽는다). 오류가 있으면 종료 코드 1, 출력은 표준 출력
+add_test(NAME cli/check_json COMMAND bbnc check --json check_json.bbn WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}/tests/cli)
+set_tests_properties(cli/check_json PROPERTIES WILL_FAIL TRUE)
+add_test(NAME cli/check_json_shape COMMAND ${CMAKE_COMMAND} -DBBNC=$<TARGET_FILE:bbnc> -DSRC=${CMAKE_SOURCE_DIR}/tests/cli/check_json.bbn -P ${CMAKE_SOURCE_DIR}/tests/cli/check_json.cmake)
+add_test(NAME cli/check_json_clean COMMAND bbnc check --json hello.bbn WORKING_DIRECTORY ${run_dir})
+set_tests_properties(cli/check_json_clean PROPERTIES PASS_REGULAR_EXPRESSION "^\\{\"diagnostics\": \\[\\], \"hidden\": 0\\}")
+
 # 생성 C에는 use한 std 모듈만 들어간다
 add_test(NAME emit/no_unused_modules COMMAND bbnc emit-c hello.bbn WORKING_DIRECTORY ${run_dir})
 set_tests_properties(emit/no_unused_modules PROPERTIES

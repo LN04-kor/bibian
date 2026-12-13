@@ -128,6 +128,8 @@ int diag_error_count(const Diags *d);
  *   <path>:<line>:<col>: error[<CODE>]: <message>
  *   <path>:<line>:<col>: warning[<CODE>]: <message> */
 void diag_print(const Diags *d, const SourceMap *sm, FILE *out);
+/* 같은 규칙(우선순위, 한 줄에 오류 하나, 최대 50줄)으로 고른 진단을 JSON 한 덩어리로 (편집기용, bbnc check --json) */
+void diag_print_json(const Diags *d, const SourceMap *sm, FILE *out);
 
 /* ---------- 운영체제 ---------- */
 /* 파일 전체를 읽는다 (바이너리). 성공 0, 실패 -1. *out은 bbn_malloc, NUL로 끝남. */

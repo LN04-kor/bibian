@@ -54,10 +54,23 @@ static int cmp_diag(const void *pa, const void *pb) {
     return a->seq < b->seq ? -1 : (a->seq > b->seq);
 }
 
-void diag_print(const Diags *d, const SourceMap *sm, FILE *out) {
+/* JSON 문자열: 따옴표, 역슬래시, 제어 문자만 이스케이프 (UTF-8은 그대로) */
+static void json_str(FILE *out, const char *s) {
+    fputc('"', out);
+    for (const unsigned char *p = (const unsigned char *)s; *p; p++) {
+        if (*p == '"' || *p == '\\') fprintf(out, "\\%c", *p);
+        else if (*p == '\n') fputs("\\n", out);
+        else if (*p < 0x20) fprintf(out, "\\u%04x", *p);
+        else fputc(*p, out);
+    }
+    fputc('"', out);
+}
+
+static void print_diags(const Diags *d, const SourceMap *sm, FILE *out, bool json) {
     size_t n = d->items.len;
-    if (n == 0) return;
-    const Diag **order = bbn_malloc(n * sizeof *order);
+    unsigned printed = 0;
+    if (json) fputs("{\"diagnostics\": [", out);
+    const Diag **order = bbn_malloc((n ? n : 1) * sizeof *order);
     for (size_t i = 0; i < n; i++) order[i] = &d->items.items[i];
     qsort(order, n, sizeof *order, cmp_diag);
     /* 우선순위 규칙 (packaging/docs/ERRORS.md 1절): 앞 단계에 오류가 있으면 뒤 단계는 돌지 않는다 (driver).
@@ -90,11 +103,34 @@ void diag_print(const Diags *d, const SourceMap *sm, FILE *out) {
             if (x->level == DIAG_ERROR && (!show_error || x->seq != first)) continue;
             uint32_t l3, c3;
             source_line_col(sm, x->span, &l3, &c3);
+            if (json) {
+                uint32_t l4, c4;
+                Span end = {x->span.file, x->span.hi, x->span.hi};
+                source_line_col(sm, end, &l4, &c4);
+                fputs(printed++ ? ",\n  {\"file\": " : "\n  {\"file\": ", out);
+                json_str(out, source_get(sm, x->span.file)->path);
+                fprintf(out, ", \"line\": %u, \"col\": %u, \"endLine\": %u, \"endCol\": %u, \"severity\": \"%s\", \"code\": ",
+                        (unsigned)l3, (unsigned)c3, (unsigned)l4, (unsigned)c4, x->level == DIAG_ERROR ? "error" : "warning");
+                json_str(out, x->code);
+                fputs(", \"message\": ", out);
+                json_str(out, x->msg);
+                fputc('}', out);
+                continue;
+            }
             fprintf(out, "%s:%u:%u: %s[%s]: %s\n", source_get(sm, x->span.file)->path, (unsigned)l3, (unsigned)c3,
                     x->level == DIAG_ERROR ? "error" : "warning", x->code, x->msg);
         }
         i = j;
     }
-    if (hidden) fprintf(out, "bbnc: %u more error line%s not shown\n", (unsigned)hidden, hidden == 1 ? "" : "s");
+    if (json) fprintf(out, "%s], \"hidden\": %u}\n", printed ? "\n" : "", (unsigned)hidden);
+    else if (hidden) fprintf(out, "bbnc: %u more error line%s not shown\n", (unsigned)hidden, hidden == 1 ? "" : "s");
     free(order);
+}
+
+void diag_print(const Diags *d, const SourceMap *sm, FILE *out) {
+    if (d->items.len) print_diags(d, sm, out, false);
+}
+
+void diag_print_json(const Diags *d, const SourceMap *sm, FILE *out) {
+    print_diags(d, sm, out, true);
 }

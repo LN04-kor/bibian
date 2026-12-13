@@ -1,0 +1,81 @@
+name: vscode
+
+# VS Code 확장: 단위 테스트, 실제 VS Code 통합 테스트, .vsix 산출물.
+# 태그 vscode-v<버전>을 달면 Open VSX(OVSX_TOKEN)와, 토큰이 있으면 VS Code Marketplace(VSCE_TOKEN)에 올린다.
+on:
+  push:
+    branches: [dev, devtest]
+    tags: ['vscode-v*']
+    paths: ['editors/vscode/**', 'src/**', '.github/workflows/vscode.yml']
+  pull_request:
+    paths: ['editors/vscode/**', 'src/**', '.github/workflows/vscode.yml']
+  workflow_dispatch:
+
+defaults:
+  run:
+    working-directory: editors/vscode
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: bbnc 빌드 (통합 테스트용)
+        working-directory: .
+        run: |
+          cmake --preset release
+          cmake --build --preset release
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: editors/vscode/package-lock.json
+      - run: npm ci
+      - name: 단위 테스트
+        run: npm test
+      - name: 통합 테스트 (실제 VS Code)
+        env:
+          BBNC: ${{ github.workspace }}/build/release/bbnc
+        run: xvfb-run -a npm run test:integration
+      - name: .vsix 만들기
+        run: npx vsce package --pre-release --skip-license
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bibian-vscode
+          path: editors/vscode/*.vsix
+
+  publish:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/vscode-v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - run: npm ci
+      - name: 태그와 package.json 버전 비교
+        run: |
+          want="${GITHUB_REF_NAME#vscode-v}"
+          have="$(node -p "require('./package.json').version")"
+          if [ "$want" != "$have" ]; then
+            echo "tag says $want but package.json says $have" >&2
+            exit 1
+          fi
+      - uses: actions/download-artifact@v4
+        with:
+          name: bibian-vscode
+          path: editors/vscode/dist
+      - name: Open VSX
+        env:
+          OVSX_PAT: ${{ secrets.OVSX_TOKEN }}
+        run: |
+          if [ -z "$OVSX_PAT" ]; then echo "OVSX_TOKEN secret is missing" >&2; exit 1; fi
+          npx ovsx create-namespace bibian || echo "namespace 'bibian' already exists (or see the message above)"
+          npx ovsx publish --packagePath dist/*.vsix  # 사전 출시 표시는 .vsix 안에 있다 (package --pre-release)
+      - name: VS Code Marketplace (VSCE_TOKEN이 있을 때만)
+        env:
+          VSCE_PAT: ${{ secrets.VSCE_TOKEN }}
+        run: |
+          if [ -z "$VSCE_PAT" ]; then echo "VSCE_TOKEN not set: skipping the VS Code Marketplace"; exit 0; fi
+          npx vsce publish --packagePath dist/*.vsix

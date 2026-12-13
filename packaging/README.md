@@ -12,6 +12,7 @@ bibian은 비용이 코드에 그대로 드러나는 작은 시스템 프로그�
 | [INSTALL.md](docs/INSTALL.md) | 설치, 명령, 환경 변수, 설치 문제 해결, 제거 |
 | [GRAMMAR.md](docs/GRAMMAR.md) | 언어 문법 전체와 표준 라이브러리 |
 | [ERRORS.md](docs/ERRORS.md) | 오류 메시지와 고치는 법 (컴파일, 실행 중, C 컴파일러, 명령) |
+| [VSCODE.md](docs/VSCODE.md) | VS Code 확장 설치, 오류·경고 표시, 실행 버튼 |
 
 ## 설치
 

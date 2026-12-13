@@ -32,7 +32,7 @@
 
 - bbnc는 C로 만든 단일 실행 파일이고, 진단 우선순위 규칙이 정해져 있다 (단계 차단, 한 줄에 오류 하나, 최대 50줄).
 - 확장 API는 TypeScript/JavaScript뿐이다. 저장소에 Node는 컴파일러 개발 도구로만 쓰지 않는다 (확장 폴더 안에서만).
-- 배포 토큰은 소유자가 만들어 GitHub 저장소 Secrets에 `VSCE_PAT`, `OVSX_PAT`로 넣는다. 토큰이 없으면 배포 단계만 멈추고 나머지는 진행한다.
+- 배포 토큰은 소유자가 만들어 GitHub 저장소 Secrets에 `OVSX_TOKEN`(등록됨), `VSCE_TOKEN`(아직 없음)으로 넣는다. 토큰이 없으면 배포 단계만 멈추고 나머지는 진행한다.
 - Windows 사용자는 대부분 PowerShell 5.1이고, C 컴파일러는 MSYS2 UCRT64 gcc다 (`bbnc doctor --fix`가 winget으로 설치).
 
 ## 4. 검토한 방식
@@ -58,7 +58,7 @@
 
 ### 5.2 확장 (`editors/vscode/`, TypeScript)
 
-이름 `bibian`, 표시 이름 "Bibian", publisher는 소유자가 만든 ID. 버전은 bbnc와 따로 매긴다.
+이름 `bibian`, 표시 이름 "Bibian", publisher(Open VSX namespace) `bibian` → `bibian.bibian` (소유자 2026-12-13). 버전은 bbnc와 따로 매긴다.
 
 **문법 색칠:** TextMate 문법 (`syntaxes/bibian.tmLanguage.json`). 키워드, 타입, 문자열과 이스케이프, 숫자(`0x`, `0b`), 주석, `::` 모듈 경로, `<-`, `pubSOF`/`pubEOF`.
 `language-configuration.json`: `//` 주석, 괄호 쌍, 자동 닫기.
@@ -101,11 +101,11 @@
 ### 5.4 배포
 
 - CI job `vscode`: 확장 빌드, 테스트, `vsce package`로 .vsix 만들기. .vsix는 산출물로 올려서, 토큰 전에도 소유자가 받아 시험할 수 있게 한다.
-- 태그 `vscode-v*`를 달면 `vsce publish`(VSCE_PAT)와 `ovsx publish`(OVSX_PAT)를 실행한다. 토큰이 없으면 이 job만 실패한다.
+- 태그 `vscode-v*`를 달면 태그 버전과 `package.json` 버전을 비교하고, 테스트를 통과하면 공식 CLI로 올린다: `ovsx create-namespace bibian`(이미 있으면 넘어감) 후 `ovsx publish`(OVSX_TOKEN), `VSCE_TOKEN`이 있으면 `vsce publish`. 제3자 action은 쓰지 않는다.
 
 ## 6. 남은 결정
 
-- publisher ID (소유자): 확장 이름 `<publisher>.bibian`이 정해진다. 정해질 때까지는 임시 ID로 빌드한다.
+- Marketplace 토큰 (소유자): 아직 없다. 그동안은 Open VSX에만 올린다 (VSCodium, Cursor 등에서 검색됨, Microsoft VS Code 검색에는 안 나옴).
 - 아이콘 (소유자, 선택): 없으면 기본 아이콘으로 낸다.
 
 ## 7. 구현하는 쪽에 맡기는 것
